@@ -67,7 +67,7 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
 - Evidencia que queda: el resultado de esas pruebas en el repositorio, registrado en el reporte de verificación.
 
 ## Behaviour
-- Main path: el administrador crea un servicio con nombre, mano de obra, receta de insumos y margen. El sistema muestra costo, precio y ganancia.
+- Main path: el administrador crea un servicio con nombre, mano de obra, receta de insumos y margen. El sistema muestra costo, precio y ganancia. Un servicio nuevo arranca con un margen de 10 % (decidido por el dueño), que el administrador puede cambiar en ese servicio.
 - Edge cases:
   - Servicio sin insumos (solo mano de obra): el costo es la mano de obra.
   - Insumo que aparece dos veces en la misma receta: se rechaza la carga y se pide unificarlo.
@@ -90,7 +90,6 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
 - Given un servicio desactivado, When el empleado lista los servicios, Then no aparece.
 
 ## Points to clarify
-- **pregunta abierta** — ¿Qué porcentaje de margen se usa por defecto para los servicios nuevos, o se obliga a fijarlo cada vez?
 - **pregunta abierta** — ¿Qué unidad de medida tiene cada insumo en la receta (unidad, centímetro, mililitro)? Afecta cómo se ingresa la cantidad.
 - **suposición tomada** — El taller no usa un sistema previo para costos. *Base:* definición con el dueño. *Riesgo:* si hay una planilla, hay que migrar datos.
 - **suposición tomada** — El empleado no edita precios ni servicios. *Base:* roles definidos con el dueño. *Riesgo:* si debe poder ajustar precios, cambia el rol.
