@@ -72,6 +72,8 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
   - Servicio sin insumos (solo mano de obra): el costo es la mano de obra.
   - Insumo que aparece dos veces en la misma receta: se rechaza la carga y se pide unificarlo.
   - Cantidad cero o negativa de un insumo: se rechaza.
+- Cada insumo tiene una sola unidad de medida: unidades (pastillas) o centímetros (cable). La receta usa siempre esa unidad. El costo de un insumo se fija por esa unidad (precio por pastilla, precio por centímetro). *Decidido por el dueño.*
+- Cantidad de un insumo en una unidad distinta a la suya: se rechaza.
   - Margen cero: el precio de venta es igual al costo.
   - Servicio desactivado: no aparece para el empleado ni en las selecciones activas, pero conserva su historial.
 - Error paths:
@@ -90,7 +92,6 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
 - Given un servicio desactivado, When el empleado lista los servicios, Then no aparece.
 
 ## Points to clarify
-- **pregunta abierta** — ¿Qué unidad de medida tiene cada insumo en la receta (unidad, centímetro, mililitro)? Afecta cómo se ingresa la cantidad.
 - **suposición tomada** — El taller no usa un sistema previo para costos. *Base:* definición con el dueño. *Riesgo:* si hay una planilla, hay que migrar datos.
 - **suposición tomada** — El empleado no edita precios ni servicios. *Base:* roles definidos con el dueño. *Riesgo:* si debe poder ajustar precios, cambia el rol.
 - **decisión diferida** — Mano de obra por horas, descuentos y facturación quedan fuera de este ciclo a propósito.
