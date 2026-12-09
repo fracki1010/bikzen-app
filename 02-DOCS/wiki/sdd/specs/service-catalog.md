@@ -91,6 +91,9 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
 - Given un administrador del taller A, When pide un servicio del taller B, Then no obtiene datos.
 - Given un empleado, When consulta un servicio, Then no recibe costo, costo de insumo ni ganancia.
 - Given un servicio desactivado, When el empleado lista los servicios, Then no aparece.
+- Given un administrador, When crea un insumo con nombre, unidad "cm" y costo por unidad, Then el insumo queda disponible para armar recetas en centímetros.
+- Given un administrador, When crea un insumo con una unidad distinta de unidades o centímetros, Then el sistema rechaza el alta.
+- Given un empleado, When intenta crear o editar un insumo, Then la acción se rechaza.
 
 ## Points to clarify
 - **suposición tomada** — El taller no usa un sistema previo para costos. *Base:* definición con el dueño. *Riesgo:* si hay una planilla, hay que migrar datos.
