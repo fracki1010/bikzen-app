@@ -6,7 +6,7 @@ tags: [sdd, spec]
 timestamp: 2026-12-09T12:00:00Z
 topic: sdd
 slug: service-catalog
-status: draft
+status: planned
 ---
 
 # Spec — Catálogo de servicios
