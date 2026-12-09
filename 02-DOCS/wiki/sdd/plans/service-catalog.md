@@ -16,7 +16,7 @@ status: approved
 
 ## 0. Global Constraints
 
-- **Stack:** TypeScript strict en frontend y backend. React + Tailwind en la PWA. Node.js + Express como backend, desplegado como función de Firebase. Cloud Firestore como base de datos. Firebase Authentication. Firebase Hosting.
+- **Stack:** TypeScript strict en frontend y backend. Frontend: React + Tailwind CSS, con TanStack Query para datos del servidor y Zustand solo para estado de interfaz (constitution §1, v1.1.0). Node.js + Express como backend, desplegado como función de Firebase. Cloud Firestore como base de datos. Firebase Authentication. Firebase Hosting.
 - **Multi-tenant:** todo documento de un taller vive bajo `tenants/{tenantId}`. El `tenantId` sale solo de los custom claims del token autenticado, nunca de un parámetro del cliente.
 - **Roles:** claims `role` con valores `admin` o `staff`. Un `staff` no lee ni escribe documentos de costos.
 - **Dinero:** todo monto es entero en unidades menores (centavos). Nunca punto flotante.
@@ -117,7 +117,8 @@ El `serviceId` es el mismo en `services` y en `serviceCosting`, para que la pare
 
 ## 6. Sequencing & dependencies
 
-1. Dominio compartido: funciones de costo, precio y ganancia con tests unitarios — depende de: ninguno — parallelizable.
+0. Base del proyecto (T000) — depende de: ninguno — serial, primera. Después corre `sdd-init` con el manifiesto ya existente.
+1. Dominio compartido: funciones de costo, precio y ganancia con tests unitarios — depende de: #0 — parallelizable.
 2. Modelo de datos y reglas de Firestore con tests de reglas — depende de: ninguno — parallelizable con #1.
 3. Repositorios de supplies, services y serviceCosting — depende de: #2 — serial.
 4. Servicios de aplicación y endpoints de supplies y services, incluido recálculo en transacción — depende de: #1, #3 — serial.
@@ -153,6 +154,7 @@ Trazabilidad: AC1–AC9 son los criterios de la especificación. AC9 (alta de in
 
 | ID | [P] | Task | Done-check | Depends-on | Trace | Risk |
 | --- | --- | --- | --- | --- | --- | --- |
+| T000 |  | Create project base: workspaces `shared`, `functions` and `web` (React + TypeScript + Tailwind + Zustand + TanStack Query), strict tsconfig, test runners, Firebase config | `npm install` sin errores; `npm run typecheck` sale con 0 en los tres workspaces | — | base de AC1–AC9 | 1 |
 | T001 | [P] | Write failing test for cost, price and profit calculation | `npm test -w shared -- costing` falla: módulo `costing` no existe | — | AC1, AC2 | 1 |
 | T002 |  | Implement cost, price and profit pure functions | T001 en verde; cubre costo 40, precio 56, ganancia 16 | T001 | AC1, AC2 | 1 |
 | T003 | [P] | Write failing Firestore rules tests for tenant isolation and staff access | `npm run test:rules` falla: reglas no definidas | — | AC6, AC7 | 1 |
@@ -166,7 +168,7 @@ Trazabilidad: AC1–AC9 son los criterios de la especificación. AC9 (alta de in
 | T011 |  | Write failing integration test: supply cost change recalculates services; registered snapshot unchanged | `npm run test:integration -- recalc` falla | T008, T010 | AC3, AC4 | 1 |
 | T012 |  | Implement recalculation in one transaction, with batching for many services | T011 en verde | T011 | AC3, AC4 | 1 |
 | T013 | [P] | Write failing UI tests: staff list shows only name and price; admin sees cost and profit | `npm run test:ui -- catalog` falla: pantalla no existe | T008 | AC1, AC2, AC7, AC8 | 1 |
-| T014 |  | Implement catalog list screen for staff and admin | T013 en verde | T013 | AC7, AC8 | 1 |
+| T014 |  | Implement catalog list screen for staff and admin, reading data with TanStack Query | T013 en verde | T013 | AC7, AC8 | 1 |
 | T015 | [P] | Write failing UI tests: admin service form and supply form | `npm run test:ui -- forms` falla | T010, T008 | AC1, AC2, AC9 | 1 |
 | T016 |  | Implement admin service and supply forms | T015 en verde | T015 | AC1, AC2, AC9 | 1 |
 | T017 |  | Configure Firebase Hosting rewrite to the API function and emulator run script | `firebase emulators:exec --only firestore,functions "npm run test:integration"` sale con 0 | T012 | AC6 | 1 |
@@ -195,4 +197,4 @@ Trazabilidad: AC1–AC9 son los criterios de la especificación. AC9 (alta de in
 | Risk | máximo tier 1; 0 tareas tier 2 | `rsc risk` sobre rutas previstas. Las reglas de Firestore dan tier 1; el riesgo real se recalcula sobre el diff |
 | Suggested delivery | ask-on-risk | Supera el presupuesto de 400 líneas: se pregunta si dividir |
 
-**Bloqueo antes de implementar:** no existe `02-DOCS/wiki/sdd/config.yaml`. Los comandos `npm run test:*` son los previstos; hay que confirmarlos con `sdd-init` antes de la fase `implement`.
+**Bloqueo antes de implementar:** no existe `02-DOCS/wiki/sdd/config.yaml`. Los comandos `npm run test:*` son los previstos; `sdd-init` los confirma una vez que T000 crea el manifiesto.
