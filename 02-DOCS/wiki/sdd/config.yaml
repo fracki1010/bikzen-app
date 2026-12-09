@@ -1,0 +1,39 @@
+version: 1
+project:
+  root: .
+  stacks: [react, typescript, tailwind, express, firebase]
+  package_managers: [npm]
+  monorepo: true
+  signals:
+    - package.json with npm workspaces: shared, functions, web
+    - web/vite.config.ts (Vite)
+    - functions/src/index.ts (Express on Firebase Functions)
+    - firebase.json (Hosting + Functions)
+    - tsconfig.base.json (strict)
+sdd:
+  artifact_store: 02-DOCS/wiki/sdd
+  execution_mode: interactive
+  registry_path: .rsc/skill-registry.json
+  review_budget:
+    line_budget: 400
+    file_budget: 12
+  delivery_strategy:
+    default: ask-on-risk
+models:
+  enabled: false
+  provider: anthropic
+testing:
+  strict_tdd: true
+  runners: [vitest]
+  commands:
+    apply:
+      - npm run typecheck
+      - npm test
+    verify:
+      - npm run typecheck
+      - npm test
+      - npm run build -w web
+phase_rules:
+  proposal: optional-on-ambiguity
+  specify: requires intent or proposal
+  plan: requires spec
