@@ -45,3 +45,8 @@
 .claude/commands/resume-session.md
 .claude/commands/rsc-ship.md
 .claude/commands/save-session.md
+
+# project base (T000)
+node_modules/
+dist/
+lib/
