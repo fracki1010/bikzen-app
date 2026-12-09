@@ -45,6 +45,7 @@ Una planilla con precios y costos por servicio, mantenida a mano. Resuelve el c�
 
 ## What the user can do
 - El administrador puede crear, editar y desactivar un servicio de su taller. Desactivar lo oculta del catálogo activo sin borrar su historial.
+- El administrador puede dar de alta un insumo con nombre, unidad (unidades o centímetros) y costo por unidad, y editar esos datos. Este alta es solo para armar recetas; no registra compras ni stock.
 - El administrador puede definir la receta de insumos de un servicio: agregar, quitar y cambiar la cantidad de cada insumo.
 - El administrador puede fijar el porcentaje de margen de un servicio, o sobreescribir su precio final.
 - El empleado puede ver la lista de servicios activos con su precio de venta.

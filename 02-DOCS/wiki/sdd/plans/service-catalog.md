@@ -6,13 +6,13 @@ tags: [sdd, plan]
 timestamp: 2026-12-09T13:00:00Z
 topic: sdd
 slug: service-catalog
-status: draft
+status: approved
 ---
 
 # Plan — Catálogo de servicios
 
-> Spec: [../specs/service-catalog.md](../specs/service-catalog.md) · Constitution: [../constitution.md](../constitution.md) · Status: draft
-> Last updated: 2026-12-09
+> Spec: [../specs/service-catalog.md](../specs/service-catalog.md) · Constitution: [../constitution.md](../constitution.md) · Status: approved
+> Last updated: 2026-12-09 · Approved by the owner, including the minimal supply registration (name, unit, unit cost).
 
 ## 0. Global Constraints
 
