@@ -49,6 +49,7 @@
   "catalogVersion": "4.2.4",
   "tier": null,
   "optOuts": [
+    "knowledge-sync",
     "trunk-guard"
   ],
   "gitPermissions": true,
