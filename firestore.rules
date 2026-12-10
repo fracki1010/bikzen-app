@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Multi-tenant access: every document lives under tenants/{tenantId}.
+// tenantId and role come only from custom claims set by the backend,
+// never from client-supplied data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function inTenant(tenantId) {
+      return signedIn() && request.auth.token.tenantId == tenantId;
+    }
+
+    function isAdmin(tenantId) {
+      return inTenant(tenantId) && request.auth.token.role == 'admin';
+    }
+
+    match /tenants/{tenantId} {
+
+      // Services: staff and admin read the catalog; only admin writes
+      // directly. Public API writes still go through the backend.
+      match /services/{serviceId} {
+        allow read: if inTenant(tenantId);
+        allow write: if isAdmin(tenantId);
+      }
+
+      // Cost data: admin only.
+      match /serviceCosting/{serviceId} {
+        allow read, write: if isAdmin(tenantId);
+      }
+
+      // Supplies (stock and unit costs): admin only.
+      match /supplies/{supplyId} {
+        allow read, write: if isAdmin(tenantId);
+      }
+    }
+  }
+}
