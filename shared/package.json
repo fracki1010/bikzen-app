@@ -8,5 +8,8 @@
   },
   "devDependencies": {
     "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
   }
 }
