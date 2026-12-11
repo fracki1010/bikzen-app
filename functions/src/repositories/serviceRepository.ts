@@ -1,5 +1,6 @@
-import type { Firestore } from "firebase-admin/firestore";
-import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
+import { costCents, profitCents, salePriceCents, type SupplyLine } from "@bikzen/shared";
+import { ApiError } from "../errors.js";
 
 export interface RecipeLine {
   supplyId: string;
@@ -14,6 +15,47 @@ export interface ServiceInput {
   recipe: RecipeLine[];
 }
 
+export interface ServicePatch {
+  name?: string;
+  active?: boolean;
+  laborCents?: number;
+  marginPercent?: number;
+  priceOverrideCents?: number | null;
+  recipe?: RecipeLine[];
+}
+
+interface CostingFields {
+  laborCents: number;
+  marginPercent: number;
+  priceOverrideCents: number | null;
+  recipe: RecipeLine[];
+}
+
+// Reads each supply inside the transaction. Must run before any write.
+async function readSupplyLines(
+  db: Firestore,
+  tx: Transaction,
+  tenantId: string,
+  recipe: RecipeLine[],
+): Promise<SupplyLine[]> {
+  return Promise.all(
+    recipe.map(async (line) => {
+      const snap = await tx.get(db.doc(`tenants/${tenantId}/supplies/${line.supplyId}`));
+      if (!snap.exists) throw new ApiError(400, "VALIDATION", `Supply not found: ${line.supplyId}`);
+      return { unitCostCents: snap.data()?.unitCostCents as number, quantity: line.quantity };
+    }),
+  );
+}
+
+function buildSnapshot(fields: CostingFields, lines: SupplyLine[]) {
+  const cost = costCents(fields.laborCents, lines);
+  const sale = salePriceCents(cost, fields.marginPercent, fields.priceOverrideCents);
+  return {
+    salePriceCents: sale,
+    costing: { ...fields, costCents: cost, profitCents: profitCents(sale, cost) },
+  };
+}
+
 // Writes services and serviceCosting in one transaction. The cost snapshot is
 // computed from the supplies read inside the same transaction.
 export async function createService(db: Firestore, tenantId: string, input: ServiceInput): Promise<string> {
@@ -21,27 +63,63 @@ export async function createService(db: Firestore, tenantId: string, input: Serv
   const costingRef = db.collection(`tenants/${tenantId}/serviceCosting`).doc(serviceRef.id);
 
   return db.runTransaction(async (tx) => {
-    const lines = await Promise.all(
-      input.recipe.map(async (line) => {
-        const supplySnap = await tx.get(db.doc(`tenants/${tenantId}/supplies/${line.supplyId}`));
-        if (!supplySnap.exists) throw new Error(`Supply not found: ${line.supplyId}`);
-        return { unitCostCents: supplySnap.data()?.unitCostCents as number, quantity: line.quantity };
-      }),
-    );
+    const lines = await readSupplyLines(db, tx, tenantId, input.recipe);
+    const snap = buildSnapshot(input, lines);
 
-    const cost = costCents(input.laborCents, lines);
-    const sale = salePriceCents(cost, input.marginPercent, input.priceOverrideCents);
-
-    tx.set(serviceRef, { name: input.name, active: true, salePriceCents: sale, tenantId });
-    tx.set(costingRef, {
-      laborCents: input.laborCents,
-      marginPercent: input.marginPercent,
-      priceOverrideCents: input.priceOverrideCents,
-      recipe: input.recipe,
-      costCents: cost,
-      profitCents: profitCents(sale, cost),
-      tenantId,
-    });
+    tx.set(serviceRef, { name: input.name, active: true, salePriceCents: snap.salePriceCents, tenantId });
+    tx.set(costingRef, { ...snap.costing, tenantId });
     return serviceRef.id;
   });
+}
+
+// Recomputes the snapshot from the merged fields. Returns false when the service does not exist.
+export async function updateService(
+  db: Firestore,
+  tenantId: string,
+  serviceId: string,
+  patch: ServicePatch,
+): Promise<boolean> {
+  const serviceRef = db.doc(`tenants/${tenantId}/services/${serviceId}`);
+  const costingRef = db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`);
+
+  return db.runTransaction(async (tx) => {
+    const [serviceSnap, costingSnap] = await Promise.all([tx.get(serviceRef), tx.get(costingRef)]);
+    if (!serviceSnap.exists || !costingSnap.exists) return false;
+
+    const current = costingSnap.data() as CostingFields;
+    const merged: CostingFields = {
+      laborCents: patch.laborCents ?? current.laborCents,
+      marginPercent: patch.marginPercent ?? current.marginPercent,
+      priceOverrideCents: patch.priceOverrideCents !== undefined ? patch.priceOverrideCents : current.priceOverrideCents,
+      recipe: patch.recipe ?? current.recipe,
+    };
+
+    const lines = await readSupplyLines(db, tx, tenantId, merged.recipe);
+    const snap = buildSnapshot(merged, lines);
+
+    tx.update(serviceRef, {
+      name: patch.name ?? serviceSnap.data()?.name,
+      active: patch.active ?? serviceSnap.data()?.active,
+      salePriceCents: snap.salePriceCents,
+    });
+    tx.set(costingRef, { ...snap.costing, tenantId });
+    return true;
+  });
+}
+
+// Public catalog view for staff: only active services and only the price fields.
+export async function listActiveServices(db: Firestore, tenantId: string) {
+  const snap = await db.collection(`tenants/${tenantId}/services`).where("active", "==", true).get();
+  return snap.docs.map((doc) => {
+    const data = doc.data();
+    return { id: doc.id, name: data.name as string, active: true, salePriceCents: data.salePriceCents as number };
+  });
+}
+
+// Admin-only view with cost data. Returns null when the service has no costing record.
+export async function getServiceCosting(db: Firestore, tenantId: string, serviceId: string) {
+  const snap = await db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`).get();
+  if (!snap.exists) return null;
+  const { tenantId: _tenantId, ...costing } = snap.data() ?? {};
+  return { id: serviceId, ...costing };
 }
