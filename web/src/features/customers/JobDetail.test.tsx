@@ -58,7 +58,7 @@ describe("job detail", () => {
     expect(within(services).getByText("Tune-up")).toBeTruthy();
     expect(within(services).getByText("Brake bleed")).toBeTruthy();
     expect(screen.getByText("Cambio de cadena")).toBeTruthy();
-    expect(screen.getByText(/101\.00/)).toBeTruthy();
+    expect(screen.getByText(/101,00/)).toBeTruthy();
   });
 
   it("staff never sees cost or profit and never requests costing", async () => {
@@ -71,7 +71,7 @@ describe("job detail", () => {
 
   it("admin sees cost and profit from the costing endpoint", async () => {
     renderJob("admin");
-    expect(await screen.findByText(/40\.00/)).toBeTruthy();
-    expect(screen.getByText(/61\.00/)).toBeTruthy();
+    expect(await screen.findByText(/40,00/)).toBeTruthy();
+    expect(screen.getByText(/61,00/)).toBeTruthy();
   });
 });

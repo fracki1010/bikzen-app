@@ -7,4 +7,11 @@ export function parseMoneyToCents(text: string): number | null {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export const formatCents = (cents: number) => (cents / 100).toFixed(2);
+// Argentine format: thousands with a dot, decimals with a comma ("1.500,00").
+export function formatCents(cents: number): string {
+  const sign = cents < 0 ? "-" : "";
+  const abs = Math.abs(cents);
+  const whole = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const fraction = String(abs % 100).padStart(2, "0");
+  return `${sign}${whole},${fraction}`;
+}

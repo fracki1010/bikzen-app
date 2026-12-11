@@ -45,7 +45,7 @@ describe("service detail", () => {
     currentView = staffView;
     renderService("staff");
     expect(await screen.findByRole("heading", { name: "Tune-up" })).toBeTruthy();
-    expect(screen.getByText(/56\.00/)).toBeTruthy();
+    expect(screen.getByText(/56,00/)).toBeTruthy();
     expect(screen.queryByText(/Cost/)).toBeNull();
     expect(screen.queryByText(/Profit/)).toBeNull();
     expect(screen.queryByText(/Margin/)).toBeNull();
@@ -54,8 +54,8 @@ describe("service detail", () => {
   it("admin also sees cost, profit and margin", async () => {
     currentView = adminView;
     renderService("admin");
-    expect(await screen.findByText(/40\.00/)).toBeTruthy();
-    expect(screen.getByText(/16\.00/)).toBeTruthy();
+    expect(await screen.findByText(/40,00/)).toBeTruthy();
+    expect(screen.getByText(/16,00/)).toBeTruthy();
     expect(screen.getByText(/40%/)).toBeTruthy();
   });
 });

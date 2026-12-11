@@ -2,6 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { BrandHeader } from "../../components/BrandHeader";
+import { formatCents } from "./money";
 
 export type Role = "admin" | "staff";
 
@@ -17,9 +18,6 @@ interface ServiceCosting {
   costCents: number;
   profitCents: number;
 }
-
-// Money is stored as integer cents; display only converts it.
-const formatCents = (cents: number) => (cents / 100).toFixed(2);
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);

@@ -42,7 +42,7 @@ describe("catalog screen", () => {
     renderScreen("staff");
 
     expect(await screen.findByText("Tune-up")).toBeTruthy();
-    expect(screen.getByText("56.00")).toBeTruthy();
+    expect(screen.getByText("56,00")).toBeTruthy();
     expect(screen.queryByText(/costo/i)).toBeNull();
     expect(screen.queryByText(/ganancia/i)).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/costing"))).toBe(false);
@@ -52,7 +52,7 @@ describe("catalog screen", () => {
     renderScreen("admin");
 
     expect(await screen.findByText("Tune-up")).toBeTruthy();
-    expect(await screen.findByText("40.00")).toBeTruthy();
-    expect(screen.getByText("16.00")).toBeTruthy();
+    expect(await screen.findByText("40,00")).toBeTruthy();
+    expect(screen.getByText("16,00")).toBeTruthy();
   });
 });

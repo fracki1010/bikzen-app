@@ -41,8 +41,8 @@ describe("admin service form", () => {
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Margin %"), { target: { value: "40" } });
 
-    expect(await screen.findByText("Sale price 56.00")).toBeTruthy();
-    expect(screen.getByText("Profit 16.00")).toBeTruthy();
+    expect(await screen.findByText("Sale price 56,00")).toBeTruthy();
+    expect(screen.getByText("Profit 16,00")).toBeTruthy();
   });
 
   it("posts a valid service with its recipe and margin (AC5)", async () => {
