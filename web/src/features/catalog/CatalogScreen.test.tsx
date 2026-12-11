@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { CatalogScreen } from "./CatalogScreen";
 
 const services = [{ id: "s1", name: "Tune-up", active: true, salePriceCents: 5600 }];
@@ -11,7 +12,9 @@ function renderScreen(role: "admin" | "staff") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <CatalogScreen role={role} />
+      <MemoryRouter>
+        <CatalogScreen role={role} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

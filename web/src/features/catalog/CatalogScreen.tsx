@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 
 export type Role = "admin" | "staff";
@@ -53,7 +54,9 @@ export function CatalogScreen({ role }: { role: Role }) {
           const costing = role === "admin" ? costings[index]?.data : undefined;
           return (
             <li key={service.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2">
-              <span className="font-medium">{service.name}</span>
+              <Link to={`/services/${service.id}`} className="font-medium">
+                {service.name}
+              </Link>
               <span>{formatCents(service.salePriceCents)}</span>
               {role === "admin" && costing && (
                 <dl className="flex w-full gap-4 text-sm text-neutral-600">

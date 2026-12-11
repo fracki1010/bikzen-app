@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { CustomerProfile } from "./CustomerProfile";
+
+const customer = { id: "c1", name: "Ana Pérez", phone: "3511234567", active: true };
+const bikes = [
+  { id: "b1", brand: "Oxford", model: "Rutero", identifier: "blue" },
+  { id: "b2", brand: "Venzo", model: "Urban", identifier: null },
+];
+
+function json(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+}
+
+function renderProfile() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/customers/c1"]}>
+        <Routes>
+          <Route path="/customers/:customerId" element={<CustomerProfile />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/customers/c1") return json(customer);
+      if (url === "/api/customers/c1/bikes") return json(bikes);
+      return json([]);
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("customer profile", () => {
+  it("shows the customer name and phone (AC-D1)", async () => {
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Ana Pérez" })).toBeTruthy();
+    expect(screen.getByText("3511234567")).toBeTruthy();
+  });
+
+  it("lists each bike as a link to its detail", async () => {
+    renderProfile();
+    const link = await screen.findByRole("link", { name: /Oxford Rutero/ });
+    expect(link.getAttribute("href")).toBe("/bikes/b1");
+    expect(screen.getByRole("link", { name: /Venzo Urban/ }).getAttribute("href")).toBe("/bikes/b2");
+  });
+});

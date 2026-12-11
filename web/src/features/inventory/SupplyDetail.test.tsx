@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { SupplyDetail } from "./SupplyDetail";
+
+const supply = { id: "p1", name: "Brake pads", unit: "unit", unitCostCents: 450, stockQuantity: 4 };
+const movements = [
+  { id: "m1", type: "consumption", quantity: -2, createdAt: "2026-12-10T10:00:00Z" },
+  { id: "m2", type: "purchase", quantity: 10, createdAt: "2026-12-01T10:00:00Z" },
+];
+
+function json(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+}
+
+function renderSupply() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/stock/p1"]}>
+        <Routes>
+          <Route path="/stock/:supplyId" element={<SupplyDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/supplies/p1") return json(supply);
+      if (url === "/api/supplies/p1/movements") return json(movements);
+      return json([]);
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("supply detail", () => {
+  it("shows the name and current stock with its unit", async () => {
+    renderSupply();
+    expect(await screen.findByRole("heading", { name: "Brake pads" })).toBeTruthy();
+    expect(screen.getByText("4 units")).toBeTruthy();
+  });
+
+  it("lists movements newest first with signed quantities", async () => {
+    renderSupply();
+    const list = await screen.findByRole("list", { name: "Movements" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]?.textContent).toMatch(/Consumption/);
+    expect(items[0]?.textContent).toMatch(/-2/);
+    expect(items[1]?.textContent).toMatch(/Purchase/);
+    expect(items[1]?.textContent).toMatch(/\+10/);
+  });
+
+  it("offers the purchase and adjustment actions", async () => {
+    renderSupply();
+    expect((await screen.findByRole("link", { name: "Add purchase" })).getAttribute("href")).toBe(
+      "/stock/p1/purchase",
+    );
+    expect(screen.getByRole("link", { name: "Adjust stock" }).getAttribute("href")).toBe("/stock/p1/adjust");
+  });
+});

@@ -1,8 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
+import { ServiceDetail } from "./features/catalog/ServiceDetail";
 import { CustomerPanel } from "./features/customers/CustomerPanel";
+import { CustomerProfile } from "./features/customers/CustomerProfile";
+import { BikeDetail } from "./features/customers/BikeDetail";
+import { JobDetail } from "./features/customers/JobDetail";
+import { NewJobPage } from "./features/customers/NewJobPage";
 import { StockPanel } from "./features/inventory/StockPanel";
+import { SupplyDetail } from "./features/inventory/SupplyDetail";
 
 export type Session = { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
@@ -89,7 +95,12 @@ export function App({
 
       <Routes>
         <Route path="/catalog" element={<Page title={LABELS.catalog}><CatalogScreen role={session.role} /></Page>} />
+        <Route path="/services/:serviceId" element={<ServiceDetail role={session.role} />} />
         <Route path="/customers" element={<Page title={LABELS.customers}><CustomerPanel /></Page>} />
+        <Route path="/customers/:customerId" element={<CustomerProfile />} />
+        <Route path="/bikes/:bikeId" element={<BikeDetail />} />
+        <Route path="/bikes/:bikeId/jobs/new" element={<NewJobPage />} />
+        <Route path="/jobs/:jobId" element={<JobDetail role={session.role} />} />
         <Route
           path="/stock"
           element={
@@ -99,6 +110,10 @@ export function App({
               <Navigate to="/catalog" replace />
             )
           }
+        />
+        <Route
+          path="/stock/:supplyId"
+          element={session.role === "admin" ? <SupplyDetail /> : <Navigate to="/catalog" replace />}
         />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>
