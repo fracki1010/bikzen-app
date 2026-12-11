@@ -111,7 +111,7 @@ describe("AC-D1: read by id", () => {
   it("staff reads a bike with its owner name", async () => {
     const r = await call("GET", `/api/bikes/${bikeId}`, "staff-t1");
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({
+    expect(r.body).toMatchObject({
       id: bikeId,
       brand: "Oxford",
       model: "Rutero",
@@ -119,6 +119,7 @@ describe("AC-D1: read by id", () => {
       customerId,
       customerName: "Ana Pérez",
     });
+    expect(typeof r.body.totalSpentCents).toBe("number");
   });
 });
 

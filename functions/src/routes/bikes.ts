@@ -5,10 +5,12 @@ import {
   getBike,
   getJob,
   getJobCosting,
+  listAllBikes,
   listBikeJobs,
   updateBike,
   type BikePatch,
 } from "../repositories/bikeRepository.js";
+import { getShare, regenerateShare, setShareEnabled } from "../repositories/shareRepository.js";
 import { createJob } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
 import { invalid, parseText } from "./validation.js";
@@ -41,6 +43,10 @@ function parseJob(body: Record<string, unknown>) {
 export function bikeRoutes(db: Firestore): Router {
   const router = Router();
 
+  router.get("/bikes", async (_req, res) => {
+    res.json(await listAllBikes(db, res.locals.user.tenantId));
+  });
+
   router.get("/bikes/:id", async (req, res) => {
     const bike = await getBike(db, res.locals.user.tenantId, String(req.params.id));
     if (!bike) throw new ApiError(404, "NOT_FOUND", "Bike not found");
@@ -56,6 +62,27 @@ export function bikeRoutes(db: Firestore): Router {
     );
     if (!found) throw new ApiError(404, "NOT_FOUND", "Bike not found");
     res.json({ id: req.params.id });
+  });
+
+  // Staff and admin both manage the owner link: it shows no costs and no internal notes.
+  router.get("/bikes/:id/share", async (req, res) => {
+    const share = await getShare(db, res.locals.user.tenantId, String(req.params.id));
+    if (!share) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+    res.json(share);
+  });
+
+  router.post("/bikes/:id/share/regenerate", async (req, res) => {
+    const token = await regenerateShare(db, res.locals.user.tenantId, String(req.params.id));
+    if (!token) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+    res.json({ enabled: true, token });
+  });
+
+  router.patch("/bikes/:id/share", async (req, res) => {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== "boolean") invalid("enabled must be a boolean");
+    const found = await setShareEnabled(db, res.locals.user.tenantId, String(req.params.id), enabled);
+    if (!found) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+    res.json({ enabled });
   });
 
   router.get("/jobs/:id", async (req, res) => {

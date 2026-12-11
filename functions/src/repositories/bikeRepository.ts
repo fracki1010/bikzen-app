@@ -39,6 +39,29 @@ export interface BikeDetail {
   identifier: string | null;
   customerId: string;
   customerName: string | null;
+  totalSpentCents: number;
+}
+
+// Every bike in the workshop with its owner's name, for the Bicicletas list.
+export async function listAllBikes(db: Firestore, tenantId: string) {
+  const [bikes, customers] = await Promise.all([
+    db.collection(`tenants/${tenantId}/bikes`).get(),
+    db.collection(`tenants/${tenantId}/customers`).get(),
+  ]);
+  const names = new Map(customers.docs.map((doc) => [doc.id, doc.get("name") as string]));
+  return bikes.docs
+    .map((doc) => {
+      const { brand, model, identifier, customerId } = doc.data();
+      return {
+        id: doc.id,
+        brand: brand as string,
+        model: model as string,
+        identifier: (identifier as string | null | undefined) ?? null,
+        customerId: customerId as string,
+        customerName: names.get(customerId) ?? null,
+      };
+    })
+    .sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, "es"));
 }
 
 // Returns null when the bike does not exist in this tenant.
@@ -47,6 +70,7 @@ export async function getBike(db: Firestore, tenantId: string, bikeId: string): 
   if (!snap.exists) return null;
   const { brand, model, identifier, customerId } = snap.data() ?? {};
   const owner = await db.doc(`tenants/${tenantId}/customers/${customerId}`).get();
+  const jobs = await listBikeJobs(db, tenantId, bikeId);
   return {
     id: snap.id,
     brand,
@@ -54,6 +78,7 @@ export async function getBike(db: Firestore, tenantId: string, bikeId: string): 
     identifier: identifier ?? null,
     customerId,
     customerName: owner.exists ? (owner.get("name") as string) : null,
+    totalSpentCents: jobs.reduce((sum, job) => sum + job.totalSaleCents, 0),
   };
 }
 
