@@ -52,9 +52,9 @@ afterEach(() => {
 describe("purchase", () => {
   it("records quantity and total paid in cents, then returns to the supply", async () => {
     renderAt("/stock/p1/purchase");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Total paid"), { target: { value: "15.00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    fireEvent.change(screen.getByLabelText("Cantidad comprada"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Total pagado"), { target: { value: "15.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar compra" }));
 
     expect(await screen.findByText("SUPPLY PAGE")).toBeTruthy();
     expect(bodyOf(fetchMock, "/api/supplies/p1/purchases")).toEqual({ quantity: 10, totalCostCents: 1500 });
@@ -62,9 +62,9 @@ describe("purchase", () => {
 
   it("rejects a total that is not money without sending a request", async () => {
     renderAt("/stock/p1/purchase");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Total paid"), { target: { value: "abc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    fireEvent.change(screen.getByLabelText("Cantidad comprada"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Total pagado"), { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar compra" }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/total/i);
     expect(postsTo(fetchMock, "/api/supplies/p1/purchases")).toHaveLength(0);
@@ -74,9 +74,9 @@ describe("purchase", () => {
 describe("adjust stock", () => {
   it("records a negative adjustment with its reason", async () => {
     renderAt("/stock/p1/adjust");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "-2" } });
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "breakage" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    fireEvent.change(screen.getByLabelText("Cantidad del ajuste"), { target: { value: "-2" } });
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "breakage" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ajuste" }));
 
     expect(await screen.findByText("SUPPLY PAGE")).toBeTruthy();
     expect(bodyOf(fetchMock, "/api/supplies/p1/adjustments")).toEqual({ quantity: -2, reason: "breakage" });
@@ -84,14 +84,14 @@ describe("adjust stock", () => {
 
   it("rejects a zero quantity and a missing reason without sending a request", async () => {
     renderAt("/stock/p1/adjust");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    fireEvent.change(screen.getByLabelText("Cantidad del ajuste"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ajuste" }));
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(/quantity/i);
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/cantidad/i);
+    fireEvent.change(screen.getByLabelText("Cantidad del ajuste"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ajuste" }));
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(/reason/i);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/motivo/i);
     expect(postsTo(fetchMock, "/api/supplies/p1/adjustments")).toHaveLength(0);
   });
 });

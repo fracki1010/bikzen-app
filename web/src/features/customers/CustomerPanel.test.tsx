@@ -69,7 +69,7 @@ describe("job form", () => {
   it("registers a job for a bike with the chosen service and date (AC: job registration)", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
-    fireEvent.click(await screen.findByLabelText("Tune-up"));
+    fireEvent.click(await screen.findByLabelText(/Tune-up/));
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 
@@ -82,7 +82,7 @@ describe("job form", () => {
   it("requires at least one service before sending (AC: job without services is rejected)", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
-    await screen.findByLabelText("Tune-up");
+    await screen.findByLabelText(/Tune-up/);
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 

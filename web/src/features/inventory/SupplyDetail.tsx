@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
+import { LoadingState } from "../../components/LoadingState";
 
 interface SupplyDetailData {
   id: string;
@@ -18,9 +19,9 @@ interface Movement {
 }
 
 const TYPE_LABELS: Record<Movement["type"], string> = {
-  purchase: "Purchase",
-  consumption: "Consumption",
-  adjustment: "Adjustment",
+  purchase: "Compra",
+  consumption: "Consumo",
+  adjustment: "Ajuste",
 };
 
 async function getJson<T>(path: string): Promise<T> {
@@ -30,8 +31,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 function stockLabel(quantity: number, unit: "unit" | "cm"): string {
-  if (unit === "cm") return `${quantity} cm`;
-  return `${quantity} ${quantity === 1 ? "unit" : "units"}`;
+  return unit === "cm" ? `${quantity} cm` : `${quantity} u.`;
 }
 
 // Admin-only: the route guard in App keeps staff away from this screen.
@@ -48,52 +48,84 @@ export function SupplyDetail() {
     queryFn: () => getJson<Movement[]>(`/api/supplies/${supplyId}/movements`),
   });
 
-  if (supply.isPending) return <p className="p-4">Loading supply…</p>;
-  if (supply.isError) return <p className="p-4" role="alert">Could not load supply.</p>;
-
   return (
-    <section className="flex flex-col gap-4 p-4">
-      <Link to="/stock" className="flex min-h-11 items-center text-neutral-600">
-        ← Stock
-      </Link>
-
-      <h2 className="text-xl font-semibold">{supply.data.name}</h2>
-      <p className="text-2xl font-semibold">
-        <span>{stockLabel(supply.data.stockQuantity, supply.data.unit)}</span>
-      </p>
-
-      <div className="grid grid-cols-2 gap-2">
+    <>
+      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
         <Link
-          to={`/stock/${supplyId}/purchase`}
-          className="flex min-h-11 items-center justify-center rounded border border-teal-700 text-teal-800"
+          to="/stock"
+          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
         >
-          Add purchase
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+          <span className="text-headline-sm font-bold tracking-tight">Stock</span>
         </Link>
-        <Link
-          to={`/stock/${supplyId}/adjust`}
-          className="flex min-h-11 items-center justify-center rounded border border-teal-700 text-teal-800"
-        >
-          Adjust stock
-        </Link>
-      </div>
+      </header>
 
-      <div>
-        <h3 className="mb-2 text-lg font-semibold">Movements</h3>
-        {movements.data?.length === 0 && <p>No movements yet.</p>}
-        <ul aria-label="Movements" className="divide-y">
-          {(movements.data ?? []).map((movement) => (
-            <li key={movement.id} className="flex min-h-11 items-center justify-between py-2">
-              <span>
-                <span className="block font-medium">{TYPE_LABELS[movement.type]}</span>
-                <span className="text-sm text-neutral-600">{new Date(movement.createdAt).toLocaleDateString()}</span>
-              </span>
-              <span className={movement.quantity < 0 ? "text-red-700" : "text-green-700"}>
-                {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
+      {supply.isPending && (
+        <div className="px-4 pt-4">
+          <LoadingState rows={2} />
+        </div>
+      )}
+      {supply.isError && (
+        <p className="p-4 text-error" role="alert">
+          No se pudo cargar el insumo.
+        </p>
+      )}
+
+      {supply.isSuccess && (
+        <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+          <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+            <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
+            <p className="text-headline-sm font-semibold text-on-surface">
+              {stockLabel(supply.data.stockQuantity, supply.data.unit)}
+            </p>
+          </section>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              to={`/stock/${supplyId}/purchase`}
+              className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+            >
+              Registrar compra
+            </Link>
+            <Link
+              to={`/stock/${supplyId}/adjust`}
+              className="flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary transition-transform active:scale-[0.99]"
+            >
+              Registrar ajuste
+            </Link>
+          </div>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-headline-sm font-semibold text-on-surface">Movimientos</h2>
+            {movements.isPending && <LoadingState rows={2} />}
+            {movements.isSuccess && movements.data.length === 0 && (
+              <p className="text-body-md text-on-surface-variant">Todavía no hay movimientos.</p>
+            )}
+            {movements.isSuccess && (
+              <ul aria-label="Movimientos" className="flex flex-col gap-2.5">
+                {movements.data.map((movement) => (
+                  <li
+                    key={movement.id}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-body-lg font-medium text-on-surface">{TYPE_LABELS[movement.type]}</span>
+                      <span className="text-body-sm text-on-surface-variant">
+                        {new Date(movement.createdAt).toLocaleDateString("es-AR")}
+                      </span>
+                    </span>
+                    <span
+                      className={`text-label-lg font-semibold ${movement.quantity < 0 ? "text-error" : "text-primary"}`}
+                    >
+                      {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </>
   );
 }

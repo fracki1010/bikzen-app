@@ -94,3 +94,33 @@ describe("stock panel", () => {
     expect(screen.getByRole("link", { name: "Nuevo insumo" }).getAttribute("href")).toBe("/stock/new");
   });
 });
+
+describe("stock panel rows and forms", () => {
+  it("opens each supply from its row", async () => {
+    renderWithClient(<StockPanel />);
+
+    const row = await screen.findByRole("link", { name: /Pastilla/ });
+    expect(row.getAttribute("href")).toBe("/stock/p1");
+  });
+
+  it("clears the purchase fields after a successful purchase", async () => {
+    renderWithClient(<StockPanel />);
+
+    await screen.findByRole("list");
+    fireEvent.change(screen.getByLabelText("Cantidad comprada"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Total pagado"), { target: { value: "15,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar compra" }));
+
+    await screen.findByRole("status");
+    expect((screen.getByLabelText("Cantidad comprada") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Total pagado") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows a loading placeholder, not the empty notice, while supplies load", () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderWithClient(<StockPanel />);
+
+    expect(screen.getByLabelText("Cargando")).toBeTruthy();
+    expect(screen.queryByText("Todavía no hay insumos cargados")).toBeNull();
+  });
+});

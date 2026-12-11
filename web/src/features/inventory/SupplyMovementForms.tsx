@@ -3,17 +3,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { apiJson, ApiRequestError } from "../../lib/api";
 import { parseMoneyToCents } from "../catalog/money";
+import { FieldError } from "../../components/FieldError";
 
 type AdjustmentReason = "count" | "breakage" | "expiry" | "other";
 
 const REASONS: { value: AdjustmentReason; label: string }[] = [
-  { value: "count", label: "Count" },
-  { value: "breakage", label: "Breakage" },
-  { value: "expiry", label: "Expiry" },
-  { value: "other", label: "Other" },
+  { value: "count", label: "Conteo de stock" },
+  { value: "breakage", label: "Rotura" },
+  { value: "expiry", label: "Vencido" },
+  { value: "other", label: "Otro" },
 ];
 
-// Shared shell for the two movement screens: back link, error line, submit button.
+const FIELD =
+  "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+// Shared shell for the two movement screens: back link, fields, error line and fixed submit button.
 function MovementShell({
   title,
   backTo,
@@ -32,24 +36,35 @@ function MovementShell({
   onSubmit: (event: React.FormEvent) => void;
 }) {
   return (
-    <section className="flex flex-col gap-4 p-4">
-      <Link to={backTo} className="flex min-h-11 items-center text-neutral-600">
-        ← Stock
-      </Link>
-      <h2 className="text-xl font-semibold">{title}</h2>
-
-      <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        {children}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button
-          type="submit"
-          disabled={saving}
-          className="min-h-11 rounded bg-neutral-900 px-4 text-white disabled:opacity-50"
+    <>
+      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+        <Link
+          to={backTo}
+          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
         >
-          {submitLabel}
-        </button>
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+          <span className="text-headline-sm font-bold tracking-tight">Insumo</span>
+        </Link>
+      </header>
+
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
+        <h1 className="text-headline-lg text-on-surface">{title}</h1>
+
+        <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">{children}</section>
+
+        <FieldError id="movimiento-error" message={error ?? undefined} />
+
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-sm transition-all duration-150 hover:bg-primary active:scale-[0.98] disabled:opacity-50"
+          >
+            {submitLabel}
+          </button>
+        </div>
       </form>
-    </section>
+    </>
   );
 }
 
@@ -66,8 +81,8 @@ export function PurchasePage() {
     event.preventDefault();
     const count = Number(quantity);
     const totalCostCents = parseMoneyToCents(totalPaid);
-    if (!Number.isInteger(count) || count <= 0) return setError("Quantity must be a whole number greater than zero.");
-    if (totalCostCents === null) return setError("Total paid must be an amount with up to two decimals.");
+    if (!Number.isInteger(count) || count <= 0) return setError("La cantidad debe ser un número entero mayor que cero.");
+    if (totalCostCents === null) return setError("El total pagado debe tener hasta dos decimales.");
     setError(null);
     setSaving(true);
     try {
@@ -81,38 +96,49 @@ export function PurchasePage() {
       ]);
       navigate(`/stock/${supplyId}`);
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "The purchase could not be saved.");
+      setError(err instanceof ApiRequestError ? err.message : "No se pudo registrar la compra.");
       setSaving(false);
     }
   }
 
   return (
     <MovementShell
-      title="Add purchase"
+      title="Registrar compra"
       backTo={`/stock/${supplyId}`}
-      submitLabel="Save purchase"
+      submitLabel="Guardar compra"
       error={error}
       saving={saving}
       onSubmit={onSubmit}
     >
-      <label className="flex flex-col gap-1">
-        Quantity
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="compra-cantidad" className="text-label-lg text-on-surface">
+          Cantidad comprada
+        </label>
         <input
-          className="min-h-11 rounded border px-2"
+          id="compra-cantidad"
+          className={FIELD}
           inputMode="numeric"
+          placeholder="10"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
         />
-      </label>
-      <label className="flex flex-col gap-1">
-        Total paid
-        <input
-          className="min-h-11 rounded border px-2"
-          inputMode="decimal"
-          value={totalPaid}
-          onChange={(e) => setTotalPaid(e.target.value)}
-        />
-      </label>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="compra-total" className="text-label-lg text-on-surface">
+          Total pagado
+        </label>
+        <div className="relative flex items-center">
+          <span className="pointer-events-none absolute left-3.5 text-body-lg text-on-surface-variant">$</span>
+          <input
+            id="compra-total"
+            className={`${FIELD} pl-8`}
+            inputMode="decimal"
+            placeholder="0,00"
+            value={totalPaid}
+            onChange={(e) => setTotalPaid(e.target.value)}
+          />
+        </div>
+      </div>
     </MovementShell>
   );
 }
@@ -129,8 +155,8 @@ export function AdjustPage() {
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     const delta = Number(quantity);
-    if (!Number.isInteger(delta) || delta === 0) return setError("Quantity must be a whole number, not zero. Use - to subtract.");
-    if (reason === "") return setError("Reason is required.");
+    if (!Number.isInteger(delta) || delta === 0) return setError("La cantidad debe ser un número entero distinto de cero.");
+    if (reason === "") return setError("Elegí un motivo para el ajuste.");
     setError(null);
     setSaving(true);
     try {
@@ -144,45 +170,52 @@ export function AdjustPage() {
       ]);
       navigate(`/stock/${supplyId}`);
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "The adjustment could not be saved.");
+      setError(err instanceof ApiRequestError ? err.message : "No se pudo registrar el ajuste.");
       setSaving(false);
     }
   }
 
   return (
     <MovementShell
-      title="Adjust stock"
+      title="Registrar ajuste"
       backTo={`/stock/${supplyId}`}
-      submitLabel="Save adjustment"
+      submitLabel="Guardar ajuste"
       error={error}
       saving={saving}
       onSubmit={onSubmit}
     >
-      <label className="flex flex-col gap-1">
-        Quantity
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="ajuste-cantidad" className="text-label-lg text-on-surface">
+          Cantidad del ajuste
+        </label>
         <input
-          className="min-h-11 rounded border px-2"
+          id="ajuste-cantidad"
+          className={FIELD}
           inputMode="numeric"
-          placeholder="Use - to subtract"
+          placeholder="-2"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
         />
-      </label>
-      <label className="flex flex-col gap-1">
-        Reason
+        <p className="text-body-sm text-on-surface-variant">Usá un número negativo para restar</p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="ajuste-motivo" className="text-label-lg text-on-surface">
+          Motivo
+        </label>
         <select
-          className="min-h-11 rounded border px-2"
+          id="ajuste-motivo"
+          className={FIELD}
           value={reason}
           onChange={(e) => setReason(e.target.value as AdjustmentReason | "")}
         >
-          <option value="">Choose a reason</option>
+          <option value="">Elegí un motivo</option>
           {REASONS.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}
             </option>
           ))}
         </select>
-      </label>
+      </div>
     </MovementShell>
   );
 }

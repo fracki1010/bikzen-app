@@ -2,7 +2,8 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { BrandHeader } from "../../components/BrandHeader";
-import { formatCents } from "./money";
+import { formatMoney } from "./money";
+import { LoadingState } from "../../components/LoadingState";
 
 export type Role = "admin" | "staff";
 
@@ -42,7 +43,15 @@ export function CatalogScreen({ role }: { role: Role }) {
         : [],
   });
 
-  if (services.isPending) return <p className="p-4">Cargando servicios…</p>;
+  if (services.isPending)
+    return (
+      <>
+        <BrandHeader />
+        <div className="px-4 pt-4">
+          <LoadingState rows={3} />
+        </div>
+      </>
+    );
   if (services.isError)
     return (
       <p className="p-4 text-error" role="alert">
@@ -88,18 +97,18 @@ export function CatalogScreen({ role }: { role: Role }) {
                       {service.name}
                     </Link>
                     <span className="shrink-0 text-label-lg font-semibold text-on-surface">
-                      {formatCents(service.salePriceCents)}
+                      {formatMoney(service.salePriceCents)}
                     </span>
                   </div>
                   {role === "admin" && costing && (
                     <dl className="flex gap-4 text-body-sm text-on-surface-variant">
                       <div className="flex gap-1">
                         <dt>Costo</dt>
-                        <dd>{formatCents(costing.costCents)}</dd>
+                        <dd>{formatMoney(costing.costCents)}</dd>
                       </div>
                       <div className="flex gap-1">
                         <dt>Ganancia</dt>
-                        <dd>{formatCents(costing.profitCents)}</dd>
+                        <dd>{formatMoney(costing.profitCents)}</dd>
                       </div>
                     </dl>
                   )}

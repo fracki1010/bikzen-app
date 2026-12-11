@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
 import { FieldError } from "../../components/FieldError";
-import { formatCents, parseMoneyToCents } from "./money";
+import { formatMoney, parseMoneyToCents } from "./money";
 
 interface SupplyOption {
   id: string;
@@ -199,11 +199,11 @@ export function NewServicePage() {
             <dl className="flex flex-col gap-1 rounded-lg bg-surface-container-low p-3.5 text-body-md text-on-surface-variant">
               <div className="flex justify-between">
                 <dt>Precio de venta</dt>
-                <dd className="font-semibold text-on-surface">{formatCents(preview.sale)}</dd>
+                <dd className="font-semibold text-on-surface">{formatMoney(preview.sale)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>Ganancia</dt>
-                <dd className="font-semibold text-on-surface">{formatCents(preview.profit)}</dd>
+                <dd className="font-semibold text-on-surface">{formatMoney(preview.profit)}</dd>
               </div>
             </dl>
           )}

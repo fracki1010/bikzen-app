@@ -65,8 +65,8 @@ describe("new service", () => {
     fireEvent.change(screen.getByLabelText("Mano de obra"), { target: { value: "25,00" } });
 
     expect(await screen.findByText("Precio de venta")).toBeTruthy();
-    expect(screen.getByText("27,50")).toBeTruthy();
-    expect(screen.getByText("2,50")).toBeTruthy();
+    expect(screen.getByText("$ 27,50")).toBeTruthy();
+    expect(screen.getByText("$ 2,50")).toBeTruthy();
   });
 
   it("requires a name and a valid labor amount without sending a request", async () => {

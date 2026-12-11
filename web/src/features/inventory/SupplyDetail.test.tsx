@@ -48,24 +48,24 @@ describe("supply detail", () => {
   it("shows the name and current stock with its unit", async () => {
     renderSupply();
     expect(await screen.findByRole("heading", { name: "Brake pads" })).toBeTruthy();
-    expect(screen.getByText("4 units")).toBeTruthy();
+    expect(screen.getByText("4 u.")).toBeTruthy();
   });
 
   it("lists movements newest first with signed quantities", async () => {
     renderSupply();
-    const list = await screen.findByRole("list", { name: "Movements" });
+    const list = await screen.findByRole("list", { name: "Movimientos" });
     const items = within(list).getAllByRole("listitem");
-    expect(items[0]?.textContent).toMatch(/Consumption/);
+    expect(items[0]?.textContent).toMatch(/Consumo/);
     expect(items[0]?.textContent).toMatch(/-2/);
-    expect(items[1]?.textContent).toMatch(/Purchase/);
+    expect(items[1]?.textContent).toMatch(/Compra/);
     expect(items[1]?.textContent).toMatch(/\+10/);
   });
 
   it("offers the purchase and adjustment actions", async () => {
     renderSupply();
-    expect((await screen.findByRole("link", { name: "Add purchase" })).getAttribute("href")).toBe(
+    expect((await screen.findByRole("link", { name: "Registrar compra" })).getAttribute("href")).toBe(
       "/stock/p1/purchase",
     );
-    expect(screen.getByRole("link", { name: "Adjust stock" }).getAttribute("href")).toBe("/stock/p1/adjust");
+    expect(screen.getByRole("link", { name: "Registrar ajuste" }).getAttribute("href")).toBe("/stock/p1/adjust");
   });
 });

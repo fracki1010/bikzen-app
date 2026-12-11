@@ -15,3 +15,6 @@ export function formatCents(cents: number): string {
   const fraction = String(abs % 100).padStart(2, "0");
   return `${sign}${whole},${fraction}`;
 }
+
+// Amounts shown in lists and details carry the currency sign: "$ 1.500,00".
+export const formatMoney = (cents: number) => `$ ${formatCents(cents)}`;

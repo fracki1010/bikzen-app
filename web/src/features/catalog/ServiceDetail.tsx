@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
-import { formatCents } from "./money";
+import { LoadingState } from "../../components/LoadingState";
+import { formatMoney } from "./money";
 import type { Role } from "./CatalogScreen";
 
 interface ServiceDetailData {
@@ -29,34 +30,63 @@ export function ServiceDetail({ role }: { role: Role }) {
     queryFn: () => getJson<ServiceDetailData>(`/api/services/${serviceId}`),
   });
 
-  if (service.isPending) return <p className="p-4">Loading service…</p>;
-  if (service.isError) return <p className="p-4" role="alert">Could not load service.</p>;
+  return (
+    <>
+      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+        <Link
+          to="/catalog"
+          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+          <span className="text-headline-sm font-bold tracking-tight">Catálogo</span>
+        </Link>
+      </header>
 
-  const { name, salePriceCents, costCents, profitCents, marginPercent } = service.data;
+      {service.isPending && (
+        <div className="px-4 pt-4">
+          <LoadingState rows={2} />
+        </div>
+      )}
+      {service.isError && (
+        <p className="p-4 text-error" role="alert">
+          No se pudo cargar el servicio.
+        </p>
+      )}
+
+      {service.isSuccess && <ServiceBody service={service.data} role={role} />}
+    </>
+  );
+}
+
+function ServiceBody({ service, role }: { service: ServiceDetailData; role: Role }) {
+  const { name, salePriceCents, costCents, profitCents, marginPercent } = service;
+  const showCosting = role === "admin" && costCents != null && profitCents != null && marginPercent != null;
 
   return (
-    <section className="flex flex-col gap-4 p-4">
-      <Link to="/catalog" className="flex min-h-11 items-center text-neutral-600">
-        ← Services
-      </Link>
+    <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+      <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{name}</h1>
 
-      <h2 className="text-xl font-semibold">{name}</h2>
+      <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+        <span className="text-body-lg text-on-surface-variant">Precio de venta</span>
+        <span className="text-headline-sm font-semibold text-on-surface">{formatMoney(salePriceCents)}</span>
+      </section>
 
-      <p className="flex justify-between rounded bg-neutral-100 p-3 text-lg font-semibold">
-        <span>Price</span>
-        <span>{formatCents(salePriceCents)}</span>
-      </p>
-
-      {role === "admin" && costCents != null && profitCents != null && marginPercent != null && (
-        <dl className="grid grid-cols-2 gap-2 rounded border p-3 text-sm">
-          <dt>Cost</dt>
-          <dd>{formatCents(costCents)}</dd>
-          <dt>Profit</dt>
-          <dd>{formatCents(profitCents)}</dd>
-          <dt>Margin</dt>
-          <dd>{marginPercent}%</dd>
+      {showCosting && (
+        <dl className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 text-body-md">
+          <div className="flex items-center justify-between">
+            <dt className="text-on-surface-variant">Costo</dt>
+            <dd className="font-medium text-on-surface">{formatMoney(costCents)}</dd>
+          </div>
+          <div className="flex items-center justify-between">
+            <dt className="text-on-surface-variant">Ganancia</dt>
+            <dd className="font-medium text-on-surface">{formatMoney(profitCents)}</dd>
+          </div>
+          <div className="flex items-center justify-between">
+            <dt className="text-on-surface-variant">Margen</dt>
+            <dd className="font-medium text-on-surface">{marginPercent}%</dd>
+          </div>
         </dl>
       )}
-    </section>
+    </div>
   );
 }

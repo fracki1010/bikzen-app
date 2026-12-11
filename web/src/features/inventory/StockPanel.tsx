@@ -4,6 +4,7 @@ import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { parseMoneyToCents } from "../catalog/money";
 import { BrandHeader } from "../../components/BrandHeader";
+import { LoadingState } from "../../components/LoadingState";
 
 interface SupplyStock {
   id: string;
@@ -82,6 +83,8 @@ export function StockPanel() {
     const ok = await postJson(`/api/supplies/${selectedId}/purchases`, { quantity, totalCostCents });
     if (!ok) return setError("No se pudo registrar la compra.");
     setMessage("Compra registrada");
+    setPurchaseQty("");
+    setTotalPaid("");
     void supplies.refetch();
   }
 
@@ -95,10 +98,20 @@ export function StockPanel() {
     const ok = await postJson(`/api/supplies/${selectedId}/adjustments`, { quantity, reason });
     if (!ok) return setError("No se pudo registrar el ajuste.");
     setMessage("Ajuste registrado");
+    setAdjustmentQty("");
+    setReason("");
     void supplies.refetch();
   }
 
-  if (supplies.isPending) return <p className="p-4">Cargando stock…</p>;
+  if (supplies.isPending)
+    return (
+      <>
+        <BrandHeader />
+        <div className="px-4 pt-4">
+          <LoadingState rows={3} />
+        </div>
+      </>
+    );
   if (supplies.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar el stock.</p>;
 
   const items = supplies.data;
@@ -131,14 +144,16 @@ export function StockPanel() {
         {hasSupplies ? (
           <ul className="flex flex-col gap-2.5">
             {items.map((supply) => (
-              <li
-                key={supply.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
-              >
-                <span className="text-body-lg font-medium text-on-surface">{supply.name}</span>
-                <span className="shrink-0 text-label-lg font-semibold text-on-surface-variant">
-                  {supply.stockQuantity} {supply.unit === "cm" ? "cm" : "u."}
-                </span>
+              <li key={supply.id}>
+                <Link
+                  to={`/stock/${supply.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5 transition-transform active:scale-[0.99]"
+                >
+                  <span className="text-body-lg font-medium text-on-surface">{supply.name}</span>
+                  <span className="shrink-0 text-label-lg font-semibold text-on-surface-variant">
+                    {supply.stockQuantity} {supply.unit === "cm" ? "cm" : "u."}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

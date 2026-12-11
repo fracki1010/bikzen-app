@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parseMoneyToCents } from "./money";
+import { formatCents, formatMoney, parseMoneyToCents } from "./money";
 
 describe("parseMoneyToCents", () => {
   it("accepts a comma as the decimal separator", () => {
@@ -28,5 +28,11 @@ describe("formatCents", () => {
 
   it("keeps the sign for negative amounts", () => {
     expect(formatCents(-150)).toBe("-1,50");
+  });
+});
+
+describe("formatMoney", () => {
+  it("prefixes the amount with the currency sign", () => {
+    expect(formatMoney(150000)).toBe("$ 1.500,00");
   });
 });

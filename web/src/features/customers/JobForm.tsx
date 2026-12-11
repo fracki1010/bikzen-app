@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "../../components/FieldError";
+import { formatMoney } from "../catalog/money";
 
 interface ServiceOption {
   id: string;
@@ -56,6 +57,8 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     if (!response.ok) return setError("No se pudo guardar el trabajo.");
     setSaved(true);
     setSelected([]);
+    setDate("");
+    setNotes("");
     await queryClient.invalidateQueries({ queryKey: ["jobs", bikeId] });
   }
 
@@ -101,7 +104,8 @@ export function JobForm({ bikeId }: { bikeId: string }) {
                 checked={selected.includes(service.id)}
                 onChange={() => toggle(service.id)}
               />
-              {service.name}
+              <span className="flex-1">{service.name}</span>
+              <span className="text-body-md font-medium text-on-surface">{formatMoney(service.salePriceCents)}</span>
             </label>
           ))}
         </fieldset>

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
-import { formatCents } from "../catalog/money";
+import { formatMoney } from "../catalog/money";
+import { formatDate } from "../../lib/format";
 
 interface BikeDetailData {
   id: string;
@@ -90,12 +91,12 @@ export function BikeDetail() {
                   to={`/jobs/${job.id}`}
                   className="flex flex-col gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
                 >
-                  <span className="text-body-lg font-medium text-on-surface">{job.date}</span>
+                  <span className="text-body-lg font-medium text-on-surface">{formatDate(job.date)}</span>
                   <span className="text-body-sm text-on-surface-variant">
                     {job.lines.map((line) => line.name).join(", ")}
                   </span>
                   <span className="text-label-lg font-semibold text-on-surface">
-                    Total {formatCents(job.totalSaleCents)}
+                    Total {formatMoney(job.totalSaleCents)}
                   </span>
                 </Link>
               </li>

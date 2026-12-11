@@ -53,8 +53,8 @@ afterEach(() => {
 describe("job detail", () => {
   it("shows date, services, notes and the sale total (AC-D5)", async () => {
     renderJob("staff");
-    expect(await screen.findByRole("heading", { name: "2026-12-01" })).toBeTruthy();
-    const services = await screen.findByRole("list", { name: "Services" });
+    expect(await screen.findByRole("heading", { name: "Trabajo del 01/12/2026" })).toBeTruthy();
+    const services = await screen.findByRole("list", { name: "Servicios" });
     expect(within(services).getByText("Tune-up")).toBeTruthy();
     expect(within(services).getByText("Brake bleed")).toBeTruthy();
     expect(screen.getByText("Cambio de cadena")).toBeTruthy();
@@ -63,9 +63,9 @@ describe("job detail", () => {
 
   it("staff never sees cost or profit and never requests costing", async () => {
     renderJob("staff");
-    await screen.findByRole("list", { name: "Services" });
-    expect(screen.queryByText(/Cost/)).toBeNull();
-    expect(screen.queryByText(/Profit/)).toBeNull();
+    await screen.findByRole("list", { name: "Servicios" });
+    expect(screen.queryByText(/Costo/)).toBeNull();
+    expect(screen.queryByText(/Ganancia/)).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/costing"))).toBe(false);
   });
 
