@@ -71,6 +71,18 @@ describe("supply detail", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("confirms a saved purchase and closes the drawer", async () => {
+    renderSupply();
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar compra" }));
+    const dialog = screen.getByRole("dialog", { name: "Registrar compra" });
+    fireEvent.change(within(dialog).getByLabelText("Cantidad comprada"), { target: { value: "2" } });
+    fireEvent.change(within(dialog).getByLabelText("Total pagado"), { target: { value: "10" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar compra" }));
+
+    expect((await screen.findByRole("status")).textContent).toBe("Compra registrada");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("opens the adjustment form in a drawer", async () => {
     renderSupply();
     fireEvent.click(await screen.findByRole("button", { name: "Registrar ajuste" }));

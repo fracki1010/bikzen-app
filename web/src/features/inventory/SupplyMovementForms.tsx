@@ -19,8 +19,8 @@ const FIELD =
 const SUBMIT =
   "flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-sm transition-all duration-150 hover:bg-primary active:scale-[0.98] disabled:opacity-50";
 
-// Both forms live inside the supply detail drawer. On success they refresh the supply and call onSaved.
-export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved: () => void }) {
+// Both forms live inside the supply detail drawer. On success they refresh the supply and call onSaved with a confirmation message.
+export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved: (message: string) => void }) {
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState("");
   const [totalPaid, setTotalPaid] = useState("");
@@ -45,7 +45,7 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
         queryClient.invalidateQueries({ queryKey: ["supplyMovements", supplyId] }),
         queryClient.invalidateQueries({ queryKey: ["supplies"] }),
       ]);
-      onSaved();
+      onSaved("Compra registrada");
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "No se pudo registrar la compra.");
     } finally {
@@ -92,7 +92,7 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
   );
 }
 
-export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: () => void }) {
+export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (message: string) => void }) {
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState<AdjustmentReason | "">("");
@@ -116,7 +116,7 @@ export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (
         queryClient.invalidateQueries({ queryKey: ["supplyMovements", supplyId] }),
         queryClient.invalidateQueries({ queryKey: ["supplies"] }),
       ]);
-      onSaved();
+      onSaved("Ajuste registrado");
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "No se pudo registrar el ajuste.");
     } finally {

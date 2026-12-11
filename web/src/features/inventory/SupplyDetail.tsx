@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
@@ -48,7 +48,19 @@ function stockLabel(quantity: number, unit: "unit" | "cm"): string {
 export function SupplyDetail() {
   const { supplyId = "" } = useParams();
   const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const closeDrawer = useCallback(() => setDrawer(null), []);
+  const onSaved = useCallback((message: string) => {
+    setDrawer(null);
+    setNotice(message);
+  }, []);
+
+  // The confirmation is short-lived: it tells the user the save worked, then steps aside.
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const supply = useQuery({
     queryKey: ["supply", supplyId],
@@ -85,6 +97,12 @@ export function SupplyDetail() {
 
       {supply.isSuccess && (
         <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+          {notice && (
+            <p role="status" className="rounded-xl bg-primary-container px-4 py-3 text-label-lg font-semibold text-on-primary">
+              {notice}
+            </p>
+          )}
+
           <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
             <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
             <p className="text-headline-sm font-semibold text-on-surface">
@@ -142,8 +160,8 @@ export function SupplyDetail() {
       )}
 
       <Drawer open={drawer !== null} title={drawer ? DRAWER_TITLES[drawer] : ""} onClose={closeDrawer}>
-        {drawer === "purchase" && <PurchaseForm supplyId={supplyId} onSaved={closeDrawer} />}
-        {drawer === "adjust" && <AdjustForm supplyId={supplyId} onSaved={closeDrawer} />}
+        {drawer === "purchase" && <PurchaseForm supplyId={supplyId} onSaved={onSaved} />}
+        {drawer === "adjust" && <AdjustForm supplyId={supplyId} onSaved={onSaved} />}
       </Drawer>
     </>
   );
