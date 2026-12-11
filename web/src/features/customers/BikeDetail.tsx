@@ -77,6 +77,10 @@ export function BikeDetail() {
         </ul>
       </div>
 
+      <Link to={`/bikes/${bikeId}/edit`} className="flex min-h-11 items-center text-teal-800">
+        Edit bike
+      </Link>
+
       <Link
         to={`/bikes/${bikeId}/jobs/new`}
         className="flex min-h-11 items-center justify-center rounded bg-neutral-900 px-4 text-white"

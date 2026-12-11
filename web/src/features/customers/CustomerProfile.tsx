@@ -47,7 +47,17 @@ export function CustomerProfile() {
       <div>
         <h2 className="text-xl font-semibold">{customer.data.name}</h2>
         <p className="text-neutral-600">{customer.data.phone}</p>
+        <Link to={`/customers/${customerId}/edit`} className="flex min-h-11 items-center text-teal-800">
+          Edit customer
+        </Link>
       </div>
+
+      <Link
+        to={`/customers/${customerId}/bikes/new`}
+        className="flex min-h-11 items-center justify-center rounded border border-teal-700 text-teal-800"
+      >
+        Add bike
+      </Link>
 
       <div>
         <h3 className="mb-2 text-lg font-semibold">Bikes</h3>

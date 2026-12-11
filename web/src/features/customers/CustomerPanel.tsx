@@ -39,6 +39,10 @@ export function CustomerPanel() {
         />
       </label>
 
+      <Link to="/customers/new" className="flex min-h-11 items-center justify-center rounded border border-teal-700 text-teal-800">
+        New customer
+      </Link>
+
       {customers.data && customers.data.length === 0 && trimmed.length >= 2 && <p>No customers found.</p>}
 
       <ul className="divide-y">

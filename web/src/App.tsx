@@ -9,6 +9,9 @@ import { JobDetail } from "./features/customers/JobDetail";
 import { NewJobPage } from "./features/customers/NewJobPage";
 import { StockPanel } from "./features/inventory/StockPanel";
 import { SupplyDetail } from "./features/inventory/SupplyDetail";
+import { AdjustPage, PurchasePage } from "./features/inventory/SupplyMovementForms";
+import { EditCustomerPage, NewCustomerPage } from "./features/customers/CustomerForms";
+import { EditBikePage, NewBikePage } from "./features/customers/BikeForms";
 
 export type Session = { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
@@ -97,8 +100,12 @@ export function App({
         <Route path="/catalog" element={<Page title={LABELS.catalog}><CatalogScreen role={session.role} /></Page>} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={session.role} />} />
         <Route path="/customers" element={<Page title={LABELS.customers}><CustomerPanel /></Page>} />
+        <Route path="/customers/new" element={<NewCustomerPage />} />
         <Route path="/customers/:customerId" element={<CustomerProfile />} />
+        <Route path="/customers/:customerId/edit" element={<EditCustomerPage />} />
+        <Route path="/customers/:customerId/bikes/new" element={<NewBikePage />} />
         <Route path="/bikes/:bikeId" element={<BikeDetail />} />
+        <Route path="/bikes/:bikeId/edit" element={<EditBikePage />} />
         <Route path="/bikes/:bikeId/jobs/new" element={<NewJobPage />} />
         <Route path="/jobs/:jobId" element={<JobDetail role={session.role} />} />
         <Route
@@ -114,6 +121,14 @@ export function App({
         <Route
           path="/stock/:supplyId"
           element={session.role === "admin" ? <SupplyDetail /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/stock/:supplyId/purchase"
+          element={session.role === "admin" ? <PurchasePage /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/stock/:supplyId/adjust"
+          element={session.role === "admin" ? <AdjustPage /> : <Navigate to="/catalog" replace />}
         />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>
