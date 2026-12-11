@@ -4,20 +4,14 @@ import { ApiError } from "../errors.js";
 import {
   assertCustomerValid,
   createCustomer,
+  getCustomer,
   searchCustomers,
   updateCustomer,
   type CustomerInput,
+  type CustomerPatch,
 } from "../repositories/customerRepository.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
-import { invalid } from "./validation.js";
-
-function parseText(value: unknown, field: string, required: boolean): string | undefined {
-  if (value === undefined && !required) return undefined;
-  if (typeof value !== "string") invalid(`${field} must be a string`);
-  const trimmed = (value as string).trim();
-  if (required && trimmed === "") invalid(`${field} is required`);
-  return trimmed;
-}
+import { invalid, parseText } from "./validation.js";
 
 function parseCustomer(body: Record<string, unknown>): CustomerInput {
   const input = {
@@ -28,10 +22,14 @@ function parseCustomer(body: Record<string, unknown>): CustomerInput {
   return input;
 }
 
-function parseCustomerPatch(body: Record<string, unknown>): Partial<CustomerInput> {
-  const patch: Partial<CustomerInput> = {};
+function parseCustomerPatch(body: Record<string, unknown>): CustomerPatch {
+  const patch: CustomerPatch = {};
   if (body.name !== undefined) patch.name = parseText(body.name, "name", true) as string;
   if (body.phone !== undefined) patch.phone = parseText(body.phone, "phone", true) as string;
+  if (body.active !== undefined) {
+    if (typeof body.active !== "boolean") invalid("active must be a boolean");
+    patch.active = body.active;
+  }
   assertCustomerValid(patch);
   return patch;
 }
@@ -47,6 +45,12 @@ export function customerRoutes(db: Firestore): Router {
   router.post("/customers", async (req, res) => {
     const id = await createCustomer(db, res.locals.user.tenantId, parseCustomer(req.body ?? {}));
     res.status(201).json({ id });
+  });
+
+  router.get("/customers/:id", async (req, res) => {
+    const customer = await getCustomer(db, res.locals.user.tenantId, String(req.params.id));
+    if (!customer) throw new ApiError(404, "NOT_FOUND", "Customer not found");
+    res.json(customer);
   });
 
   router.patch("/customers/:id", async (req, res) => {

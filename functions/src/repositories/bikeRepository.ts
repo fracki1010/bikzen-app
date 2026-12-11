@@ -26,26 +26,81 @@ export async function listBikesForCustomer(db: Firestore, tenantId: string, cust
   });
 }
 
-// Staff view of the history: names and sale prices only, newest first.
+export interface BikePatch {
+  brand?: string;
+  model?: string;
+  identifier?: string | null;
+}
+
+export interface BikeDetail {
+  id: string;
+  brand: string;
+  model: string;
+  identifier: string | null;
+  customerId: string;
+  customerName: string | null;
+}
+
+// Returns null when the bike does not exist in this tenant.
+export async function getBike(db: Firestore, tenantId: string, bikeId: string): Promise<BikeDetail | null> {
+  const snap = await db.doc(`tenants/${tenantId}/bikes/${bikeId}`).get();
+  if (!snap.exists) return null;
+  const { brand, model, identifier, customerId } = snap.data() ?? {};
+  const owner = await db.doc(`tenants/${tenantId}/customers/${customerId}`).get();
+  return {
+    id: snap.id,
+    brand,
+    model,
+    identifier: identifier ?? null,
+    customerId,
+    customerName: owner.exists ? (owner.get("name") as string) : null,
+  };
+}
+
+// Returns false when the bike does not exist. The owner cannot change here.
+export async function updateBike(db: Firestore, tenantId: string, bikeId: string, patch: BikePatch): Promise<boolean> {
+  const ref = db.doc(`tenants/${tenantId}/bikes/${bikeId}`);
+  const snap = await ref.get();
+  if (!snap.exists) return false;
+  await ref.update({ ...patch });
+  return true;
+}
+
+type StoredJob = {
+  bikeId: string;
+  date: string;
+  notes?: string | null;
+  lines: { name: string; salePriceCents: number }[];
+  totalSaleCents: number;
+};
+
+// Staff view of a job: names and sale prices only. Costs never leave through this shape.
+function toStaffJob(id: string, data: StoredJob) {
+  return {
+    id,
+    bikeId: data.bikeId,
+    date: data.date,
+    notes: data.notes ?? null,
+    lines: data.lines.map(({ name, salePriceCents }) => ({ name, salePriceCents })),
+    totalSaleCents: data.totalSaleCents,
+  };
+}
+
+// Staff view of the history, newest first.
 export async function listBikeJobs(db: Firestore, tenantId: string, bikeId: string) {
   const snap = await db
     .collection(`tenants/${tenantId}/jobs`)
     .where("bikeId", "==", bikeId)
     .orderBy("date", "desc")
     .get();
-  return snap.docs.map((doc) => {
-    const data = doc.data();
-    return {
-      id: doc.id,
-      date: data.date as string,
-      notes: (data.notes as string | null) ?? null,
-      lines: (data.lines as { name: string; salePriceCents: number }[]).map(({ name, salePriceCents }) => ({
-        name,
-        salePriceCents,
-      })),
-      totalSaleCents: data.totalSaleCents as number,
-    };
-  });
+  return snap.docs.map((doc) => toStaffJob(doc.id, doc.data() as StoredJob));
+}
+
+// Returns null when the job does not exist in this tenant.
+export async function getJob(db: Firestore, tenantId: string, jobId: string) {
+  const snap = await db.doc(`tenants/${tenantId}/jobs/${jobId}`).get();
+  if (!snap.exists) return null;
+  return toStaffJob(snap.id, snap.data() as StoredJob);
 }
 
 // Admin-only view of a job's cost and profit. Returns null when the job does not exist.

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { NavLink, Navigate, Route, Routes } from "react-router";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { CustomerPanel } from "./features/customers/CustomerPanel";
 import { StockPanel } from "./features/inventory/StockPanel";
@@ -58,8 +59,6 @@ export function App({
   session: Session;
   onSignIn?: (email: string, password: string) => Promise<void>;
 }) {
-  const [section, setSection] = useState<Section>("catalog");
-
   if (session.status === "signed-out") {
     return (
       <main className="min-h-dvh bg-white p-4 text-slate-900">
@@ -71,26 +70,47 @@ export function App({
   }
 
   const sections = sectionsFor(session.role);
-  const current = sections.includes(section) ? section : "catalog";
 
   return (
     <main className="min-h-dvh bg-white text-slate-900">
       <nav className="flex gap-2 overflow-x-auto border-b p-2" aria-label="Sections">
         {sections.map((s) => (
-          <button
+          <NavLink
             key={s}
-            type="button"
-            className={`min-h-11 rounded px-3 ${s === current ? "bg-neutral-900 text-white" : "bg-neutral-100"}`}
-            onClick={() => setSection(s)}
+            to={`/${s}`}
+            className={({ isActive }) =>
+              `flex min-h-11 items-center rounded px-3 ${isActive ? "bg-neutral-900 text-white" : "bg-neutral-100"}`
+            }
           >
             {LABELS[s]}
-          </button>
+          </NavLink>
         ))}
       </nav>
 
-      {current === "catalog" && <CatalogScreen role={session.role} />}
-      {current === "customers" && <CustomerPanel />}
-      {current === "stock" && <StockPanel />}
+      <Routes>
+        <Route path="/catalog" element={<Page title={LABELS.catalog}><CatalogScreen role={session.role} /></Page>} />
+        <Route path="/customers" element={<Page title={LABELS.customers}><CustomerPanel /></Page>} />
+        <Route
+          path="/stock"
+          element={
+            session.role === "admin" ? (
+              <Page title={LABELS.stock}><StockPanel /></Page>
+            ) : (
+              <Navigate to="/catalog" replace />
+            )
+          }
+        />
+        <Route path="*" element={<Navigate to="/catalog" replace />} />
+      </Routes>
     </main>
+  );
+}
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h1 className="px-4 pt-4 text-xl font-semibold">{title}</h1>
+      {children}
+    </>
   );
 }

@@ -45,6 +45,14 @@ export async function updateSupply(
   return true;
 }
 
+// Returns null when the supply does not exist in this tenant.
+export async function getSupply(db: Firestore, tenantId: string, supplyId: string) {
+  const snap = await db.doc(`tenants/${tenantId}/supplies/${supplyId}`).get();
+  if (!snap.exists) return null;
+  const { name, unit, unitCostCents, stockQuantity } = snap.data() ?? {};
+  return { id: snap.id, name, unit, unitCostCents, stockQuantity };
+}
+
 export async function listSupplies(db: Firestore, tenantId: string) {
   const snap = await db.collection(`tenants/${tenantId}/supplies`).get();
   return snap.docs.map((doc) => {

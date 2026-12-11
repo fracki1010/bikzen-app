@@ -3,7 +3,9 @@ import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import {
   createService,
+  getService,
   getServiceCosting,
+  getServiceCostFields,
   listActiveServices,
   updateService,
   type RecipeLine,
@@ -87,6 +89,22 @@ export function serviceRoutes(db: Firestore): Router {
     const found = await updateService(db, res.locals.user.tenantId, String(req.params.id), patch);
     if (!found) throw new ApiError(404, "NOT_FOUND", "Service not found");
     res.json({ id: req.params.id });
+  });
+
+  // Staff sees name and sale price. Admin also gets cost, profit and margin; the recipe never leaves for staff.
+  router.get("/services/:id", async (req, res) => {
+    const tenantId = res.locals.user.tenantId;
+    const id = String(req.params.id);
+    const service = await getService(db, tenantId, id);
+    if (!service) throw new ApiError(404, "NOT_FOUND", "Service not found");
+    if (res.locals.user.role !== "admin") return res.json(service);
+    const costing = await getServiceCostFields(db, tenantId, id);
+    res.json({
+      ...service,
+      costCents: costing?.costCents ?? null,
+      profitCents: costing?.profitCents ?? null,
+      marginPercent: costing?.marginPercent ?? null,
+    });
   });
 
   router.get("/services/:id/costing", requireAdmin, async (req, res) => {

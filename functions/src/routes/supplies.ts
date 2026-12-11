@@ -3,6 +3,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import {
   createSupply,
+  getSupply,
   listSupplies,
   updateSupply,
   type SupplyInput,
@@ -55,6 +56,12 @@ export function supplyRoutes(db: Firestore): Router {
 
   router.get("/supplies", requireAdmin, async (_req, res) => {
     res.json(await listSupplies(db, res.locals.user.tenantId));
+  });
+
+  router.get("/supplies/:id", requireAdmin, async (req, res) => {
+    const supply = await getSupply(db, res.locals.user.tenantId, String(req.params.id));
+    if (!supply) throw new ApiError(404, "NOT_FOUND", "Supply not found");
+    res.json(supply);
   });
 
   router.post("/supplies/:id/purchases", requireAdmin, async (req, res) => {

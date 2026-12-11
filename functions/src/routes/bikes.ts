@@ -1,12 +1,28 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
-import { getJobCosting, listBikeJobs } from "../repositories/bikeRepository.js";
+import {
+  getBike,
+  getJob,
+  getJobCosting,
+  listBikeJobs,
+  updateBike,
+  type BikePatch,
+} from "../repositories/bikeRepository.js";
 import { createJob } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
-import { invalid } from "./validation.js";
+import { invalid, parseText } from "./validation.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseBikePatch(body: Record<string, unknown>): BikePatch {
+  if ("customerId" in body) invalid("customerId cannot be changed");
+  const patch: BikePatch = {};
+  if (body.brand !== undefined) patch.brand = parseText(body.brand, "brand", true) as string;
+  if (body.model !== undefined) patch.model = parseText(body.model, "model", true) as string;
+  if (body.identifier !== undefined) patch.identifier = parseText(body.identifier, "identifier", false) ?? null;
+  return patch;
+}
 
 function parseJob(body: Record<string, unknown>) {
   const { serviceIds, date, notes } = body;
@@ -24,6 +40,29 @@ function parseJob(body: Record<string, unknown>) {
 
 export function bikeRoutes(db: Firestore): Router {
   const router = Router();
+
+  router.get("/bikes/:id", async (req, res) => {
+    const bike = await getBike(db, res.locals.user.tenantId, String(req.params.id));
+    if (!bike) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+    res.json(bike);
+  });
+
+  router.patch("/bikes/:id", async (req, res) => {
+    const found = await updateBike(
+      db,
+      res.locals.user.tenantId,
+      String(req.params.id),
+      parseBikePatch(req.body ?? {}),
+    );
+    if (!found) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+    res.json({ id: req.params.id });
+  });
+
+  router.get("/jobs/:id", async (req, res) => {
+    const job = await getJob(db, res.locals.user.tenantId, String(req.params.id));
+    if (!job) throw new ApiError(404, "NOT_FOUND", "Job not found");
+    res.json(job);
+  });
 
   router.post("/bikes/:id/jobs", async (req, res) => {
     const id = await createJob(db, res.locals.user.tenantId, {

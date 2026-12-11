@@ -13,6 +13,10 @@ export interface CustomerSummary {
   active: boolean;
 }
 
+export interface CustomerPatch extends Partial<CustomerInput> {
+  active?: boolean;
+}
+
 // Phones are stored as digits only, so "351-123-4567" and "3511234567" match.
 export const normalizePhone = (phone: string) => phone.replace(/\D/g, "");
 
@@ -33,7 +37,7 @@ export async function updateCustomer(
   db: Firestore,
   tenantId: string,
   customerId: string,
-  patch: Partial<CustomerInput>,
+  patch: CustomerPatch,
 ): Promise<boolean> {
   const ref = db.doc(`tenants/${tenantId}/customers/${customerId}`);
   const snap = await ref.get();
@@ -44,8 +48,17 @@ export async function updateCustomer(
     update.nameLower = patch.name.toLowerCase();
   }
   if (patch.phone !== undefined) update.phone = normalizePhone(patch.phone);
+  if (patch.active !== undefined) update.active = patch.active;
   await ref.update(update);
   return true;
+}
+
+// Returns null when the customer does not exist in this tenant. Inactive customers are still readable.
+export async function getCustomer(db: Firestore, tenantId: string, customerId: string): Promise<CustomerSummary | null> {
+  const snap = await db.doc(`tenants/${tenantId}/customers/${customerId}`).get();
+  if (!snap.exists) return null;
+  const data = snap.data() ?? {};
+  return { id: snap.id, name: data.name as string, phone: data.phone as string, active: data.active as boolean };
 }
 
 // A query made only of digits searches by exact phone; anything else searches by name prefix.

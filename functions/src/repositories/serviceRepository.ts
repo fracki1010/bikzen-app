@@ -130,6 +130,35 @@ export async function listActiveServices(db: Firestore, tenantId: string) {
   });
 }
 
+// Staff view of one service. Returns null when it does not exist in this tenant.
+export async function getService(db: Firestore, tenantId: string, serviceId: string) {
+  const snap = await db.doc(`tenants/${tenantId}/services/${serviceId}`).get();
+  if (!snap.exists) return null;
+  const data = snap.data() ?? {};
+  return {
+    id: snap.id,
+    name: data.name as string,
+    salePriceCents: data.salePriceCents as number,
+    active: data.active as boolean,
+  };
+}
+
+// Cost fields for the admin view of a service. Returns null when there is no costing record.
+export async function getServiceCostFields(
+  db: Firestore,
+  tenantId: string,
+  serviceId: string,
+): Promise<{ costCents: number; profitCents: number; marginPercent: number } | null> {
+  const snap = await db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`).get();
+  if (!snap.exists) return null;
+  const data = snap.data() ?? {};
+  return {
+    costCents: data.costCents as number,
+    profitCents: data.profitCents as number,
+    marginPercent: data.marginPercent as number,
+  };
+}
+
 // Admin-only view with cost data. Returns null when the service has no costing record.
 export async function getServiceCosting(db: Firestore, tenantId: string, serviceId: string) {
   const snap = await db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`).get();

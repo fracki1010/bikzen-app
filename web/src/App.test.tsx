@@ -2,13 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { App } from "./App";
 
-function renderApp(session: React.ComponentProps<typeof App>["session"]) {
+function renderApp(session: React.ComponentProps<typeof App>["session"], path = "/catalog") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <App session={session} />
+      <MemoryRouter initialEntries={[path]}>
+        <App session={session} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -50,8 +53,31 @@ describe("app shell", () => {
 
   it("switching to customers shows the customer search", () => {
     renderApp({ status: "signed-in", role: "staff" });
-    fireEvent.click(screen.getByRole("button", { name: "Customers" }));
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
     expect(screen.getByLabelText("Search customer")).toBeTruthy();
+  });
+
+  it("each tab is a link to its own route", () => {
+    renderApp({ status: "signed-in", role: "admin" });
+    expect(screen.getByRole("link", { name: "Catalog" }).getAttribute("href")).toBe("/catalog");
+    expect(screen.getByRole("link", { name: "Customers" }).getAttribute("href")).toBe("/customers");
+    expect(screen.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
+  });
+
+  it("admin can open the stock route directly", () => {
+    renderApp({ status: "signed-in", role: "admin" }, "/stock");
+    expect(screen.getByRole("heading", { name: "Stock" })).toBeTruthy();
+  });
+
+  it("staff opening the stock route is sent back to catalog", () => {
+    renderApp({ status: "signed-in", role: "staff" }, "/stock");
+    expect(screen.queryByRole("heading", { name: "Stock" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Catalog" })).toBeTruthy();
+  });
+
+  it("unknown routes fall back to catalog", () => {
+    renderApp({ status: "signed-in", role: "staff" }, "/no-existe");
+    expect(screen.getByRole("heading", { name: "Catalog" })).toBeTruthy();
   });
   it("signed-out shows a sign-in form that calls onSignIn", async () => {
     const onSignIn = vi.fn(async () => {});
