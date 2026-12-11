@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "./errors.js";
 import { serviceRoutes } from "./routes/services.js";
+import { supplyRoutes } from "./routes/supplies.js";
 
 export interface AuthUser {
   uid: string;
@@ -38,7 +39,7 @@ export function createApp(deps: AppDeps) {
     res.json({ ok: true });
   });
 
-  app.use("/api", authenticate(deps.verifyToken), serviceRoutes(deps.db));
+  app.use("/api", authenticate(deps.verifyToken), serviceRoutes(deps.db), supplyRoutes(deps.db));
 
   // Public error envelope: { code, message }. Unknown errors never leak details.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

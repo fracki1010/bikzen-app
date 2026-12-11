@@ -1,4 +1,4 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import {
@@ -9,16 +9,10 @@ import {
   type RecipeLine,
   type ServicePatch,
 } from "../repositories/serviceRepository.js";
+import { requireAdmin } from "./guards.js";
+import { invalid, isInt } from "./validation.js";
 
 const DEFAULT_MARGIN_PERCENT = 10;
-
-function invalid(message: string): never {
-  throw new ApiError(400, "VALIDATION", message);
-}
-
-function isInt(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value);
-}
 
 function parseRecipe(value: unknown): RecipeLine[] {
   if (!Array.isArray(value)) invalid("recipe must be an array");
@@ -73,14 +67,6 @@ function parsePatch(body: Record<string, unknown>): ServicePatch {
   if (body.priceOverrideCents !== undefined) patch.priceOverrideCents = parseOverride(body.priceOverrideCents);
   if (body.recipe !== undefined) patch.recipe = parseRecipe(body.recipe);
   return patch;
-}
-
-function requireAdmin(_req: Request, res: Response, next: NextFunction) {
-  if (res.locals.user?.role !== "admin") {
-    next(new ApiError(403, "FORBIDDEN", "Admin role required"));
-    return;
-  }
-  next();
 }
 
 export function serviceRoutes(db: Firestore): Router {
