@@ -65,7 +65,6 @@ export async function getCustomer(db: Firestore, tenantId: string, customerId: s
 // shortcut: reads the whole tenant customer list per search; add an indexed search field when it grows large.
 export async function searchCustomers(db: Firestore, tenantId: string, query: string): Promise<CustomerSummary[]> {
   const q = query.trim().toLowerCase();
-  if (q === "") return [];
   const digits = normalizePhone(q);
   const snap = await db.collection(`tenants/${tenantId}/customers`).get();
 
@@ -77,8 +76,11 @@ export async function searchCustomers(db: Firestore, tenantId: string, query: st
     .filter(
       (customer) =>
         customer.active &&
-        (customer.name.toLowerCase().includes(q) || (digits.length >= 3 && customer.phone.includes(digits))),
-    );
+        (q === "" ||
+          customer.name.toLowerCase().includes(q) ||
+          (digits.length >= 3 && customer.phone.includes(digits))),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
 export async function customerExists(db: Firestore, tenantId: string, customerId: string): Promise<boolean> {

@@ -109,6 +109,14 @@ describe("customers", () => {
     expect(r.body).toEqual([{ id: customerId, name: "Ana Pérez", phone: "3511234567", active: true }]);
   });
 
+  it("lists every active customer when there is no query, sorted by name", async () => {
+    const r = await call("GET", "/api/customers", "staff-t1");
+    expect(r.status).toBe(200);
+    const names = (r.body as { name: string }[]).map((c) => c.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "es")));
+    expect(names).toContain("Ana Pérez");
+  });
+
   it("finds a customer by a word from the middle of the name", async () => {
     await call("POST", "/api/customers", "staff-t1", { name: "Cliente Prueba", phone: "3510000000" });
 

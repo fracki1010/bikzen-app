@@ -104,6 +104,9 @@ export function serviceRoutes(db: Firestore): Router {
       costCents: costing?.costCents ?? null,
       profitCents: costing?.profitCents ?? null,
       marginPercent: costing?.marginPercent ?? null,
+      laborCents: costing?.laborCents ?? null,
+      priceOverrideCents: costing?.priceOverrideCents ?? null,
+      recipe: costing?.recipe ?? [],
     });
   });
 

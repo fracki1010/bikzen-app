@@ -144,11 +144,22 @@ export async function getService(db: Firestore, tenantId: string, serviceId: str
 }
 
 // Cost fields for the admin view of a service. Returns null when there is no costing record.
+// Also returns the editable inputs (labor, override, recipe) so the admin edit screen can load them.
 export async function getServiceCostFields(
   db: Firestore,
   tenantId: string,
   serviceId: string,
-): Promise<{ costCents: number; profitCents: number; marginPercent: number } | null> {
+): Promise<
+  | {
+      costCents: number;
+      profitCents: number;
+      marginPercent: number;
+      laborCents: number;
+      priceOverrideCents: number | null;
+      recipe: RecipeLine[];
+    }
+  | null
+> {
   const snap = await db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`).get();
   if (!snap.exists) return null;
   const data = snap.data() ?? {};
@@ -156,6 +167,9 @@ export async function getServiceCostFields(
     costCents: data.costCents as number,
     profitCents: data.profitCents as number,
     marginPercent: data.marginPercent as number,
+    laborCents: data.laborCents as number,
+    priceOverrideCents: (data.priceOverrideCents ?? null) as number | null,
+    recipe: (data.recipe ?? []) as RecipeLine[],
   };
 }
 
