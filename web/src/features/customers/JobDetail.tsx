@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import { LoadingState } from "../../components/LoadingState";
 import { formatMoney } from "../catalog/money";
@@ -11,6 +12,7 @@ interface JobDetailData {
   bikeId: string;
   date: string;
   notes: string | null;
+  detail: string | null;
   lines: { name: string; salePriceCents: number }[];
   totalSaleCents: number;
 }
@@ -92,9 +94,11 @@ export function JobDetail({ role }: { role: Role }) {
             </div>
           </section>
 
+          <DetailEditor key={job.data.id} jobId={job.data.id} initial={job.data.detail ?? ""} />
+
           {job.data.notes && (
             <section className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
-              <h2 className="mb-1 text-label-lg text-on-surface-variant">Notas</h2>
+              <h2 className="mb-1 text-label-lg text-on-surface-variant">Notas internas</h2>
               <p className="text-body-md text-on-surface">{job.data.notes}</p>
             </section>
           )}
@@ -114,5 +118,54 @@ export function JobDetail({ role }: { role: Role }) {
         </div>
       )}
     </>
+  );
+}
+
+// The owner-facing detail. Editable after the job is registered; the owner sees it in the shared ficha.
+function DetailEditor({ jobId, initial }: { jobId: string; initial: string }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(initial);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    setStatus(null);
+    setError(null);
+    try {
+      await apiJson(`/api/jobs/${jobId}`, { method: "PATCH", body: JSON.stringify({ detail: draft.trim() || null }) });
+      await queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      setStatus("Detalle guardado.");
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "No se pudo guardar el detalle.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+      <label htmlFor="detalle-trabajo" className="text-label-lg text-on-surface-variant">
+        Detalle para el cliente
+      </label>
+      <textarea
+        id="detalle-trabajo"
+        rows={3}
+        className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      <button
+        type="button"
+        disabled={saving}
+        onClick={save}
+        className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary disabled:opacity-50"
+      >
+        Guardar detalle
+      </button>
+      {status && <p role="status" className="text-body-sm text-on-surface-variant">{status}</p>}
+      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+    </section>
   );
 }

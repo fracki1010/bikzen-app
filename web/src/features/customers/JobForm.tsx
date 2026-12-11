@@ -8,6 +8,7 @@ import { formatMoney } from "../catalog/money";
 interface ServiceOption {
   id: string;
   name: string;
+  description: string | null;
   active: boolean;
   salePriceCents: number;
 }
@@ -33,13 +34,24 @@ export function JobForm({ bikeId }: { bikeId: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [detail, setDetail] = useState("");
+  // Once the user types in the detail, selecting services stops overwriting it.
+  const [detailTouched, setDetailTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   function toggle(serviceId: string) {
-    setSelected((current) =>
-      current.includes(serviceId) ? current.filter((id) => id !== serviceId) : [...current, serviceId],
-    );
+    const next = selected.includes(serviceId) ? selected.filter((id) => id !== serviceId) : [...selected, serviceId];
+    setSelected(next);
+    if (!detailTouched) setDetail(descriptionsFor(next));
+  }
+
+  // Base text of the chosen services, in catalog order, one per line.
+  function descriptionsFor(ids: string[]): string {
+    return (services.data ?? [])
+      .filter((service) => ids.includes(service.id) && service.description)
+      .map((service) => service.description)
+      .join("\n");
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -52,13 +64,15 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     const response = await apiFetch(`/api/bikes/${bikeId}/jobs`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ serviceIds: selected, date, notes: notes.trim() || null }),
+      body: JSON.stringify({ serviceIds: selected, date, notes: notes.trim() || null, detail: detail.trim() || null }),
     });
     if (!response.ok) return setError("No se pudo guardar el trabajo.");
     setSaved(true);
     setSelected([]);
     setDate("");
     setNotes("");
+    setDetail("");
+    setDetailTouched(false);
     await queryClient.invalidateQueries({ queryKey: ["jobs", bikeId] });
   }
 
@@ -122,6 +136,24 @@ export function JobForm({ bikeId }: { bikeId: string }) {
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="detalle" className="text-label-lg text-on-surface">
+              Detalle para el cliente
+            </label>
+            <textarea
+              id="detalle"
+              rows={3}
+              placeholder="Qué se hizo, en palabras que el dueño entienda"
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              value={detail}
+              onChange={(e) => {
+                setDetail(e.target.value);
+                setDetailTouched(true);
+              }}
+            />
+            <p className="text-body-sm text-on-surface-variant">Se muestra al dueño en la ficha compartida.</p>
           </div>
 
           <div className="flex flex-col gap-1.5">

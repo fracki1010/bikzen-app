@@ -22,6 +22,7 @@ interface RecipeRow {
 
 interface ServiceFields {
   name: string;
+  description: string;
   labor: string;
   margin: string;
   active: boolean;
@@ -31,6 +32,7 @@ interface ServiceFields {
 interface ServiceDetailForEdit {
   id: string;
   name: string;
+  description: string | null;
   active: boolean;
   laborCents: number;
   marginPercent: number;
@@ -165,6 +167,21 @@ function ServiceForm({
               className={`${FIELD} ${tone(Boolean(fieldErrors.name))}`}
             />
             <FieldError id="servicio-nombre-error" message={fieldErrors.name} />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="servicio-descripcion" className="text-label-lg text-on-surface">
+              Descripción para el cliente
+            </label>
+            <textarea
+              id="servicio-descripcion"
+              rows={3}
+              placeholder="Ej: Limpieza y engrase de la cadena"
+              value={fields.description}
+              onChange={(e) => setFields({ ...fields, description: e.target.value })}
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            <p className="text-body-sm text-on-surface-variant">Opcional. Se precarga en cada trabajo de este servicio y se puede ajustar.</p>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -304,7 +321,7 @@ function ServiceForm({
   );
 }
 
-const EMPTY_FIELDS: ServiceFields = { name: "", labor: "", margin: "10", active: true, recipe: [] };
+const EMPTY_FIELDS: ServiceFields = { name: "", description: "", labor: "", margin: "10", active: true, recipe: [] };
 
 // Admin-only: the backend rejects service creation for staff.
 export function NewServicePage() {
@@ -323,6 +340,7 @@ export function NewServicePage() {
           method: "POST",
           body: JSON.stringify({
             name: fields.name,
+            description: fields.description.trim() || null,
             laborCents: parseMoneyToCents(fields.labor),
             marginPercent: Number(fields.margin),
             priceOverrideCents: null,
@@ -359,6 +377,7 @@ export function EditServicePage() {
       backLabel="Servicio"
       initial={{
         name: data.name,
+        description: data.description ?? "",
         labor: toInputMoney(data.laborCents),
         margin: String(data.marginPercent),
         active: data.active,
@@ -370,6 +389,7 @@ export function EditServicePage() {
           method: "PATCH",
           body: JSON.stringify({
             name: fields.name,
+            description: fields.description.trim() || null,
             laborCents: parseMoneyToCents(fields.labor),
             marginPercent: Number(fields.margin),
             active: fields.active,

@@ -75,6 +75,7 @@ describe("edit service", () => {
     const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "PATCH") as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       name: "Tune-up completo",
+      description: null,
       laborCents: 2500,
       marginPercent: 10,
       active: true,

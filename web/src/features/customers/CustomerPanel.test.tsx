@@ -115,6 +115,25 @@ describe("job form", () => {
     expect((screen.getByLabelText(/Tune-up/) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("prefills the client detail from the chosen service until the user types their own", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return json({ id: "new-job" }, 201);
+      if (String(url).startsWith("/api/services")) {
+        return json([{ id: "s1", name: "Tune-up", description: "Engrase de cadena", active: true, salePriceCents: 5600 }]);
+      }
+      return json([]);
+    });
+    renderWithClient(<JobForm bikeId="b1" />);
+
+    fireEvent.click(await screen.findByLabelText(/Tune-up/));
+    expect((screen.getByLabelText("Detalle para el cliente") as HTMLTextAreaElement).value).toBe("Engrase de cadena");
+
+    fireEvent.change(screen.getByLabelText("Detalle para el cliente"), { target: { value: "Solo piñones" } });
+    fireEvent.click(screen.getByLabelText(/Tune-up/));
+    fireEvent.click(screen.getByLabelText(/Tune-up/));
+    expect((screen.getByLabelText("Detalle para el cliente") as HTMLTextAreaElement).value).toBe("Solo piñones");
+  });
+
   it("requires at least one service before sending", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 

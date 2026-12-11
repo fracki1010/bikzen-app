@@ -4,6 +4,7 @@ import { formatMoney } from "../catalog/money";
 
 interface SharedJob {
   date: string;
+  detail: string | null;
   services: string[];
   amountCents: number;
 }
@@ -74,6 +75,7 @@ export function PublicSharePage({ token }: { token: string }) {
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-body-sm text-on-surface-variant">{formatDate(job.date)}</span>
                       <span className="text-body-md">{job.services.join(" · ")}</span>
+                      {job.detail && <span className="whitespace-pre-line text-body-sm text-on-surface-variant">{job.detail}</span>}
                     </div>
                     <span className="shrink-0 text-label-lg font-semibold">{formatMoney(job.amountCents)}</span>
                   </li>

@@ -53,6 +53,7 @@ describe("new service", () => {
     const init = postCall()?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({
       name: "Service básico",
+      description: null,
       laborCents: 2500,
       marginPercent: 10,
       priceOverrideCents: null,
