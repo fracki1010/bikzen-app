@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Verification gate: typecheck, emulator-backed tests, and the web production build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+npm run typecheck
+npm run test:emulator
+npm run build -w web

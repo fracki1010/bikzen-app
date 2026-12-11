@@ -52,7 +52,12 @@ function buildSnapshot(fields: CostingFields, lines: SupplyLine[]) {
   const sale = salePriceCents(cost, fields.marginPercent, fields.priceOverrideCents);
   return {
     salePriceCents: sale,
-    costing: { ...fields, costCents: cost, profitCents: profitCents(sale, cost) },
+    costing: {
+      ...fields,
+      supplyIds: [...new Set(fields.recipe.map((line) => line.supplyId))],
+      costCents: cost,
+      profitCents: profitCents(sale, cost),
+    },
   };
 }
 
@@ -72,9 +77,11 @@ export async function createService(db: Firestore, tenantId: string, input: Serv
   });
 }
 
-// Recomputes the snapshot from the merged fields. Returns false when the service does not exist.
-export async function updateService(
+// Recomputes one service inside an open transaction. Returns false when it does not exist.
+// All reads happen before writes, as Firestore transactions require.
+export async function recomputeServiceInTransaction(
   db: Firestore,
+  tx: Transaction,
   tenantId: string,
   serviceId: string,
   patch: ServicePatch,
@@ -82,29 +89,36 @@ export async function updateService(
   const serviceRef = db.doc(`tenants/${tenantId}/services/${serviceId}`);
   const costingRef = db.doc(`tenants/${tenantId}/serviceCosting/${serviceId}`);
 
-  return db.runTransaction(async (tx) => {
-    const [serviceSnap, costingSnap] = await Promise.all([tx.get(serviceRef), tx.get(costingRef)]);
-    if (!serviceSnap.exists || !costingSnap.exists) return false;
+  const [serviceSnap, costingSnap] = await Promise.all([tx.get(serviceRef), tx.get(costingRef)]);
+  if (!serviceSnap.exists || !costingSnap.exists) return false;
 
-    const current = costingSnap.data() as CostingFields;
-    const merged: CostingFields = {
-      laborCents: patch.laborCents ?? current.laborCents,
-      marginPercent: patch.marginPercent ?? current.marginPercent,
-      priceOverrideCents: patch.priceOverrideCents !== undefined ? patch.priceOverrideCents : current.priceOverrideCents,
-      recipe: patch.recipe ?? current.recipe,
-    };
+  const current = costingSnap.data() as CostingFields;
+  const merged: CostingFields = {
+    laborCents: patch.laborCents ?? current.laborCents,
+    marginPercent: patch.marginPercent ?? current.marginPercent,
+    priceOverrideCents: patch.priceOverrideCents !== undefined ? patch.priceOverrideCents : current.priceOverrideCents,
+    recipe: patch.recipe ?? current.recipe,
+  };
 
-    const lines = await readSupplyLines(db, tx, tenantId, merged.recipe);
-    const snap = buildSnapshot(merged, lines);
+  const lines = await readSupplyLines(db, tx, tenantId, merged.recipe);
+  const snap = buildSnapshot(merged, lines);
 
-    tx.update(serviceRef, {
-      name: patch.name ?? serviceSnap.data()?.name,
-      active: patch.active ?? serviceSnap.data()?.active,
-      salePriceCents: snap.salePriceCents,
-    });
-    tx.set(costingRef, { ...snap.costing, tenantId });
-    return true;
+  tx.update(serviceRef, {
+    name: patch.name ?? serviceSnap.data()?.name,
+    active: patch.active ?? serviceSnap.data()?.active,
+    salePriceCents: snap.salePriceCents,
   });
+  tx.set(costingRef, { ...snap.costing, tenantId });
+  return true;
+}
+
+export async function updateService(
+  db: Firestore,
+  tenantId: string,
+  serviceId: string,
+  patch: ServicePatch,
+): Promise<boolean> {
+  return db.runTransaction((tx) => recomputeServiceInTransaction(db, tx, tenantId, serviceId, patch));
 }
 
 // Public catalog view for staff: only active services and only the price fields.

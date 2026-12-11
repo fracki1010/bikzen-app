@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import { createSupply, updateSupply, type SupplyInput, type SupplyPatch, type SupplyUnit } from "../repositories/supplyRepository.js";
+import { recalculateServicesForSupply } from "../repositories/recalcRepository.js";
 import { invalid, isInt } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -50,8 +51,11 @@ export function supplyRoutes(db: Firestore): Router {
 
   router.patch("/supplies/:id", requireAdmin, async (req, res) => {
     const patch = parsePatch(req.body ?? {});
-    const found = await updateSupply(db, res.locals.user.tenantId, String(req.params.id), patch);
+    const tenantId = res.locals.user.tenantId;
+    const supplyId = String(req.params.id);
+    const found = await updateSupply(db, tenantId, supplyId, patch);
     if (!found) throw new ApiError(404, "NOT_FOUND", "Supply not found");
+    if (patch.unitCostCents !== undefined) await recalculateServicesForSupply(db, tenantId, supplyId);
     res.json({ id: req.params.id });
   });
 
