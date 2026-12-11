@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router";
+import { PublicSharePage } from "./features/share/PublicSharePage";
+import { BikesPanel } from "./features/customers/BikesPanel";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetail } from "./features/catalog/ServiceDetail";
 import { CustomerPanel } from "./features/customers/CustomerPanel";
@@ -16,31 +18,34 @@ import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 
 export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
-type Section = "catalog" | "customers" | "stock";
+type Section = "catalog" | "customers" | "bikes" | "stock";
 
 const NAV_LABELS: Record<Section, string> = {
   catalog: "Catálogo",
   customers: "Clientes",
+  bikes: "Bicicletas",
   stock: "Stock",
 };
 
 const NAV_ICONS: Record<Section, string> = {
   catalog: "menu_book",
   customers: "group",
+  bikes: "pedal_bike",
   stock: "inventory_2",
 };
 
-// Bike, job and customer screens belong to the Clientes tab; the other tabs match their own routes.
+// Job and customer screens belong to the Clientes tab; bike screens belong to Bicicletas.
 function sectionFor(pathname: string): Section | null {
   if (pathname.startsWith("/catalog") || pathname.startsWith("/services")) return "catalog";
-  if (/^\/(customers|bikes|jobs)(\/|$)/.test(pathname)) return "customers";
+  if (/^\/(customers|jobs)(\/|$)/.test(pathname)) return "customers";
+  if (/^\/bikes(\/|$)/.test(pathname)) return "bikes";
   if (pathname.startsWith("/stock")) return "stock";
   return null;
 }
 
 // Stock is admin-only: staff never sees the tab, and the API rejects them anyway.
 function sectionsFor(role: "admin" | "staff"): Section[] {
-  return role === "admin" ? ["catalog", "customers", "stock"] : ["catalog", "customers"];
+  return role === "admin" ? ["catalog", "customers", "bikes", "stock"] : ["catalog", "customers", "bikes"];
 }
 
 function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) => Promise<void> }) {
@@ -114,6 +119,12 @@ export function App({
   session: Session;
   onSignIn?: (email: string, password: string) => Promise<void>;
 }) {
+  // Owner links are public: they render before the session check and never ask for sign-in.
+  const path = window.location.pathname;
+  if (path.startsWith("/share/")) {
+    return <PublicSharePage token={decodeURIComponent(path.slice("/share/".length))} />;
+  }
+
   if (session.status === "loading") {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-surface">
@@ -152,6 +163,7 @@ function SignedInShell({ role }: { role: "admin" | "staff" }) {
         <Route path="/customers/new" element={<NewCustomerPage />} />
         <Route path="/customers/:customerId" element={<CustomerProfile />} />
         <Route path="/customers/:customerId/edit" element={<EditCustomerPage />} />
+        <Route path="/bikes" element={<BikesPanel />} />
         <Route path="/customers/:customerId/bikes/new" element={<NewBikePage />} />
         <Route path="/bikes/:bikeId" element={<BikeDetail />} />
         <Route path="/bikes/:bikeId/edit" element={<EditBikePage />} />

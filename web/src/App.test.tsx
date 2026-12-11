@@ -101,9 +101,9 @@ describe("session loading and navigation", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("keeps Clientes highlighted on bike screens", () => {
+  it("highlights Bicicletas on bike screens and Clientes on job screens", () => {
     renderApp({ status: "signed-in", role: "admin" }, "/bikes/b1");
-    expect(screen.getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
-    expect(screen.getByRole("link", { name: "Catálogo" }).className).not.toMatch(/bg-primary-container/);
+    expect(screen.getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
+    expect(screen.getByRole("link", { name: "Clientes" }).className).not.toMatch(/bg-primary-container/);
   });
 });

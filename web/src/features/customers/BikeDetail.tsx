@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
 import { formatDate } from "../../lib/format";
+import { BikeSharePanel } from "./BikeSharePanel";
 
 interface BikeDetailData {
   id: string;
@@ -12,6 +13,7 @@ interface BikeDetailData {
   identifier: string | null;
   customerId: string;
   customerName: string | null;
+  totalSpentCents: number;
 }
 
 interface Job {
@@ -56,17 +58,17 @@ export function BikeDetail() {
   if (bike.isPending) return <p className="p-4">Cargando bici…</p>;
   if (bike.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar la bici.</p>;
 
-  const { brand, model, identifier, customerId, customerName } = bike.data;
+  const { brand, model, identifier, customerId, customerName, totalSpentCents } = bike.data;
 
   return (
     <>
       <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
         <Link
-          to={`/customers/${customerId}`}
+          to="/bikes"
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
         >
           <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Cliente</span>
+          <span className="text-headline-sm font-bold tracking-tight">Bicicletas</span>
         </Link>
       </header>
 
@@ -82,7 +84,7 @@ export function BikeDetail() {
               className="mt-2 flex min-h-11 items-center gap-2 text-label-lg text-primary"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
-              Cliente: {customerName}
+              Dueño: {customerName}
             </Link>
           )}
           <Link
@@ -92,6 +94,13 @@ export function BikeDetail() {
             Editar bici
           </Link>
         </section>
+
+        <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <span className="text-body-lg text-on-surface-variant">Total gastado en esta bici</span>
+          <span className="text-headline-sm font-semibold text-on-surface">{formatMoney(totalSpentCents)}</span>
+        </section>
+
+        <BikeSharePanel bikeId={bikeId} bikeName={`${brand} ${model}`} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-headline-sm font-semibold text-on-surface">Historial de trabajos</h2>
