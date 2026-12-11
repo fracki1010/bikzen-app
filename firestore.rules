@@ -36,6 +36,25 @@ service cloud.firestore {
       match /supplies/{supplyId} {
         allow read, write: if isAdmin(tenantId);
       }
+
+      // Customers and bikes: any member of the tenant (admin or staff).
+      match /customers/{customerId} {
+        allow read, write: if inTenant(tenantId);
+      }
+
+      match /bikes/{bikeId} {
+        allow read, write: if inTenant(tenantId);
+      }
+
+      // Jobs carry the public line data (names and sale prices) for everyone in the tenant.
+      match /jobs/{jobId} {
+        allow read, write: if inTenant(tenantId);
+      }
+
+      // Job cost and profit snapshot: admin only.
+      match /jobCosting/{jobId} {
+        allow read, write: if isAdmin(tenantId);
+      }
     }
   }
 }
