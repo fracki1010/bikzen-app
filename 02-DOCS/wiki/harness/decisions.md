@@ -26,3 +26,10 @@
 - Stock is rounded to 0.001 on every write, so 14.95 + 0.05 stores exactly 15 and no binary float noise accumulates.
 - Job cost is rounded to the cent once, at the end (`costCents`); money stays integer.
 - Existing integer stock and recipes remain valid; no migration.
+
+## 2026-12-11: Bicicletas tab and owner share link
+
+- The owner link is `shareLinks/{token}` plus the bike's current `shareToken`. The token is 24 random bytes (base64url), so it cannot be guessed; regenerating deletes the previous `shareLinks` document.
+- `/api/public/share/:token` is mounted before authentication and is the only public API route. It returns brand, model, identifier, services with dates and amounts, and the total. It never returns notes, costs, profit, the owner or other bikes.
+- Disabling keeps the token and hides the bike; enabling the same bike brings the same link back. Only regenerating changes it.
+- Staff and admin both manage the link. The link is read-only and carries no workshop data beyond the bike's own history.
