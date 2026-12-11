@@ -150,7 +150,7 @@ describe("AC-D3: service detail by role", () => {
   it("staff sees name and sale price, never cost, profit or margin", async () => {
     const r = await call("GET", `/api/services/${serviceId}`, "staff-t1");
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ id: serviceId, name: "Tune-up", salePriceCents: 5600, active: true });
+    expect(r.body).toEqual({ id: serviceId, name: "Tune-up", description: null, salePriceCents: 5600, active: true });
   });
 
   it("admin also sees cost, profit and margin", async () => {

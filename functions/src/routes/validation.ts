@@ -15,3 +15,15 @@ export function parseText(value: unknown, field: string, required: boolean): str
   if (required && trimmed === "") invalid(`${field} is required`);
   return trimmed;
 }
+
+// Optional free text shown to the owner. Empty means "no text" (null); undefined means "not sent".
+export const MAX_DETAIL_LENGTH = 2000;
+
+export function parseDetail(value: unknown, field: string): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") invalid(`${field} must be a string or null`);
+  const trimmed = (value as string).trim();
+  if (trimmed.length > MAX_DETAIL_LENGTH) invalid(`${field} must be at most ${MAX_DETAIL_LENGTH} characters`);
+  return trimmed === "" ? null : trimmed;
+}

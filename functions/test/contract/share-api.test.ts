@@ -120,7 +120,7 @@ describe("owner share link", () => {
       brand: "Oxford",
       model: "Rutero",
       identifier: "OX-1",
-      jobs: [{ date: "2026-12-10", services: ["Service completo"], amountCents: 2750 }],
+      jobs: [{ date: "2026-12-10", detail: null, services: ["Service completo"], amountCents: 2750 }],
       totalSpentCents: 2750,
     });
   });

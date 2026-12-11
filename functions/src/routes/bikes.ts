@@ -8,12 +8,13 @@ import {
   listAllBikes,
   listBikeJobs,
   updateBike,
+  updateJobDetail,
   type BikePatch,
 } from "../repositories/bikeRepository.js";
 import { getShare, regenerateShare, setShareEnabled } from "../repositories/shareRepository.js";
 import { createJob } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
-import { invalid, parseText } from "./validation.js";
+import { invalid, parseDetail, parseText } from "./validation.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,7 +28,7 @@ function parseBikePatch(body: Record<string, unknown>): BikePatch {
 }
 
 function parseJob(body: Record<string, unknown>) {
-  const { serviceIds, date, notes } = body;
+  const { serviceIds, date, notes, detail } = body;
   if (!Array.isArray(serviceIds) || !serviceIds.every((id) => typeof id === "string" && id.length > 0)) {
     invalid("serviceIds must be a list of service ids");
   }
@@ -37,6 +38,7 @@ function parseJob(body: Record<string, unknown>) {
     serviceIds: serviceIds as string[],
     date,
     notes: typeof notes === "string" && notes.trim() !== "" ? notes.trim() : null,
+    detail: parseDetail(detail, "detail") ?? null,
   };
 }
 
@@ -89,6 +91,15 @@ export function bikeRoutes(db: Firestore): Router {
     const job = await getJob(db, res.locals.user.tenantId, String(req.params.id));
     if (!job) throw new ApiError(404, "NOT_FOUND", "Job not found");
     res.json(job);
+  });
+
+  // Only the detail the owner sees can be edited after the job is registered.
+  router.patch("/jobs/:id", async (req, res) => {
+    const detail = parseDetail(req.body?.detail, "detail");
+    if (detail === undefined) invalid("detail is required");
+    const found = await updateJobDetail(db, res.locals.user.tenantId, String(req.params.id), detail);
+    if (!found) throw new ApiError(404, "NOT_FOUND", "Job not found");
+    res.json({ id: req.params.id });
   });
 
   router.post("/bikes/:id/jobs", async (req, res) => {

@@ -7,6 +7,7 @@ export interface JobInput {
   serviceIds: string[];
   date: string;
   notes: string | null;
+  detail?: string | null;
 }
 
 // Registers a job in one transaction. Each line copies the service name and sale price,
@@ -75,6 +76,7 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       customerId,
       date: input.date,
       notes: input.notes,
+      detail: input.detail ?? null,
       lines: services.map(({ serviceId, name, salePriceCents }) => ({ serviceId, name, salePriceCents })),
       totalSaleCents,
       tenantId,

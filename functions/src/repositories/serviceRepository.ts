@@ -9,6 +9,7 @@ export interface RecipeLine {
 
 export interface ServiceInput {
   name: string;
+  description?: string | null;
   laborCents: number;
   marginPercent: number;
   priceOverrideCents: number | null;
@@ -17,6 +18,7 @@ export interface ServiceInput {
 
 export interface ServicePatch {
   name?: string;
+  description?: string | null;
   active?: boolean;
   laborCents?: number;
   marginPercent?: number;
@@ -71,7 +73,13 @@ export async function createService(db: Firestore, tenantId: string, input: Serv
     const lines = await readSupplyLines(db, tx, tenantId, input.recipe);
     const snap = buildSnapshot(input, lines);
 
-    tx.set(serviceRef, { name: input.name, active: true, salePriceCents: snap.salePriceCents, tenantId });
+    tx.set(serviceRef, {
+      name: input.name,
+      description: input.description ?? null,
+      active: true,
+      salePriceCents: snap.salePriceCents,
+      tenantId,
+    });
     tx.set(costingRef, { ...snap.costing, tenantId });
     return serviceRef.id;
   });
@@ -105,6 +113,7 @@ export async function recomputeServiceInTransaction(
 
   tx.update(serviceRef, {
     name: patch.name ?? serviceSnap.data()?.name,
+    description: patch.description !== undefined ? patch.description : (serviceSnap.data()?.description ?? null),
     active: patch.active ?? serviceSnap.data()?.active,
     salePriceCents: snap.salePriceCents,
   });
@@ -126,7 +135,13 @@ export async function listActiveServices(db: Firestore, tenantId: string) {
   const snap = await db.collection(`tenants/${tenantId}/services`).where("active", "==", true).get();
   return snap.docs.map((doc) => {
     const data = doc.data();
-    return { id: doc.id, name: data.name as string, active: true, salePriceCents: data.salePriceCents as number };
+    return {
+      id: doc.id,
+      name: data.name as string,
+      description: (data.description as string | null | undefined) ?? null,
+      active: true,
+      salePriceCents: data.salePriceCents as number,
+    };
   });
 }
 
@@ -138,6 +153,7 @@ export async function getService(db: Firestore, tenantId: string, serviceId: str
   return {
     id: snap.id,
     name: data.name as string,
+    description: (data.description as string | null | undefined) ?? null,
     salePriceCents: data.salePriceCents as number,
     active: data.active as boolean,
   };

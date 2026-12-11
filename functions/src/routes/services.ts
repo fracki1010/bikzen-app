@@ -13,7 +13,7 @@ import {
   type ServicePatch,
 } from "../repositories/serviceRepository.js";
 import { requireAdmin } from "./guards.js";
-import { invalid, isInt } from "./validation.js";
+import { invalid, isInt, parseDetail } from "./validation.js";
 
 const DEFAULT_MARGIN_PERCENT = 10;
 
@@ -40,11 +40,12 @@ function parseOverride(value: unknown): number | null {
 }
 
 function parseCreate(body: Record<string, unknown>) {
-  const { name, laborCents, marginPercent, priceOverrideCents, recipe } = body;
+  const { name, description, laborCents, marginPercent, priceOverrideCents, recipe } = body;
   if (typeof name !== "string" || name.trim().length === 0) invalid("name is required");
   if (!isInt(laborCents) || laborCents < 0) invalid("laborCents must be a non-negative integer");
   return {
     name: name.trim(),
+    description: parseDetail(description, "description") ?? null,
     laborCents,
     marginPercent: marginPercent === undefined ? DEFAULT_MARGIN_PERCENT : parseMargin(marginPercent),
     priceOverrideCents: priceOverrideCents === undefined ? null : parseOverride(priceOverrideCents),
@@ -58,6 +59,7 @@ function parsePatch(body: Record<string, unknown>): ServicePatch {
     if (typeof body.name !== "string" || body.name.trim().length === 0) invalid("name must not be empty");
     patch.name = (body.name as string).trim();
   }
+  if (body.description !== undefined) patch.description = parseDetail(body.description, "description") ?? null;
   if (body.active !== undefined) {
     if (typeof body.active !== "boolean") invalid("active must be a boolean");
     patch.active = body.active;

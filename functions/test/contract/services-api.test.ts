@@ -107,11 +107,11 @@ describe("service endpoints", () => {
     expect(r.body).toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("staff list returns only id, name, active and price, and hides inactive services (AC7, AC8)", async () => {
+  it("staff list returns only id, name, description, active and price, and hides inactive services (AC7, AC8)", async () => {
     const r = await call("GET", "/api/services", "staff-t1");
     expect(r.status).toBe(200);
     expect(r.body).toEqual([
-      { id: activeId, name: "Tune-up", active: true, salePriceCents: 5600 },
+      { id: activeId, name: "Tune-up", description: null, active: true, salePriceCents: 5600 },
     ]);
   });
 

@@ -95,6 +95,7 @@ type StoredJob = {
   bikeId: string;
   date: string;
   notes?: string | null;
+  detail?: string | null;
   lines: { name: string; salePriceCents: number }[];
   totalSaleCents: number;
 };
@@ -106,6 +107,7 @@ function toStaffJob(id: string, data: StoredJob) {
     bikeId: data.bikeId,
     date: data.date,
     notes: data.notes ?? null,
+    detail: data.detail ?? null,
     lines: data.lines.map(({ name, salePriceCents }) => ({ name, salePriceCents })),
     totalSaleCents: data.totalSaleCents,
   };
@@ -134,4 +136,13 @@ export async function getJobCosting(db: Firestore, tenantId: string, jobId: stri
   if (!snap.exists) return null;
   const { tenantId: _tenantId, ...costing } = snap.data() ?? {};
   return { id: jobId, ...costing };
+}
+
+// Returns false when the job does not exist in this tenant. Only the owner-facing detail changes.
+export async function updateJobDetail(db: Firestore, tenantId: string, jobId: string, detail: string | null): Promise<boolean> {
+  const ref = db.doc(`tenants/${tenantId}/jobs/${jobId}`);
+  const snap = await ref.get();
+  if (!snap.exists) return false;
+  await ref.update({ detail });
+  return true;
 }

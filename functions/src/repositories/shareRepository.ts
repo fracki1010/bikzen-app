@@ -49,6 +49,7 @@ export async function setShareEnabled(db: Firestore, tenantId: string, bikeId: s
 
 export interface SharedJob {
   date: string;
+  detail: string | null;
   services: string[];
   amountCents: number;
 }
@@ -78,6 +79,7 @@ export async function getSharedBike(db: Firestore, token: string): Promise<Share
     identifier: (bike.get("identifier") as string | undefined) ?? null,
     jobs: jobs.map((job) => ({
       date: job.date,
+      detail: job.detail ?? null,
       services: job.lines.map((line) => line.name),
       amountCents: job.totalSaleCents,
     })),
