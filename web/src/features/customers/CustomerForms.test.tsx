@@ -87,6 +87,18 @@ describe("new customer", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/phone is invalid/));
     expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe("Luis Gómez");
   });
+
+  it("points the phone field at the existing customer when the phone is already in use", async () => {
+    fetchMock.mockImplementationOnce(async () => json({ code: "DUPLICATE", message: "An active customer already has this phone" }, 409));
+    renderAt("/customers/new", routes);
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Leo Messi" } });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "3511234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
+
+    expect(await screen.findByText("Ya existe un cliente activo con este teléfono.")).toBeTruthy();
+    expect(screen.getByLabelText("Teléfono").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.queryByText("PROFILE")).toBeNull();
+  });
 });
 
 describe("edit customer", () => {

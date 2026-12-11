@@ -20,7 +20,21 @@ export interface CustomerPatch extends Partial<CustomerInput> {
 // Phones are stored as digits only, so "351-123-4567" and "3511234567" match.
 export const normalizePhone = (phone: string) => phone.replace(/\D/g, "");
 
+// One active customer per phone: a second record with the same number is almost always a duplicate.
+async function assertPhoneAvailable(db: Firestore, tenantId: string, phone: string, exceptId?: string): Promise<void> {
+  const snap = await db
+    .collection(`tenants/${tenantId}/customers`)
+    .where("phone", "==", normalizePhone(phone))
+    .where("active", "==", true)
+    .limit(2)
+    .get();
+  if (snap.docs.some((doc) => doc.id !== exceptId)) {
+    throw new ApiError(409, "DUPLICATE", "An active customer already has this phone");
+  }
+}
+
 export async function createCustomer(db: Firestore, tenantId: string, input: CustomerInput): Promise<string> {
+  await assertPhoneAvailable(db, tenantId, input.phone);
   const ref = db.collection(`tenants/${tenantId}/customers`).doc();
   await ref.set({
     name: input.name,
@@ -42,6 +56,10 @@ export async function updateCustomer(
   const ref = db.doc(`tenants/${tenantId}/customers/${customerId}`);
   const snap = await ref.get();
   if (!snap.exists) return false;
+  const willBeActive = patch.active ?? (snap.get("active") as boolean);
+  if (willBeActive && (patch.phone !== undefined || patch.active === true)) {
+    await assertPhoneAvailable(db, tenantId, patch.phone ?? (snap.get("phone") as string), customerId);
+  }
   const update: Record<string, unknown> = {};
   if (patch.name !== undefined) {
     update.name = patch.name;

@@ -171,6 +171,29 @@ describe("customers", () => {
     const snapshot = await db.doc(`tenants/${T1}/customers/${customerId}`).get();
     expect(snapshot.get("name")).toBe("Ana Pérez");
   });
+
+  it("rejects a new customer whose phone belongs to an active customer, ignoring separators (DUPLICATE)", async () => {
+    const r = await call("POST", "/api/customers", "staff-t1", { name: "Otra Ana", phone: "351-123-4567" });
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ code: "DUPLICATE" });
+  });
+
+  it("rejects a patch that moves a customer onto another active customer's phone (DUPLICATE)", async () => {
+    const other = await call("POST", "/api/customers", "staff-t1", { name: "Bruno Díaz", phone: "3510000001" });
+    expect(other.status).toBe(201);
+
+    const r = await call("PATCH", `/api/customers/${other.body.id}`, "staff-t1", { phone: "3511234567" });
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ code: "DUPLICATE" });
+  });
+
+  it("frees the phone once the customer holding it is deactivated", async () => {
+    const deactivated = await call("PATCH", `/api/customers/${customerId}`, "staff-t1", { active: false });
+    expect(deactivated.status).toBe(200);
+
+    const r = await call("POST", "/api/customers", "staff-t1", { name: "Nueva Ana", phone: "3511234567" });
+    expect(r.status).toBe(201);
+  });
 });
 
 describe("bikes", () => {

@@ -60,7 +60,11 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
       const id = await onSave({ name: name.trim(), phone: phone.trim(), active });
       navigate(`/customers/${id}`);
     } catch (err) {
-      setServerError(err instanceof ApiRequestError ? err.message : "No se pudo guardar el cliente.");
+      if (err instanceof ApiRequestError && err.code === "DUPLICATE") {
+        setFieldErrors({ phone: "Ya existe un cliente activo con este teléfono." });
+      } else {
+        setServerError(err instanceof ApiRequestError ? err.message : "No se pudo guardar el cliente.");
+      }
       setSaving(false);
     }
   }
