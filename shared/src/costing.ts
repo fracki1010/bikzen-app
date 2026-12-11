@@ -3,9 +3,10 @@ export interface SupplyLine {
   quantity: number;
 }
 
-// All money is integer cents; quantities are integers in the supply's unit.
+// All money is integer cents. Quantities may be fractions, so the total is rounded to the cent once, at the end.
 export function costCents(laborCents: number, lines: SupplyLine[]): number {
-  return lines.reduce((total, line) => total + line.unitCostCents * line.quantity, laborCents);
+  const supplies = lines.reduce((total, line) => total + line.unitCostCents * line.quantity, 0);
+  return Math.round(laborCents + supplies);
 }
 
 export function salePriceCents(

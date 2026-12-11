@@ -112,6 +112,34 @@ describe("purchases", () => {
   });
 });
 
+describe("fractional quantities", () => {
+  it("rejects a purchase with more than three decimals with VALIDATION", async () => {
+    const r = await call("POST", `/api/supplies/${supplyId}/purchases`, "admin-t1", { quantity: 0.0001, totalCostCents: 100 });
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("a job that uses 0.05 of a unit leaves the stock as a decimal, with no float noise", async () => {
+    const soapId = await createService(db, T1, {
+      name: "Lavado",
+      laborCents: 1000,
+      marginPercent: 10,
+      priceOverrideCents: null,
+      recipe: [{ supplyId, quantity: 0.05 }],
+    });
+    await db.doc(`tenants/${T1}/customers/c1`).set({ name: "Ana", nameLower: "ana", phone: "3511234567", active: true, tenantId: T1 });
+    await db.doc(`tenants/${T1}/bikes/b1`).set({ customerId: "c1", brand: "Oxford", model: "Rutero", identifier: null, tenantId: T1 });
+
+    for (let i = 0; i < 2; i++) {
+      const r = await call("POST", "/api/bikes/b1/jobs", "staff-t1", { serviceIds: [soapId], date: "2026-12-10" });
+      expect(r.status).toBe(201);
+    }
+
+    const list = await call("GET", "/api/supplies", "admin-t1");
+    expect(list.body[0]).toMatchObject({ stockQuantity: 9.9 });
+  });
+});
+
 describe("adjustments", () => {
   it("rejects an adjustment without a reason with VALIDATION (AC: reason required)", async () => {
     const r = await call("POST", `/api/supplies/${supplyId}/adjustments`, "admin-t1", { quantity: -1 });

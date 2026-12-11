@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
+import { isQuantity, roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import {
   createSupply,
@@ -32,12 +33,17 @@ function parseNonNegativeInt(value: unknown, field: string): number {
   return value;
 }
 
+function parseNonNegativeQuantity(value: unknown, field: string): number {
+  if (!isQuantity(value) || value < 0) invalid(`${field} must be a non-negative number with at most three decimals`);
+  return roundQuantity(value);
+}
+
 function parseCreate(body: Record<string, unknown>): SupplyInput {
   return {
     name: parseName(body.name),
     unit: parseUnit(body.unit),
     unitCostCents: parseNonNegativeInt(body.unitCostCents, "unitCostCents"),
-    stockQuantity: parseNonNegativeInt(body.stockQuantity, "stockQuantity"),
+    stockQuantity: parseNonNegativeQuantity(body.stockQuantity, "stockQuantity"),
   };
 }
 

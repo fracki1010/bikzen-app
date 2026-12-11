@@ -5,6 +5,7 @@ import { apiFetch } from "../../lib/api";
 import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
+import { formatQuantity } from "../../lib/quantity";
 
 interface SupplyDetailData {
   id: string;
@@ -41,7 +42,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 function stockLabel(quantity: number, unit: "unit" | "cm"): string {
-  return unit === "cm" ? `${quantity} cm` : `${quantity} u.`;
+  return unit === "cm" ? `${formatQuantity(quantity)} cm` : `${formatQuantity(quantity)} u.`;
 }
 
 // Admin-only: the route guard in App keeps staff away from this screen.
@@ -149,7 +150,7 @@ export function SupplyDetail() {
                     <span
                       className={`text-label-lg font-semibold ${movement.quantity < 0 ? "text-error" : "text-primary"}`}
                     >
-                      {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
+                      {movement.quantity > 0 ? `+${formatQuantity(movement.quantity)}` : formatQuantity(movement.quantity)}
                     </span>
                   </li>
                 ))}

@@ -6,6 +6,7 @@ import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
 import { FieldError } from "../../components/FieldError";
 import { LoadingState } from "../../components/LoadingState";
 import { formatMoney, parseMoneyToCents, toInputMoney } from "./money";
+import { parseQuantity, toInputQuantity } from "../../lib/quantity";
 
 interface SupplyOption {
   id: string;
@@ -83,8 +84,8 @@ function ServiceForm({
     if (laborCents === null || !Number.isInteger(marginPercent) || marginPercent < 0) return null;
     const lines = fields.recipe.flatMap((row) => {
       const supply = (supplies.data ?? []).find((s) => s.id === row.supplyId);
-      const qty = Number(row.quantity);
-      return supply && Number.isInteger(qty) && qty > 0 ? [{ unitCostCents: supply.unitCostCents, quantity: qty }] : [];
+      const qty = parseQuantity(row.quantity);
+      return supply && qty !== null && qty > 0 ? [{ unitCostCents: supply.unitCostCents, quantity: qty }] : [];
     });
     const cost = costCents(laborCents, lines);
     const sale = salePriceCents(cost, marginPercent, null);
@@ -111,13 +112,13 @@ function ServiceForm({
     const laborCents = parseMoneyToCents(fields.labor);
     const marginPercent = Number(fields.margin);
     const recipeErrors = fields.recipe.some(
-      (row) => row.supplyId === "" || !Number.isInteger(Number(row.quantity)) || Number(row.quantity) <= 0,
+      (row) => row.supplyId === "" || (parseQuantity(row.quantity) ?? 0) <= 0,
     );
     const errors: Record<string, string | undefined> = {
       name: fields.name.trim() === "" ? "El nombre es obligatorio." : undefined,
       labor: laborCents === null ? "Ingresá un monto válido, por ejemplo 25,00." : undefined,
       margin: !Number.isInteger(marginPercent) || marginPercent < 0 ? "El margen debe ser un número entero." : undefined,
-      recipe: recipeErrors ? "Cada insumo necesita una cantidad entera mayor que cero." : undefined,
+      recipe: recipeErrors ? "Cada insumo necesita una cantidad mayor que cero, con hasta tres decimales." : undefined,
     };
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean) || laborCents === null) return;
@@ -189,6 +190,9 @@ function ServiceForm({
 
           <div className="flex flex-col gap-3">
             <h2 className="text-label-lg text-on-surface">Insumos</h2>
+            <p className="text-body-sm text-on-surface-variant">
+              Cantidad por servicio, en la unidad del insumo. Si 1 unidad rinde para 20 servicios, escribí 0,05. Hasta tres decimales.
+            </p>
             {supplies.isPending && <LoadingState rows={1} />}
             {supplies.isSuccess && fields.recipe.length === 0 && (
               <p className="text-body-md text-on-surface-variant">Este servicio no usa insumos.</p>
@@ -217,7 +221,7 @@ function ServiceForm({
                 <input
                   id={`cantidad-${index}`}
                   type="text"
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={row.quantity}
                   onChange={(e) => updateRow(index, { quantity: e.target.value })}
                   className={FIELD}
@@ -358,7 +362,7 @@ export function EditServicePage() {
         labor: toInputMoney(data.laborCents),
         margin: String(data.marginPercent),
         active: data.active,
-        recipe: data.recipe.map((line) => ({ supplyId: line.supplyId, quantity: String(line.quantity) })),
+        recipe: data.recipe.map((line) => ({ supplyId: line.supplyId, quantity: toInputQuantity(line.quantity) })),
       }}
       showActive
       onSave={async (fields) => {
@@ -384,5 +388,5 @@ export function EditServicePage() {
 }
 
 function toRecipe(rows: RecipeRow[]) {
-  return rows.map((row) => ({ supplyId: row.supplyId, quantity: Number(row.quantity) }));
+  return rows.map((row) => ({ supplyId: row.supplyId, quantity: parseQuantity(row.quantity) ?? 0 }));
 }

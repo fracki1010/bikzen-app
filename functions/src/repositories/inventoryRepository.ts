@@ -1,4 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
+import { isQuantity, roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { recalculateServicesForSupply } from "./recalcRepository.js";
 
@@ -13,8 +14,8 @@ const REASONS: readonly AdjustmentReason[] = ["count", "breakage", "expiry", "ot
 // Records a purchase: stock goes up and the unit cost becomes total / quantity, rounded to the cent.
 // Services that use the supply are recalculated afterwards, as for any cost change.
 export async function recordPurchase(db: Firestore, tenantId: string, supplyId: string, input: PurchaseInput): Promise<string> {
-  if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new ApiError(400, "VALIDATION", "quantity must be a positive integer");
+  if (!isQuantity(input.quantity) || input.quantity <= 0) {
+    throw new ApiError(400, "VALIDATION", "quantity must be a positive number with at most three decimals");
   }
   if (!Number.isInteger(input.totalCostCents) || input.totalCostCents < 0) {
     throw new ApiError(400, "VALIDATION", "totalCostCents must be a non-negative integer");
@@ -29,7 +30,7 @@ export async function recordPurchase(db: Firestore, tenantId: string, supplyId: 
     const current = snap.data()?.stockQuantity as number;
     const unitCostCents = Math.round(input.totalCostCents / input.quantity);
 
-    tx.update(supplyRef, { stockQuantity: current + input.quantity, unitCostCents });
+    tx.update(supplyRef, { stockQuantity: roundQuantity(current + input.quantity), unitCostCents });
     tx.set(movementRef, {
       supplyId,
       type: "purchase",
@@ -51,8 +52,8 @@ export async function recordAdjustment(
   supplyId: string,
   input: { quantity: number; reason: AdjustmentReason },
 ): Promise<string> {
-  if (!Number.isInteger(input.quantity) || input.quantity === 0) {
-    throw new ApiError(400, "VALIDATION", "quantity must be a non-zero integer");
+  if (!isQuantity(input.quantity) || input.quantity === 0) {
+    throw new ApiError(400, "VALIDATION", "quantity must be a non-zero number with at most three decimals");
   }
   if (!REASONS.includes(input.reason)) throw new ApiError(400, "VALIDATION", "reason is required");
 
@@ -63,11 +64,11 @@ export async function recordAdjustment(
     const snap = await tx.get(supplyRef);
     if (!snap.exists) throw new ApiError(404, "NOT_FOUND", "Supply not found");
     const current = snap.data()?.stockQuantity as number;
-    if (current + input.quantity < 0) {
+    if (roundQuantity(current + input.quantity) < 0) {
       throw new ApiError(409, "INSUFFICIENT_STOCK", `Adjustment would leave ${supplyId} below zero`);
     }
 
-    tx.update(supplyRef, { stockQuantity: current + input.quantity });
+    tx.update(supplyRef, { stockQuantity: roundQuantity(current + input.quantity) });
     tx.set(movementRef, {
       supplyId,
       type: "adjustment",

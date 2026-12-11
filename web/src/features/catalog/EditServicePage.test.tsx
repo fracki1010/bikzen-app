@@ -82,6 +82,17 @@ describe("edit service", () => {
     });
   });
 
+  it("saves a fraction of a unit per service, typed with a comma", async () => {
+    renderEdit();
+    await screen.findByDisplayValue("Tune-up");
+    fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "0,05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar servicio" }));
+
+    await screen.findByText("SERVICE PAGE");
+    const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "PATCH") as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).recipe).toEqual([{ supplyId: "p1", quantity: 0.05 }]);
+  });
+
   it("does not save a recipe line without a supply", async () => {
     renderEdit();
     await screen.findByDisplayValue("Tune-up");

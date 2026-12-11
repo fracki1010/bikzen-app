@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { apiJson, ApiRequestError } from "../../lib/api";
 import { FieldError } from "../../components/FieldError";
 import { parseMoneyToCents } from "../catalog/money";
+import { parseQuantity } from "../../lib/quantity";
 
 const FIELD =
   "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -24,11 +25,11 @@ export function NewSupplyPage() {
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     const unitCostCents = parseMoneyToCents(unitCost);
-    const stockQuantity = Number(stock);
+    const stockQuantity = parseQuantity(stock);
     const errors = {
       name: name.trim() === "" ? "El nombre es obligatorio." : undefined,
       unitCost: unitCostCents === null ? "Ingresá un monto válido, por ejemplo 1,50." : undefined,
-      stock: !Number.isInteger(stockQuantity) || stockQuantity < 0 ? "El stock inicial debe ser un número entero." : undefined,
+      stock: stockQuantity === null || stockQuantity < 0 ? "El stock inicial debe ser un número, con hasta tres decimales." : undefined,
     };
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean) || unitCostCents === null) return;
@@ -126,7 +127,7 @@ export function NewSupplyPage() {
             <input
               id="insumo-stock"
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               value={stock}
               onChange={(e) => setStock(e.target.value)}
               aria-invalid={Boolean(fieldErrors.stock)}

@@ -18,3 +18,11 @@
 - Money input accepts a comma or a dot as decimal separator; display still uses a dot until a decision is made on Catálogo and Stock.
 - Commits: conventional commits with emoji prefix, no AI attribution. `02-DOCS/wiki/sdd/` is never committed in web changes.
 - Temporary emulator wiring (`firebase.emu.json`) is not committed; it was deleted after use.
+
+## 2026-12-11: Fractional supply quantities
+
+- Recipe lines, stock, purchases and adjustments accept decimals in the supply's unit, up to three places (`isQuantity` and `roundQuantity` in `shared`).
+- A recipe line stays a single number: "1 unit yields 20 services" is entered as 0.05. No yield field was added.
+- Stock is rounded to 0.001 on every write, so 14.95 + 0.05 stores exactly 15 and no binary float noise accumulates.
+- Job cost is rounded to the cent once, at the end (`costCents`); money stays integer.
+- Existing integer stock and recipes remain valid; no migration.

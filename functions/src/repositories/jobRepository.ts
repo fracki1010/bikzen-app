@@ -1,4 +1,5 @@
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
+import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 
 export interface JobInput {
@@ -49,7 +50,9 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
 
     const need = new Map<string, number>();
     for (const service of services) {
-      for (const line of service.recipe) need.set(line.supplyId, (need.get(line.supplyId) ?? 0) + line.quantity);
+      for (const line of service.recipe) {
+        need.set(line.supplyId, roundQuantity((need.get(line.supplyId) ?? 0) + line.quantity));
+      }
     }
     const supplySnaps = new Map<string, { ref: DocumentReference; stock: number }>();
     for (const supplyId of need.keys()) {
@@ -57,7 +60,7 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       const snap = await tx.get(ref);
       if (!snap.exists) throw new ApiError(400, "VALIDATION", `Supply not found: ${supplyId}`);
       const stock = snap.data()?.stockQuantity as number;
-      if (stock < (need.get(supplyId) ?? 0)) {
+      if (roundQuantity(stock - (need.get(supplyId) ?? 0)) < 0) {
         throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${supplyId}: need ${need.get(supplyId)}, have ${stock}`);
       }
       supplySnaps.set(supplyId, { ref, stock });
@@ -78,7 +81,7 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
     });
     for (const [supplyId, quantity] of need) {
       const supply = supplySnaps.get(supplyId)!;
-      tx.update(supply.ref, { stockQuantity: supply.stock - quantity });
+      tx.update(supply.ref, { stockQuantity: roundQuantity(supply.stock - quantity) });
       tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
         supplyId,
         type: "consumption",

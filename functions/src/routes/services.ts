@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
+import { isQuantity, roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import {
   createService,
@@ -22,8 +23,8 @@ function parseRecipe(value: unknown): RecipeLine[] {
     if (typeof line !== "object" || line === null) invalid("recipe line must be an object");
     const { supplyId, quantity } = line as Record<string, unknown>;
     if (typeof supplyId !== "string" || supplyId.length === 0) invalid("supplyId is required");
-    if (!isInt(quantity) || quantity <= 0) invalid("quantity must be a positive integer");
-    return { supplyId, quantity };
+    if (!isQuantity(quantity) || quantity <= 0) invalid("quantity must be a positive number with at most three decimals");
+    return { supplyId, quantity: roundQuantity(quantity) };
   });
 }
 

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiJson, ApiRequestError } from "../../lib/api";
 import { parseMoneyToCents } from "../catalog/money";
 import { FieldError } from "../../components/FieldError";
+import { parseQuantity } from "../../lib/quantity";
 
 type AdjustmentReason = "count" | "breakage" | "expiry" | "other";
 
@@ -29,9 +30,9 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const count = Number(quantity);
+    const count = parseQuantity(quantity);
     const totalCostCents = parseMoneyToCents(totalPaid);
-    if (!Number.isInteger(count) || count <= 0) return setError("La cantidad debe ser un número entero mayor que cero.");
+    if (count === null || count <= 0) return setError("La cantidad debe ser un número mayor que cero, con hasta tres decimales.");
     if (totalCostCents === null) return setError("El total pagado debe tener hasta dos decimales.");
     setError(null);
     setSaving(true);
@@ -62,7 +63,7 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
         <input
           id="compra-cantidad"
           className={FIELD}
-          inputMode="numeric"
+          inputMode="decimal"
           placeholder="10"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
@@ -101,8 +102,8 @@ export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const delta = Number(quantity);
-    if (!Number.isInteger(delta) || delta === 0) return setError("La cantidad debe ser un número entero distinto de cero.");
+    const delta = parseQuantity(quantity);
+    if (delta === null || delta === 0) return setError("La cantidad debe ser un número distinto de cero, con hasta tres decimales.");
     if (reason === "") return setError("Elegí un motivo para el ajuste.");
     setError(null);
     setSaving(true);
@@ -133,7 +134,7 @@ export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (
         <input
           id="ajuste-cantidad"
           className={FIELD}
-          inputMode="numeric"
+          inputMode="decimal"
           placeholder="-2"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}

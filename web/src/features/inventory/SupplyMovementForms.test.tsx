@@ -45,6 +45,18 @@ describe("purchase form", () => {
     expect(JSON.parse(String(init.body))).toEqual({ quantity: 10, totalCostCents: 1500 });
   });
 
+  it("accepts a fractional purchase quantity written with a comma", async () => {
+    const onSaved = vi.fn();
+    renderWithClient(<PurchaseForm supplyId="p1" onSaved={onSaved} />);
+    fireEvent.change(screen.getByLabelText("Cantidad comprada"), { target: { value: "0,5" } });
+    fireEvent.change(screen.getByLabelText("Total pagado"), { target: { value: "15,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar compra" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("Compra registrada"));
+    const [, init] = postsTo("/api/supplies/p1/purchases")[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ quantity: 0.5 });
+  });
+
   it("rejects a total that is not money without sending a request", async () => {
     const onSaved = vi.fn();
     renderWithClient(<PurchaseForm supplyId="p1" onSaved={onSaved} />);
