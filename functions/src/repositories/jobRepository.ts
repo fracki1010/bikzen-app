@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 
 export interface JobInput {
@@ -42,9 +42,26 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
           salePriceCents: service.salePriceCents as number,
           costCents: costing.costCents as number,
           profitCents: costing.profitCents as number,
+          recipe: (costing.recipe ?? []) as { supplyId: string; quantity: number }[],
         };
       }),
     );
+
+    const need = new Map<string, number>();
+    for (const service of services) {
+      for (const line of service.recipe) need.set(line.supplyId, (need.get(line.supplyId) ?? 0) + line.quantity);
+    }
+    const supplySnaps = new Map<string, { ref: DocumentReference; stock: number }>();
+    for (const supplyId of need.keys()) {
+      const ref = db.doc(`tenants/${tenantId}/supplies/${supplyId}`);
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new ApiError(400, "VALIDATION", `Supply not found: ${supplyId}`);
+      const stock = snap.data()?.stockQuantity as number;
+      if (stock < (need.get(supplyId) ?? 0)) {
+        throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${supplyId}: need ${need.get(supplyId)}, have ${stock}`);
+      }
+      supplySnaps.set(supplyId, { ref, stock });
+    }
 
     const totalSaleCents = services.reduce((sum, s) => sum + s.salePriceCents, 0);
     const totalCostCents = services.reduce((sum, s) => sum + s.costCents, 0);
@@ -59,6 +76,18 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       totalSaleCents,
       tenantId,
     });
+    for (const [supplyId, quantity] of need) {
+      const supply = supplySnaps.get(supplyId)!;
+      tx.update(supply.ref, { stockQuantity: supply.stock - quantity });
+      tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
+        supplyId,
+        type: "consumption",
+        quantity: -quantity,
+        jobId: jobRef.id,
+        createdAt: new Date().toISOString(),
+        tenantId,
+      });
+    }
     tx.set(costingRef, {
       lines: services.map(({ serviceId, costCents, profitCents }) => ({ serviceId, costCents, profitCents })),
       totalCostCents,

@@ -11,9 +11,23 @@ export interface SupplyInput {
 
 export type SupplyPatch = Partial<SupplyInput>;
 
+// Opening stock is recorded as an adjustment movement, so stock always has a history.
 export async function createSupply(db: Firestore, tenantId: string, input: SupplyInput): Promise<string> {
   const ref = db.collection(`tenants/${tenantId}/supplies`).doc();
-  await ref.set({ ...input, tenantId });
+  const batch = db.batch();
+  batch.set(ref, { ...input, tenantId });
+  if (input.stockQuantity > 0) {
+    batch.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
+      supplyId: ref.id,
+      type: "adjustment",
+      quantity: input.stockQuantity,
+      reason: "other",
+      note: "opening stock",
+      createdAt: new Date().toISOString(),
+      tenantId,
+    });
+  }
+  await batch.commit();
   return ref.id;
 }
 
@@ -29,4 +43,12 @@ export async function updateSupply(
   if (!snap.exists) return false;
   await ref.update({ ...patch });
   return true;
+}
+
+export async function listSupplies(db: Firestore, tenantId: string) {
+  const snap = await db.collection(`tenants/${tenantId}/supplies`).get();
+  return snap.docs.map((doc) => {
+    const { name, unit, unitCostCents, stockQuantity } = doc.data();
+    return { id: doc.id, name, unit, unitCostCents, stockQuantity };
+  });
 }

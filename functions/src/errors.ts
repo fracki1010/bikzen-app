@@ -1,4 +1,4 @@
-export type ApiErrorCode = "VALIDATION" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND";
+export type ApiErrorCode = "VALIDATION" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INSUFFICIENT_STOCK";
 
 // Errors that map to the public envelope { code, message }.
 export class ApiError extends Error {

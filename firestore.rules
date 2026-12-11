@@ -37,6 +37,12 @@ service cloud.firestore {
         allow read, write: if isAdmin(tenantId);
       }
 
+      // Stock movements (purchases, adjustments, consumption): admin only.
+      // Written by the backend inside transactions; clients never write them.
+      match /supplyMovements/{movementId} {
+        allow read, write: if isAdmin(tenantId);
+      }
+
       // Customers and bikes: any member of the tenant (admin or staff).
       match /customers/{customerId} {
         allow read, write: if inTenant(tenantId);

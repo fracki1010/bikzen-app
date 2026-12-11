@@ -1,8 +1,16 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
-import { createSupply, updateSupply, type SupplyInput, type SupplyPatch, type SupplyUnit } from "../repositories/supplyRepository.js";
+import {
+  createSupply,
+  listSupplies,
+  updateSupply,
+  type SupplyInput,
+  type SupplyPatch,
+  type SupplyUnit,
+} from "../repositories/supplyRepository.js";
 import { recalculateServicesForSupply } from "../repositories/recalcRepository.js";
+import { listMovements, recordAdjustment, recordPurchase, type AdjustmentReason } from "../repositories/inventoryRepository.js";
 import { invalid, isInt } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -37,12 +45,39 @@ function parsePatch(body: Record<string, unknown>): SupplyPatch {
   if (body.name !== undefined) patch.name = parseName(body.name);
   if (body.unit !== undefined) patch.unit = parseUnit(body.unit);
   if (body.unitCostCents !== undefined) patch.unitCostCents = parseNonNegativeInt(body.unitCostCents, "unitCostCents");
-  if (body.stockQuantity !== undefined) patch.stockQuantity = parseNonNegativeInt(body.stockQuantity, "stockQuantity");
+  // Stock only changes through purchases, adjustments and job consumption.
+  if (body.stockQuantity !== undefined) invalid("stockQuantity cannot be changed directly; use purchases or adjustments");
   return patch;
 }
 
 export function supplyRoutes(db: Firestore): Router {
   const router = Router();
+
+  router.get("/supplies", requireAdmin, async (_req, res) => {
+    res.json(await listSupplies(db, res.locals.user.tenantId));
+  });
+
+  router.post("/supplies/:id/purchases", requireAdmin, async (req, res) => {
+    const body = req.body ?? {};
+    const id = await recordPurchase(db, res.locals.user.tenantId, String(req.params.id), {
+      quantity: body.quantity as number,
+      totalCostCents: body.totalCostCents as number,
+    });
+    res.status(201).json({ id });
+  });
+
+  router.post("/supplies/:id/adjustments", requireAdmin, async (req, res) => {
+    const body = req.body ?? {};
+    const id = await recordAdjustment(db, res.locals.user.tenantId, String(req.params.id), {
+      quantity: body.quantity as number,
+      reason: body.reason as AdjustmentReason,
+    });
+    res.status(201).json({ id });
+  });
+
+  router.get("/supplies/:id/movements", requireAdmin, async (req, res) => {
+    res.json(await listMovements(db, res.locals.user.tenantId, String(req.params.id)));
+  });
 
   router.post("/supplies", requireAdmin, async (req, res) => {
     const id = await createSupply(db, res.locals.user.tenantId, parseCreate(req.body ?? {}));
