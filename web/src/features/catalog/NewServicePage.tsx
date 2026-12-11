@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
 import { FieldError } from "../../components/FieldError";
-import { formatMoney, parseMoneyToCents } from "./money";
+import { LoadingState } from "../../components/LoadingState";
+import { formatMoney, parseMoneyToCents, toInputMoney } from "./money";
 
 interface SupplyOption {
   id: string;
@@ -13,8 +14,33 @@ interface SupplyOption {
   unitCostCents: number;
 }
 
+interface RecipeRow {
+  supplyId: string;
+  quantity: string;
+}
+
+interface ServiceFields {
+  name: string;
+  labor: string;
+  margin: string;
+  active: boolean;
+  recipe: RecipeRow[];
+}
+
+interface ServiceDetailForEdit {
+  id: string;
+  name: string;
+  active: boolean;
+  laborCents: number;
+  marginPercent: number;
+  recipe: { supplyId: string; quantity: number }[];
+}
+
 const FIELD =
   "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+const SECONDARY =
+  "flex min-h-11 items-center justify-center rounded-xl border border-primary px-4 text-label-lg font-semibold text-primary transition-transform active:scale-[0.99]";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
@@ -22,75 +48,94 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-// Admin-only: the backend rejects service creation for staff.
-export function NewServicePage() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const supplies = useQuery({
+function useSupplies() {
+  return useQuery({
     queryKey: ["supplies"],
     queryFn: () => getJson<SupplyOption[]>("/api/supplies"),
   });
+}
 
-  const [name, setName] = useState("");
-  const [labor, setLabor] = useState("");
-  const [supplyId, setSupplyId] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [margin, setMargin] = useState("10");
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; labor?: string; margin?: string; quantity?: string }>({});
+// Shared by create and edit. The recipe is a list, so a service can use several supplies.
+function ServiceForm({
+  title,
+  backTo,
+  initial,
+  showActive,
+  onSave,
+}: {
+  title: string;
+  backTo: string;
+  initial: ServiceFields;
+  showActive: boolean;
+  onSave: (fields: ServiceFields) => Promise<void>;
+}) {
+  const supplies = useSupplies();
+  const [fields, setFields] = useState<ServiceFields>(initial);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const preview = useMemo(() => {
-    const laborCents = parseMoneyToCents(labor);
-    const marginPercent = Number(margin);
-    const supply = (supplies.data ?? []).find((s) => s.id === supplyId);
-    const qty = Number(quantity);
+    const laborCents = parseMoneyToCents(fields.labor);
+    const marginPercent = Number(fields.margin);
     if (laborCents === null || !Number.isInteger(marginPercent) || marginPercent < 0) return null;
-    const lines = supply && Number.isInteger(qty) && qty > 0 ? [{ unitCostCents: supply.unitCostCents, quantity: qty }] : [];
+    const lines = fields.recipe.flatMap((row) => {
+      const supply = (supplies.data ?? []).find((s) => s.id === row.supplyId);
+      const qty = Number(row.quantity);
+      return supply && Number.isInteger(qty) && qty > 0 ? [{ unitCostCents: supply.unitCostCents, quantity: qty }] : [];
+    });
     const cost = costCents(laborCents, lines);
     const sale = salePriceCents(cost, marginPercent, null);
     return { sale, profit: profitCents(sale, cost) };
-  }, [labor, margin, supplyId, quantity, supplies.data]);
+  }, [fields, supplies.data]);
+
+  function updateRow(index: number, patch: Partial<RecipeRow>) {
+    setFields((current) => ({
+      ...current,
+      recipe: current.recipe.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    }));
+  }
+
+  function removeRow(index: number) {
+    setFields((current) => ({ ...current, recipe: current.recipe.filter((_, i) => i !== index) }));
+  }
+
+  function addRow() {
+    setFields((current) => ({ ...current, recipe: [...current.recipe, { supplyId: "", quantity: "1" }] }));
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const laborCents = parseMoneyToCents(labor);
-    const qty = Number(quantity);
-    const marginPercent = Number(margin);
-    const errors = {
-      name: name.trim() === "" ? "El nombre es obligatorio." : undefined,
+    const laborCents = parseMoneyToCents(fields.labor);
+    const marginPercent = Number(fields.margin);
+    const recipeErrors = fields.recipe.some(
+      (row) => row.supplyId === "" || !Number.isInteger(Number(row.quantity)) || Number(row.quantity) <= 0,
+    );
+    const errors: Record<string, string | undefined> = {
+      name: fields.name.trim() === "" ? "El nombre es obligatorio." : undefined,
       labor: laborCents === null ? "Ingresá un monto válido, por ejemplo 25,00." : undefined,
       margin: !Number.isInteger(marginPercent) || marginPercent < 0 ? "El margen debe ser un número entero." : undefined,
-      quantity:
-        supplyId !== "" && (!Number.isInteger(qty) || qty <= 0) ? "La cantidad debe ser un número entero mayor que cero." : undefined,
+      recipe: recipeErrors ? "Cada insumo necesita una cantidad entera mayor que cero." : undefined,
     };
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean) || laborCents === null) return;
     setServerError(null);
     setSaving(true);
-
-    const recipe = supplyId === "" ? [] : [{ supplyId, quantity: qty }];
     try {
-      await apiJson("/api/services", {
-        method: "POST",
-        body: JSON.stringify({ name: name.trim(), laborCents, marginPercent, priceOverrideCents: null, recipe }),
-      });
-      await queryClient.invalidateQueries({ queryKey: ["services"] });
-      navigate("/catalog");
+      await onSave({ ...fields, name: fields.name.trim() });
     } catch (err) {
       setServerError(err instanceof ApiRequestError ? err.message : "No se pudo guardar el servicio.");
       setSaving(false);
     }
   }
 
-  const tone = (invalid: boolean) =>
-    invalid ? "border-error focus:border-error focus:ring-error/20" : "";
+  const tone = (invalid: boolean) => (invalid ? "border-error focus:border-error focus:ring-error/20" : "");
 
   return (
     <>
       <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
         <Link
-          to="/catalog"
+          to={backTo}
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
         >
           <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
@@ -99,7 +144,7 @@ export function NewServicePage() {
       </header>
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
-        <h1 className="text-headline-lg text-on-surface">Nuevo servicio</h1>
+        <h1 className="text-headline-lg text-on-surface">{title}</h1>
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
           <div className="flex flex-col gap-1.5">
@@ -110,8 +155,8 @@ export function NewServicePage() {
               id="servicio-nombre"
               type="text"
               placeholder="Ej: Service básico"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={fields.name}
+              onChange={(e) => setFields({ ...fields, name: e.target.value })}
               aria-invalid={Boolean(fieldErrors.name)}
               aria-describedby={fieldErrors.name ? "servicio-nombre-error" : undefined}
               className={`${FIELD} ${tone(Boolean(fieldErrors.name))}`}
@@ -130,8 +175,8 @@ export function NewServicePage() {
                 type="text"
                 inputMode="decimal"
                 placeholder="0,00"
-                value={labor}
-                onChange={(e) => setLabor(e.target.value)}
+                value={fields.labor}
+                onChange={(e) => setFields({ ...fields, labor: e.target.value })}
                 aria-invalid={Boolean(fieldErrors.labor)}
                 aria-describedby={fieldErrors.labor ? "servicio-mano-obra-error" : undefined}
                 className={`${FIELD} pl-8 ${tone(Boolean(fieldErrors.labor))}`}
@@ -140,43 +185,55 @@ export function NewServicePage() {
             <FieldError id="servicio-mano-obra-error" message={fieldErrors.labor} />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="servicio-insumo" className="text-label-lg text-on-surface">
-              Insumo
-            </label>
-            <select
-              id="servicio-insumo"
-              value={supplyId}
-              onChange={(e) => setSupplyId(e.target.value)}
-              className={FIELD}
-            >
-              <option value="">Sin insumo</option>
-              {(supplies.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-col gap-3">
+            <h2 className="text-label-lg text-on-surface">Insumos</h2>
+            {supplies.isPending && <LoadingState rows={1} />}
+            {supplies.isSuccess && fields.recipe.length === 0 && (
+              <p className="text-body-md text-on-surface-variant">Este servicio no usa insumos.</p>
+            )}
+            {fields.recipe.map((row, index) => (
+              <div key={index} className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-3">
+                <label htmlFor={`insumo-${index}`} className="text-body-sm text-on-surface-variant">
+                  Insumo
+                </label>
+                <select
+                  id={`insumo-${index}`}
+                  value={row.supplyId}
+                  onChange={(e) => updateRow(index, { supplyId: e.target.value })}
+                  className={FIELD}
+                >
+                  <option value="">Elegí un insumo</option>
+                  {(supplies.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <label htmlFor={`cantidad-${index}`} className="text-body-sm text-on-surface-variant">
+                  Cantidad
+                </label>
+                <input
+                  id={`cantidad-${index}`}
+                  type="text"
+                  inputMode="numeric"
+                  value={row.quantity}
+                  onChange={(e) => updateRow(index, { quantity: e.target.value })}
+                  className={FIELD}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeRow(index)}
+                  className="self-start text-label-md font-semibold text-error"
+                >
+                  Quitar insumo
+                </button>
+              </div>
+            ))}
+            <FieldError id="receta-error" message={fieldErrors.recipe} />
+            <button type="button" onClick={addRow} className={SECONDARY}>
+              Agregar insumo
+            </button>
           </div>
-
-          {supplyId !== "" && (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="servicio-cantidad" className="text-label-lg text-on-surface">
-                Cantidad de insumo
-              </label>
-              <input
-                id="servicio-cantidad"
-                type="text"
-                inputMode="numeric"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                aria-invalid={Boolean(fieldErrors.quantity)}
-                aria-describedby={fieldErrors.quantity ? "servicio-cantidad-error" : undefined}
-                className={`${FIELD} ${tone(Boolean(fieldErrors.quantity))}`}
-              />
-              <FieldError id="servicio-cantidad-error" message={fieldErrors.quantity} />
-            </div>
-          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="servicio-margen" className="text-label-lg text-on-surface">
@@ -186,14 +243,26 @@ export function NewServicePage() {
               id="servicio-margen"
               type="text"
               inputMode="numeric"
-              value={margin}
-              onChange={(e) => setMargin(e.target.value)}
+              value={fields.margin}
+              onChange={(e) => setFields({ ...fields, margin: e.target.value })}
               aria-invalid={Boolean(fieldErrors.margin)}
               aria-describedby={fieldErrors.margin ? "servicio-margen-error" : undefined}
               className={`${FIELD} ${tone(Boolean(fieldErrors.margin))}`}
             />
             <FieldError id="servicio-margen-error" message={fieldErrors.margin} />
           </div>
+
+          {showActive && (
+            <label className="flex min-h-11 items-center gap-2 text-body-md text-on-surface">
+              <input
+                type="checkbox"
+                checked={fields.active}
+                onChange={(e) => setFields({ ...fields, active: e.target.checked })}
+                className="size-5 accent-primary"
+              />
+              Activo
+            </label>
+          )}
 
           {preview && (
             <dl className="flex flex-col gap-1 rounded-lg bg-surface-container-low p-3.5 text-body-md text-on-surface-variant">
@@ -227,4 +296,89 @@ export function NewServicePage() {
       </form>
     </>
   );
+}
+
+const EMPTY_FIELDS: ServiceFields = { name: "", labor: "", margin: "10", active: true, recipe: [] };
+
+// Admin-only: the backend rejects service creation for staff.
+export function NewServicePage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  return (
+    <ServiceForm
+      title="Nuevo servicio"
+      backTo="/catalog"
+      initial={EMPTY_FIELDS}
+      showActive={false}
+      onSave={async (fields) => {
+        await apiJson("/api/services", {
+          method: "POST",
+          body: JSON.stringify({
+            name: fields.name,
+            laborCents: parseMoneyToCents(fields.labor),
+            marginPercent: Number(fields.margin),
+            priceOverrideCents: null,
+            recipe: toRecipe(fields.recipe),
+          }),
+        });
+        await queryClient.invalidateQueries({ queryKey: ["services"] });
+        navigate("/catalog");
+      }}
+    />
+  );
+}
+
+// Admin-only. Saving replaces the recipe with the rows on screen, so every line is loaded first.
+export function EditServicePage() {
+  const { serviceId = "" } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const service = useQuery({
+    queryKey: ["service", serviceId],
+    queryFn: () => getJson<ServiceDetailForEdit>(`/api/services/${serviceId}`),
+  });
+
+  if (service.isPending) return <p className="p-4">Cargando servicio…</p>;
+  if (service.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar el servicio.</p>;
+
+  const data = service.data;
+  return (
+    <ServiceForm
+      key={data.id}
+      title="Editar servicio"
+      backTo={`/services/${serviceId}`}
+      initial={{
+        name: data.name,
+        labor: toInputMoney(data.laborCents),
+        margin: String(data.marginPercent),
+        active: data.active,
+        recipe: data.recipe.map((line) => ({ supplyId: line.supplyId, quantity: String(line.quantity) })),
+      }}
+      showActive
+      onSave={async (fields) => {
+        await apiJson(`/api/services/${serviceId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: fields.name,
+            laborCents: parseMoneyToCents(fields.labor),
+            marginPercent: Number(fields.margin),
+            active: fields.active,
+            recipe: toRecipe(fields.recipe),
+          }),
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["service", serviceId] }),
+          queryClient.invalidateQueries({ queryKey: ["services"] }),
+          queryClient.invalidateQueries({ queryKey: ["costing", serviceId] }),
+        ]);
+        navigate(`/services/${serviceId}`);
+      }}
+    />
+  );
+}
+
+function toRecipe(rows: RecipeRow[]) {
+  return rows.map((row) => ({ supplyId: row.supplyId, quantity: Number(row.quantity) }));
 }

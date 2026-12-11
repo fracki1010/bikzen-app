@@ -18,3 +18,6 @@ export function formatCents(cents: number): string {
 
 // Amounts shown in lists and details carry the currency sign: "$ 1.500,00".
 export const formatMoney = (cents: number) => `$ ${formatCents(cents)}`;
+
+// Editable amount for an input: 2500 -> "25,00" (parseMoneyToCents reads it back).
+export const toInputMoney = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");

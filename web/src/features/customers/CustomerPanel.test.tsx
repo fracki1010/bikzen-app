@@ -6,7 +6,10 @@ import { MemoryRouter } from "react-router";
 import { CustomerPanel } from "./CustomerPanel";
 import { JobForm } from "./JobForm";
 
-const customers = [{ id: "c1", name: "Ana Pérez", phone: "3511234567", active: true }];
+const customers = [
+  { id: "c1", name: "Ana Pérez", phone: "3511234567", active: true },
+  { id: "c2", name: "Cliente Prueba", phone: "2615550000", active: true },
+];
 const services = [{ id: "s1", name: "Tune-up", active: true, salePriceCents: 5600 }];
 
 function json(body: unknown, status = 200) {
@@ -28,7 +31,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (init?.method === "POST") return json({ id: "new-job" }, 201);
-    if (path.startsWith("/api/customers?q=")) return json(customers);
+    if (path === "/api/customers") return json(customers);
     if (path.startsWith("/api/services")) return json(services);
     return json([], 200);
   });
@@ -40,33 +43,52 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("customer search", () => {
-  it("each result links to the customer profile (AC-D1)", async () => {
+describe("customer list", () => {
+  it("shows every customer without searching, with phones formatted", async () => {
     renderWithClient(<CustomerPanel />);
 
-    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "Ana" } });
-    const link = await screen.findByRole("link", { name: /Ana Pérez/ });
-    expect(link.getAttribute("href")).toBe("/customers/c1");
-  });
-});
-
-describe("customer list notices", () => {
-  it("asks for a search before listing anything", () => {
-    renderWithClient(<CustomerPanel />);
-    expect(screen.getByText("Escribí un nombre o teléfono para buscar")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Ana Pérez/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Cliente Prueba/ })).toBeTruthy();
+    expect(screen.getByText("351 123-4567")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Ana Pérez/ }).getAttribute("href")).toBe("/customers/c1");
   });
 
-  it("says when no customer matches the search", async () => {
-    fetchMock.mockImplementationOnce(async () => json([]));
+  it("filters the loaded list by a word from the name", async () => {
     renderWithClient(<CustomerPanel />);
 
+    await screen.findByRole("link", { name: /Ana Pérez/ });
+    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "prueba" } });
+    expect(screen.queryByRole("link", { name: /Ana Pérez/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Cliente Prueba/ })).toBeTruthy();
+  });
+
+  it("filters by phone digits, ignoring separators", async () => {
+    renderWithClient(<CustomerPanel />);
+
+    await screen.findByRole("link", { name: /Ana Pérez/ });
+    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "351-123" } });
+    expect(screen.getByRole("link", { name: /Ana Pérez/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Cliente Prueba/ })).toBeNull();
+  });
+
+  it("says when no customer matches the filter", async () => {
+    renderWithClient(<CustomerPanel />);
+
+    await screen.findByRole("link", { name: /Ana Pérez/ });
     fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "zz" } });
     expect(await screen.findByText("No se encontraron clientes")).toBeTruthy();
+  });
+
+  it("says when there are no customers at all, only after a successful load", async () => {
+    fetchMock.mockImplementation(async () => json([]));
+    renderWithClient(<CustomerPanel />);
+
+    expect(await screen.findByText("Todavía no hay clientes cargados")).toBeTruthy();
   });
 });
 
 describe("job form", () => {
-  it("registers a job for a bike with the chosen service and date (AC: job registration)", async () => {
+  it("registers a job for a bike with the chosen service and date", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
     fireEvent.click(await screen.findByLabelText(/Tune-up/));
@@ -79,7 +101,21 @@ describe("job form", () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ serviceIds: ["s1"], date: "2026-12-10" });
   });
 
-  it("requires at least one service before sending (AC: job without services is rejected)", async () => {
+  it("clears the service, date and notes after saving so the job is not entered twice", async () => {
+    renderWithClient(<JobForm bikeId="b1" />);
+
+    fireEvent.click(await screen.findByLabelText(/Tune-up/));
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
+    fireEvent.change(screen.getByLabelText("Notas"), { target: { value: "cambio de cadena" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
+
+    await screen.findByRole("status");
+    expect((screen.getByLabelText("Fecha") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Notas") as HTMLTextAreaElement).value).toBe("");
+    expect((screen.getByLabelText(/Tune-up/) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("requires at least one service before sending", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
     await screen.findByLabelText(/Tune-up/);

@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
@@ -43,6 +44,12 @@ export function CatalogScreen({ role }: { role: Role }) {
         : [],
   });
 
+  const [search, setSearch] = useState("");
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (services.data ?? []).filter((service) => term === "" || service.name.toLowerCase().includes(term));
+  }, [services.data, search]);
+
   if (services.isPending)
     return (
       <>
@@ -74,6 +81,28 @@ export function CatalogScreen({ role }: { role: Role }) {
           </Link>
         )}
 
+        {services.data.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="buscar-servicio" className="text-label-lg text-on-surface-variant">
+              Buscar servicio
+            </label>
+            <input
+              id="buscar-servicio"
+              type="search"
+              placeholder="Nombre del servicio"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+        )}
+
+        {services.data.length > 0 && visible.length === 0 && (
+          <section className="flex flex-col items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
+            <p className="text-body-md font-medium text-on-surface-variant">Ningún servicio coincide con la búsqueda</p>
+          </section>
+        )}
+
         {services.data.length === 0 ? (
           <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
@@ -85,8 +114,8 @@ export function CatalogScreen({ role }: { role: Role }) {
           </section>
         ) : (
           <ul className="flex flex-col gap-2.5">
-            {services.data.map((service, index) => {
-              const costing = role === "admin" ? costings[index]?.data : undefined;
+            {visible.map((service) => {
+              const costing = role === "admin" ? costings[(services.data ?? []).indexOf(service)]?.data : undefined;
               return (
                 <li
                   key={service.id}

@@ -9,10 +9,9 @@ import { JobDetail } from "./features/customers/JobDetail";
 import { NewJobPage } from "./features/customers/NewJobPage";
 import { StockPanel } from "./features/inventory/StockPanel";
 import { SupplyDetail } from "./features/inventory/SupplyDetail";
-import { AdjustPage, PurchasePage } from "./features/inventory/SupplyMovementForms";
 import { EditCustomerPage, NewCustomerPage } from "./features/customers/CustomerForms";
 import { EditBikePage, NewBikePage } from "./features/customers/BikeForms";
-import { NewServicePage } from "./features/catalog/NewServicePage";
+import { EditServicePage, NewServicePage } from "./features/catalog/NewServicePage";
 import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 
 export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
@@ -173,12 +172,8 @@ function SignedInShell({ role }: { role: "admin" | "staff" }) {
           element={role === "admin" ? <SupplyDetail /> : <Navigate to="/catalog" replace />}
         />
         <Route
-          path="/stock/:supplyId/purchase"
-          element={role === "admin" ? <PurchasePage /> : <Navigate to="/catalog" replace />}
-        />
-        <Route
-          path="/stock/:supplyId/adjust"
-          element={role === "admin" ? <AdjustPage /> : <Navigate to="/catalog" replace />}
+          path="/services/:serviceId/edit"
+          element={role === "admin" ? <EditServicePage /> : <Navigate to="/catalog" replace />}
         />
         <Route
           path="/catalog/services/new"

@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
@@ -38,6 +39,19 @@ export function BikeDetail() {
     queryKey: ["jobs", bikeId],
     queryFn: () => getJson<Job[]>(`/api/bikes/${bikeId}/jobs`),
   });
+
+  const [service, setService] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const visibleJobs = useMemo(() => {
+    const term = service.trim().toLowerCase();
+    return (jobs.data ?? []).filter(
+      (job) =>
+        (term === "" || job.lines.some((line) => line.name.toLowerCase().includes(term))) &&
+        (from === "" || job.date >= from) &&
+        (to === "" || job.date <= to),
+    );
+  }, [jobs.data, service, from, to]);
 
   if (bike.isPending) return <p className="p-4">Cargando bici…</p>;
   if (bike.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar la bici.</p>;
@@ -84,8 +98,54 @@ export function BikeDetail() {
           {jobs.data?.length === 0 && (
             <p className="text-body-md text-on-surface-variant">Todavía no hay trabajos.</p>
           )}
+          {jobs.data && jobs.data.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="filtro-servicio" className="text-label-lg text-on-surface-variant">
+                  Servicio
+                </label>
+                <input
+                  id="filtro-servicio"
+                  type="search"
+                  placeholder="Nombre del servicio"
+                  value={service}
+                  onChange={(e) => setService(e.target.value)}
+                  className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="filtro-desde" className="text-label-lg text-on-surface-variant">
+                    Desde
+                  </label>
+                  <input
+                    id="filtro-desde"
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="filtro-hasta" className="text-label-lg text-on-surface-variant">
+                    Hasta
+                  </label>
+                  <input
+                    id="filtro-hasta"
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
+              {visibleJobs.length === 0 && (
+                <p className="text-body-md text-on-surface-variant">Ningún trabajo coincide con los filtros.</p>
+              )}
+            </div>
+          )}
           <ul aria-label="Historial de trabajos" className="flex flex-col gap-2.5">
-            {(jobs.data ?? []).map((job) => (
+            {visibleJobs.map((job) => (
               <li key={job.id}>
                 <Link
                   to={`/jobs/${job.id}`}

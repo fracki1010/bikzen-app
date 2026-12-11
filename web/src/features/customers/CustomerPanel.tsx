@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { BrandHeader } from "../../components/BrandHeader";
+import { LoadingState } from "../../components/LoadingState";
 import { formatPhone } from "./phone";
 
 interface CustomerSummary {
@@ -35,37 +36,31 @@ function EmptyNotice({ icon, message }: { icon: string; message: string }) {
   );
 }
 
+// Every customer loads at once; the search field only filters what is already on screen.
 export function CustomerPanel() {
   const [query, setQuery] = useState("");
-  const trimmed = query.trim();
 
   const customers = useQuery({
-    queryKey: ["customers", trimmed],
-    queryFn: () => getJson<CustomerSummary[]>(`/api/customers?q=${encodeURIComponent(trimmed)}`),
-    enabled: trimmed.length >= 2,
+    queryKey: ["customers"],
+    queryFn: () => getJson<CustomerSummary[]>("/api/customers"),
   });
 
-  const searched = trimmed.length >= 2;
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    const digits = term.replace(/\D/g, "");
+    return (customers.data ?? []).filter(
+      (customer) =>
+        term === "" ||
+        customer.name.toLowerCase().includes(term) ||
+        (digits.length >= 3 && customer.phone.includes(digits)),
+    );
+  }, [customers.data, query]);
 
   return (
     <>
       <BrandHeader />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Clientes</h1>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="buscar-cliente" className="text-label-lg text-on-surface-variant">
-            Buscar cliente
-          </label>
-          <input
-            id="buscar-cliente"
-            type="search"
-            className={FIELD}
-            placeholder="Nombre o teléfono"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
 
         <Link
           to="/customers/new"
@@ -74,24 +69,51 @@ export function CustomerPanel() {
           Nuevo cliente
         </Link>
 
-        {!searched && <EmptyNotice icon="person_search" message="Escribí un nombre o teléfono para buscar" />}
-        {searched && customers.data?.length === 0 && (
-          <EmptyNotice icon="person_off" message="No se encontraron clientes" />
+        {customers.isPending && <LoadingState rows={4} />}
+        {customers.isError && (
+          <p className="text-error" role="alert">
+            No se pudieron cargar los clientes.
+          </p>
         )}
 
-        <ul className="flex flex-col gap-2.5">
-          {(customers.data ?? []).map((customer) => (
-            <li key={customer.id}>
-              <Link
-                to={`/customers/${customer.id}`}
-                className="flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
-              >
-                <span className="text-body-lg font-medium text-on-surface">{customer.name}</span>
-                <span className="text-body-sm text-on-surface-variant">{formatPhone(customer.phone)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {customers.isSuccess && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="buscar-cliente" className="text-label-lg text-on-surface-variant">
+                Buscar cliente
+              </label>
+              <input
+                id="buscar-cliente"
+                type="search"
+                className={FIELD}
+                placeholder="Nombre o teléfono"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+
+            {customers.data.length === 0 && (
+              <EmptyNotice icon="group" message="Todavía no hay clientes cargados" />
+            )}
+            {customers.data.length > 0 && visible.length === 0 && (
+              <EmptyNotice icon="person_off" message="No se encontraron clientes" />
+            )}
+
+            <ul className="flex flex-col gap-2.5">
+              {visible.map((customer) => (
+                <li key={customer.id}>
+                  <Link
+                    to={`/customers/${customer.id}`}
+                    className="flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+                  >
+                    <span className="text-body-lg font-medium text-on-surface">{customer.name}</span>
+                    <span className="text-body-sm text-on-surface-variant">{formatPhone(customer.phone)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </>
   );

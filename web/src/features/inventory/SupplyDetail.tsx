@@ -1,7 +1,10 @@
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { LoadingState } from "../../components/LoadingState";
+import { Drawer } from "../../components/Drawer";
+import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 
 interface SupplyDetailData {
   id: string;
@@ -18,10 +21,17 @@ interface Movement {
   createdAt: string;
 }
 
+type DrawerKind = "purchase" | "adjust" | null;
+
 const TYPE_LABELS: Record<Movement["type"], string> = {
   purchase: "Compra",
   consumption: "Consumo",
   adjustment: "Ajuste",
+};
+
+const DRAWER_TITLES: Record<Exclude<DrawerKind, null>, string> = {
+  purchase: "Registrar compra",
+  adjust: "Registrar ajuste",
 };
 
 async function getJson<T>(path: string): Promise<T> {
@@ -37,6 +47,8 @@ function stockLabel(quantity: number, unit: "unit" | "cm"): string {
 // Admin-only: the route guard in App keeps staff away from this screen.
 export function SupplyDetail() {
   const { supplyId = "" } = useParams();
+  const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const closeDrawer = useCallback(() => setDrawer(null), []);
 
   const supply = useQuery({
     queryKey: ["supply", supplyId],
@@ -81,18 +93,20 @@ export function SupplyDetail() {
           </section>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <Link
-              to={`/stock/${supplyId}/purchase`}
+            <button
+              type="button"
+              onClick={() => setDrawer("purchase")}
               className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
             >
               Registrar compra
-            </Link>
-            <Link
-              to={`/stock/${supplyId}/adjust`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawer("adjust")}
               className="flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary transition-transform active:scale-[0.99]"
             >
               Registrar ajuste
-            </Link>
+            </button>
           </div>
 
           <section className="flex flex-col gap-3">
@@ -126,6 +140,11 @@ export function SupplyDetail() {
           </section>
         </div>
       )}
+
+      <Drawer open={drawer !== null} title={drawer ? DRAWER_TITLES[drawer] : ""} onClose={closeDrawer}>
+        {drawer === "purchase" && <PurchaseForm supplyId={supplyId} onSaved={closeDrawer} />}
+        {drawer === "adjust" && <AdjustForm supplyId={supplyId} onSaved={closeDrawer} />}
+      </Drawer>
     </>
   );
 }

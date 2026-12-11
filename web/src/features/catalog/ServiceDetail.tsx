@@ -71,6 +71,15 @@ function ServiceBody({ service, role }: { service: ServiceDetailData; role: Role
         <span className="text-headline-sm font-semibold text-on-surface">{formatMoney(salePriceCents)}</span>
       </section>
 
+      {role === "admin" && (
+        <Link
+          to={`/services/${service.id}/edit`}
+          className="flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary transition-transform active:scale-[0.99]"
+        >
+          Editar servicio
+        </Link>
+      )}
+
       {showCosting && (
         <dl className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 text-body-md">
           <div className="flex items-center justify-between">

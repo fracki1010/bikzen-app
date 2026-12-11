@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SupplyDetail } from "./SupplyDetail";
@@ -61,11 +61,21 @@ describe("supply detail", () => {
     expect(items[1]?.textContent).toMatch(/\+10/);
   });
 
-  it("offers the purchase and adjustment actions", async () => {
+  it("opens the purchase form in a drawer and closes it", async () => {
     renderSupply();
-    expect((await screen.findByRole("link", { name: "Registrar compra" })).getAttribute("href")).toBe(
-      "/stock/p1/purchase",
-    );
-    expect(screen.getByRole("link", { name: "Registrar ajuste" }).getAttribute("href")).toBe("/stock/p1/adjust");
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar compra" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Registrar compra" });
+    expect(within(dialog).getByLabelText("Cantidad comprada")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the adjustment form in a drawer", async () => {
+    renderSupply();
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar ajuste" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Registrar ajuste" });
+    expect(within(dialog).getByLabelText("Motivo")).toBeTruthy();
   });
 });

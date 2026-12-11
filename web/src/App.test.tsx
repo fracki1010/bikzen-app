@@ -51,10 +51,10 @@ describe("app shell", () => {
     expect(nav.textContent).not.toMatch(/Stock/);
   });
 
-  it("switching to customers shows the customer search", () => {
+  it("switching to customers shows the customer search", async () => {
     renderApp({ status: "signed-in", role: "staff" });
     fireEvent.click(screen.getByRole("link", { name: "Clientes" }));
-    expect(screen.getByLabelText("Buscar cliente")).toBeTruthy();
+    expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
   });
 
   it("each tab is a link to its own route", () => {
