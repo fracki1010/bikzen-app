@@ -109,6 +109,14 @@ describe("customers", () => {
     expect(r.body).toEqual([{ id: customerId, name: "Ana Pérez", phone: "3511234567", active: true }]);
   });
 
+  it("finds a customer by a word from the middle of the name", async () => {
+    await call("POST", "/api/customers", "staff-t1", { name: "Cliente Prueba", phone: "3510000000" });
+
+    const found = await call("GET", "/api/customers?q=prueba", "staff-t1");
+    expect(found.status).toBe(200);
+    expect(found.body).toEqual([expect.objectContaining({ name: "Cliente Prueba", phone: "3510000000" })]);
+  });
+
   it("rejects a customer without a name with VALIDATION", async () => {
     const r = await call("POST", "/api/customers", "staff-t1", { name: " ", phone: "3511234567" });
     expect(r.status).toBe(400);

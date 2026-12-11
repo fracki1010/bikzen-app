@@ -61,29 +61,24 @@ export async function getCustomer(db: Firestore, tenantId: string, customerId: s
   return { id: snap.id, name: data.name as string, phone: data.phone as string, active: data.active as boolean };
 }
 
-// A query made only of digits searches by exact phone; anything else searches by name prefix.
-// Inactive customers are filtered in memory to avoid composite indexes.
+// Matches any part of the name, and the phone digits when the query contains at least three digits.
+// shortcut: reads the whole tenant customer list per search; add an indexed search field when it grows large.
 export async function searchCustomers(db: Firestore, tenantId: string, query: string): Promise<CustomerSummary[]> {
-  const q = query.trim();
+  const q = query.trim().toLowerCase();
   if (q === "") return [];
-
-  const collection = db.collection(`tenants/${tenantId}/customers`);
   const digits = normalizePhone(q);
-  const isPhone = /^\d+$/.test(q.replace(/[\s-]/g, "")) && digits.length >= 6;
-  const snap = isPhone
-    ? await collection.where("phone", "==", digits).get()
-    : await collection
-        .where("nameLower", ">=", q.toLowerCase())
-        .where("nameLower", "<", `${q.toLowerCase()}`)
-        .limit(50)
-        .get();
+  const snap = await db.collection(`tenants/${tenantId}/customers`).get();
 
   return snap.docs
     .map((doc) => {
       const data = doc.data();
       return { id: doc.id, name: data.name as string, phone: data.phone as string, active: data.active as boolean };
     })
-    .filter((customer) => customer.active);
+    .filter(
+      (customer) =>
+        customer.active &&
+        (customer.name.toLowerCase().includes(q) || (digits.length >= 3 && customer.phone.includes(digits))),
+    );
 }
 
 export async function customerExists(db: Firestore, tenantId: string, customerId: string): Promise<boolean> {
