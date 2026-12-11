@@ -8,3 +8,13 @@
 - Roles and tenant come only from Firebase custom claims (`tenantId`, `role`); the client never chooses them. Claims are assigned with `scripts/set-user-claims.mjs`.
 - Firebase web SDK upgraded to 13.5.0 to clear high-severity advisories; production audit is clean, development-only findings remain.
 - Firebase web config lives in `web/.env.local`, which is git-ignored.
+
+## 2026-12-11: Deploy and Stitch redesign
+
+- Web deploys are hosting-only (`npx firebase deploy --only hosting --project bikzen`); the functions predeploy vendors `shared` into `functions/vendor/`. Functions are redeployed only when backend code changes.
+- Sign-in, shell and copy are in Spanish; generated artifacts (code, identifiers, comments) stay in English.
+- Logo is a static SVG in `web/public/bikzen-logo.svg`, reused as favicon and in the header and sign-in screen.
+- Header and bottom navigation span the full viewport width; no fixed 390 px column.
+- Money input accepts a comma or a dot as decimal separator; display still uses a dot until a decision is made on Catálogo and Stock.
+- Commits: conventional commits with emoji prefix, no AI attribution. `02-DOCS/wiki/sdd/` is never committed in web changes.
+- Temporary emulator wiring (`firebase.emu.json`) is not committed; it was deleted after use.
