@@ -48,6 +48,14 @@ describe("catalog screen", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/costing"))).toBe(false);
   });
 
+  it("the whole service card is the link to its detail, not just the name", async () => {
+    renderScreen("staff");
+
+    const card = await screen.findByRole("link", { name: /Tune-up/ });
+    expect(card.getAttribute("href")).toBe("/services/s1");
+    expect(card.textContent).toContain("$ 56,00");
+  });
+
   it("admin sees cost and profit next to the price (AC1, AC2)", async () => {
     renderScreen("admin");
 

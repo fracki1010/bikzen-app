@@ -117,30 +117,31 @@ export function CatalogScreen({ role }: { role: Role }) {
             {visible.map((service) => {
               const costing = role === "admin" ? costings[(services.data ?? []).indexOf(service)]?.data : undefined;
               return (
-                <li
-                  key={service.id}
-                  className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <Link to={`/services/${service.id}`} className="text-body-lg font-medium text-on-surface hover:text-primary">
-                      {service.name}
-                    </Link>
-                    <span className="shrink-0 text-label-lg font-semibold text-on-surface">
-                      {formatMoney(service.salePriceCents)}
-                    </span>
-                  </div>
-                  {role === "admin" && costing && (
-                    <dl className="flex gap-4 text-body-sm text-on-surface-variant">
-                      <div className="flex gap-1">
-                        <dt>Costo</dt>
-                        <dd>{formatMoney(costing.costCents)}</dd>
-                      </div>
-                      <div className="flex gap-1">
-                        <dt>Ganancia</dt>
-                        <dd>{formatMoney(costing.profitCents)}</dd>
-                      </div>
-                    </dl>
-                  )}
+                <li key={service.id}>
+                  {/* The whole card is the link, so any part of it opens the service. */}
+                  <Link
+                    to={`/services/${service.id}`}
+                    className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5 transition-transform active:scale-[0.99]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-body-lg font-medium text-on-surface">{service.name}</span>
+                      <span className="shrink-0 text-label-lg font-semibold text-on-surface">
+                        {formatMoney(service.salePriceCents)}
+                      </span>
+                    </div>
+                    {role === "admin" && costing && (
+                      <dl className="flex gap-4 text-body-sm text-on-surface-variant">
+                        <div className="flex gap-1">
+                          <dt>Costo</dt>
+                          <dd>{formatMoney(costing.costCents)}</dd>
+                        </div>
+                        <div className="flex gap-1">
+                          <dt>Ganancia</dt>
+                          <dd>{formatMoney(costing.profitCents)}</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </Link>
                 </li>
               );
             })}
