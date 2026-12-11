@@ -13,6 +13,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:emulator": "firebase emulators:exec --only firestore,functions --project demo-bikzen \"npm test\"",
-    "verify": "bash scripts/verify.sh"
+    "verify": "bash scripts/verify.sh",
+    "build:backend": "npm run build -w shared && npm run build -w functions"
   }
 }

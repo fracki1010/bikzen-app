@@ -4,7 +4,8 @@
   "main": "lib/index.js",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

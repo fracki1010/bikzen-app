@@ -4,5 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 npm run typecheck
+npm run build:backend
 npm run test:emulator
 npm run build -w web

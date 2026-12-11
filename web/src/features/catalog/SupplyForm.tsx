@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "../../lib/api";
 import { parseMoneyToCents } from "./money";
 
 export function SupplyForm() {
@@ -20,7 +21,7 @@ export function SupplyForm() {
     if (!Number.isInteger(stockQuantity) || stockQuantity < 0) return setError("Stock must be a whole number.");
     setError(null);
 
-    const response = await fetch("/api/supplies", {
+    const response = await apiFetch("/api/supplies", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: name.trim(), unit, unitCostCents, stockQuantity }),

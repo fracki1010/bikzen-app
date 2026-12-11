@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 
 interface ServiceOption {
@@ -11,7 +12,7 @@ interface ServiceOption {
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
   return (await response.json()) as T;
 }
@@ -41,7 +42,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     if (!DATE_PATTERN.test(date)) return setError("Date must be YYYY-MM-DD.");
     setError(null);
 
-    const response = await fetch(`/api/bikes/${bikeId}/jobs`, {
+    const response = await apiFetch(`/api/bikes/${bikeId}/jobs`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ serviceIds: selected, date, notes: notes.trim() || null }),

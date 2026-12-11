@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 
 interface CustomerSummary {
@@ -16,7 +17,7 @@ interface Bike {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
   return (await response.json()) as T;
 }

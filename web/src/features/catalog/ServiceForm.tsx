@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { apiFetch } from "../../lib/api";
 import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
 import { formatCents, parseMoneyToCents } from "./money";
 
@@ -44,7 +45,7 @@ export function ServiceForm({ supplies }: { supplies: SupplyOption[] }) {
     setError(null);
 
     const recipe = supplyId === "" ? [] : [{ supplyId, quantity: qty }];
-    const response = await fetch("/api/services", {
+    const response = await apiFetch("/api/services", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: name.trim(), laborCents, marginPercent, priceOverrideCents: null, recipe }),

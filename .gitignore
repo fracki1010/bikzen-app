@@ -49,4 +49,4 @@
 # project base (T000)
 node_modules/
 dist/
-lib/
+functions/lib/

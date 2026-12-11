@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { parseMoneyToCents } from "../catalog/money";
 
@@ -18,13 +19,13 @@ const REASONS = [
 ] as const;
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
   return (await response.json()) as T;
 }
 
 async function postJson(path: string, body: unknown): Promise<boolean> {
-  const response = await fetch(path, {
+  const response = await apiFetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

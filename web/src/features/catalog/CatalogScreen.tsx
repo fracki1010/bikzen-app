@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { apiFetch } from "../../lib/api";
 
 export type Role = "admin" | "staff";
 
@@ -19,7 +20,7 @@ interface ServiceCosting {
 const formatCents = (cents: number) => (cents / 100).toFixed(2);
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
   return (await response.json()) as T;
 }
