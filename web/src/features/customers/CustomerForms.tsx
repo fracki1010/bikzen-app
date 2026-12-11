@@ -140,7 +140,7 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
           </p>
         )}
 
-        <div className="fixed bottom-[72px] left-1/2 z-40 w-full max-w-[390px] -translate-x-1/2 bg-surface/90 px-4 py-3 backdrop-blur-sm">
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
           <button
             type="submit"
             disabled={saving}

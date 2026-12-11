@@ -20,6 +20,20 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+// Same empty-state card used by Catálogo and Stock.
+function EmptyNotice({ icon, message }: { icon: string; message: string }) {
+  return (
+    <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
+      <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+        <span className="material-symbols-outlined" aria-hidden="true">
+          {icon}
+        </span>
+      </div>
+      <p className="text-body-md font-medium text-on-surface-variant">{message}</p>
+    </section>
+  );
+}
+
 export function CustomerPanel() {
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
@@ -59,8 +73,9 @@ export function CustomerPanel() {
           Nuevo cliente
         </Link>
 
-        {searched && customers.data && customers.data.length === 0 && (
-          <p className="text-body-md text-on-surface-variant">No se encontraron clientes.</p>
+        {!searched && <EmptyNotice icon="person_search" message="Escribí un nombre o teléfono para buscar" />}
+        {searched && customers.data?.length === 0 && (
+          <EmptyNotice icon="person_off" message="No se encontraron clientes" />
         )}
 
         <ul className="flex flex-col gap-2.5">

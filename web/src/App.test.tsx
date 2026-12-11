@@ -31,7 +31,7 @@ afterEach(() => {
 describe("app shell", () => {
   it("asks to sign in when there is no session", () => {
     renderApp({ status: "signed-out" });
-    expect(screen.getByText(/sign in/i)).toBeTruthy();
+    expect(screen.getByText(/Iniciá sesión para continuar/)).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
@@ -88,8 +88,8 @@ describe("app shell", () => {
       </QueryClientProvider>,
     );
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "dueno@taller.com" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     await vi.waitFor(() => expect(onSignIn).toHaveBeenCalledWith("dueno@taller.com", "secret"));
   });
 });

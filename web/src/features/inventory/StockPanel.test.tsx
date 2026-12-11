@@ -78,5 +78,6 @@ describe("stock panel", () => {
     expect(await screen.findByText("Todavía no hay insumos cargados")).toBeTruthy();
     expect((screen.getByLabelText("Insumo") as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Registrar compra" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("tab", { name: "Registrar ajuste" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

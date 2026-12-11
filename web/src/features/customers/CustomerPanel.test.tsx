@@ -50,6 +50,21 @@ describe("customer search", () => {
   });
 });
 
+describe("customer list notices", () => {
+  it("asks for a search before listing anything", () => {
+    renderWithClient(<CustomerPanel />);
+    expect(screen.getByText("Escribí un nombre o teléfono para buscar")).toBeTruthy();
+  });
+
+  it("says when no customer matches the search", async () => {
+    fetchMock.mockImplementationOnce(async () => json([]));
+    renderWithClient(<CustomerPanel />);
+
+    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "zz" } });
+    expect(await screen.findByText("No se encontraron clientes")).toBeTruthy();
+  });
+});
+
 describe("job form", () => {
   it("registers a job for a bike with the chosen service and date (AC: job registration)", async () => {
     renderWithClient(<JobForm bikeId="b1" />);

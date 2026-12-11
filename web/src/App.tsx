@@ -45,23 +45,54 @@ function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) 
     try {
       await onSignIn(email.trim(), password);
     } catch {
-      setError("Email or password is not valid.");
+      setError("El email o la contraseña no son válidos.");
     }
   }
 
+  const field =
+    "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
-      <label className="flex flex-col gap-1">
-        Email
-        <input className="min-h-11 rounded border px-2" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label className="flex flex-col gap-1">
-        Password
-        <input className="min-h-11 rounded border px-2" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <button type="submit" className="min-h-11 rounded bg-neutral-900 px-4 text-white">
-        Sign in
+    <form
+      onSubmit={onSubmit}
+      className="flex w-full max-w-sm flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm"
+    >
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="login-email" className="text-label-lg text-on-surface">
+          Email
+        </label>
+        <input
+          id="login-email"
+          type="email"
+          autoComplete="email"
+          className={field}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="login-password" className="text-label-lg text-on-surface">
+          Contraseña
+        </label>
+        <input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          className={field}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-body-sm text-error">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="flex h-12 min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary shadow-sm transition-transform active:scale-[0.98]"
+      >
+        Iniciar sesión
       </button>
     </form>
   );
@@ -76,9 +107,12 @@ export function App({
 }) {
   if (session.status === "signed-out") {
     return (
-      <main className="min-h-dvh bg-white p-4 text-slate-900">
-        <h1 className="text-xl font-semibold">Bikzen</h1>
-        <p className="mt-2">Sign in to continue.</p>
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-surface px-4 py-10 text-on-surface">
+        <img src="/bikzen-logo.svg" alt="Logo de Bikzen" className="size-20" />
+        <div className="text-center">
+          <h1 className="text-headline-lg font-semibold tracking-tight">Bikzen</h1>
+          <p className="mt-1 text-body-md text-on-surface-variant">Iniciá sesión para continuar</p>
+        </div>
         {onSignIn && <SignInForm onSignIn={onSignIn} />}
       </main>
     );
@@ -87,7 +121,7 @@ export function App({
   const sections = sectionsFor(session.role);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[390px] bg-surface pb-24 text-on-surface">
+    <main className="min-h-dvh bg-surface pb-24 text-on-surface">
       <Routes>
         <Route path="/catalog" element={<CatalogScreen role={session.role} />} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={session.role} />} />
@@ -127,7 +161,7 @@ export function App({
 
       <nav
         aria-label="Navegación principal"
-        className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-[390px] -translate-x-1/2 items-center justify-around bg-surface-container-lowest px-2 py-1 shadow-sm"
+        className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-around bg-surface-container-lowest px-2 py-1 shadow-sm"
       >
         {sections.map((s) => (
           <NavLink

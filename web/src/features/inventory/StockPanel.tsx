@@ -172,7 +172,6 @@ export function StockPanel() {
               type="button"
               role="tab"
               aria-selected={mode === "compra"}
-              disabled={!hasSupplies}
               onClick={() => selectMode("compra")}
               className={tabClass(mode === "compra")}
             >
@@ -182,7 +181,6 @@ export function StockPanel() {
               type="button"
               role="tab"
               aria-selected={mode === "ajuste"}
-              disabled={!hasSupplies}
               onClick={() => selectMode("ajuste")}
               className={tabClass(mode === "ajuste")}
             >
@@ -216,7 +214,7 @@ export function StockPanel() {
                     id="total-pagado"
                     className={`${FIELD} pl-8`}
                     inputMode="decimal"
-                    placeholder="0.00"
+                    placeholder="0,00"
                     disabled={!hasSupplies}
                     value={totalPaid}
                     onChange={(e) => setTotalPaid(e.target.value)}
