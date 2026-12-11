@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { parseMoneyToCents } from "../catalog/money";
@@ -119,6 +120,13 @@ export function StockPanel() {
         )}
 
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Stock</h1>
+
+        <Link
+          to="/stock/new"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+        >
+          Nuevo insumo
+        </Link>
 
         {hasSupplies ? (
           <ul className="flex flex-col gap-2.5">

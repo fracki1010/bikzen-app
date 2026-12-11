@@ -38,55 +38,80 @@ export function BikeDetail() {
     queryFn: () => getJson<Job[]>(`/api/bikes/${bikeId}/jobs`),
   });
 
-  if (bike.isPending) return <p className="p-4">Loading bike…</p>;
-  if (bike.isError) return <p className="p-4" role="alert">Could not load bike.</p>;
+  if (bike.isPending) return <p className="p-4">Cargando bici…</p>;
+  if (bike.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar la bici.</p>;
 
   const { brand, model, identifier, customerId, customerName } = bike.data;
 
   return (
-    <section className="flex flex-col gap-4 p-4">
-      <Link to={`/customers/${customerId}`} className="flex min-h-11 items-center text-neutral-600">
-        ← Owner
-      </Link>
+    <>
+      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+        <Link
+          to={`/customers/${customerId}`}
+          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+          <span className="text-headline-sm font-bold tracking-tight">Cliente</span>
+        </Link>
+      </header>
 
-      <div>
-        <h2 className="text-xl font-semibold">
-          {brand} {model}
-        </h2>
-        {identifier && <p className="text-neutral-600">{identifier}</p>}
-        {customerName && (
-          <Link to={`/customers/${customerId}`} className="flex min-h-11 items-center">
-            Owner: {customerName}
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-36">
+        <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <h1 className="text-headline-lg font-semibold text-on-surface">
+            {brand} {model}
+          </h1>
+          {identifier && <p className="text-body-lg text-on-surface-variant">{identifier}</p>}
+          {customerName && (
+            <Link
+              to={`/customers/${customerId}`}
+              className="mt-2 flex min-h-11 items-center gap-2 text-label-lg text-primary"
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+              Cliente: {customerName}
+            </Link>
+          )}
+          <Link
+            to={`/bikes/${bikeId}/edit`}
+            className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary"
+          >
+            Editar bici
           </Link>
-        )}
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-headline-sm font-semibold text-on-surface">Historial de trabajos</h2>
+          {jobs.data?.length === 0 && (
+            <p className="text-body-md text-on-surface-variant">Todavía no hay trabajos.</p>
+          )}
+          <ul aria-label="Historial de trabajos" className="flex flex-col gap-2.5">
+            {(jobs.data ?? []).map((job) => (
+              <li key={job.id}>
+                <Link
+                  to={`/jobs/${job.id}`}
+                  className="flex flex-col gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+                >
+                  <span className="text-body-lg font-medium text-on-surface">{job.date}</span>
+                  <span className="text-body-sm text-on-surface-variant">
+                    {job.lines.map((line) => line.name).join(", ")}
+                  </span>
+                  <span className="text-label-lg font-semibold text-on-surface">
+                    Total {formatCents(job.totalSaleCents)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
+          <Link
+            to={`/bikes/${bikeId}/jobs/new`}
+            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-sm transition-all duration-150 hover:bg-primary active:scale-[0.98]"
+          >
+            Registrar trabajo
+          </Link>
+        </div>
       </div>
-
-      <div>
-        <h3 className="mb-2 text-lg font-semibold">Job history</h3>
-        {jobs.data?.length === 0 && <p>No jobs yet.</p>}
-        <ul aria-label="Job history" className="divide-y">
-          {(jobs.data ?? []).map((job) => (
-            <li key={job.id}>
-              <Link to={`/jobs/${job.id}`} className="flex min-h-11 flex-col justify-center py-2">
-                <span className="font-medium">{job.date}</span>
-                <span className="text-sm text-neutral-600">{job.lines.map((line) => line.name).join(", ")}</span>
-                <span className="text-sm">Total {formatCents(job.totalSaleCents)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <Link to={`/bikes/${bikeId}/edit`} className="flex min-h-11 items-center text-teal-800">
-        Edit bike
-      </Link>
-
-      <Link
-        to={`/bikes/${bikeId}/jobs/new`}
-        className="flex min-h-11 items-center justify-center rounded bg-neutral-900 px-4 text-white"
-      >
-        Register job
-      </Link>
-    </section>
+    </>
   );
 }

@@ -70,8 +70,8 @@ describe("job form", () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
     fireEvent.click(await screen.findByLabelText("Tune-up"));
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-10" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save job" }));
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
     const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "POST") as [string, RequestInit];
@@ -83,8 +83,8 @@ describe("job form", () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
     await screen.findByLabelText("Tune-up");
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-10" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save job" }));
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);

@@ -56,6 +56,15 @@ export function CatalogScreen({ role }: { role: Role }) {
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Catálogo</h1>
 
+        {role === "admin" && (
+          <Link
+            to="/catalog/services/new"
+            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+          >
+            Nuevo servicio
+          </Link>
+        )}
+
         {services.data.length === 0 ? (
           <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">

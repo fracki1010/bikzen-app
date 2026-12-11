@@ -72,7 +72,7 @@ describe("bike detail", () => {
 
   it("lists the job history and links each job to its detail", async () => {
     renderBike();
-    const history = await screen.findByRole("list", { name: "Job history" });
+    const history = await screen.findByRole("list", { name: "Historial de trabajos" });
     const link = await within(history).findByRole("link", { name: /2026-12-01/ });
     expect(link.getAttribute("href")).toBe("/jobs/j1");
     expect(within(history).getByText("Tune-up")).toBeTruthy();
@@ -80,7 +80,7 @@ describe("bike detail", () => {
 
   it("links to registering a new job for this bike", async () => {
     renderBike();
-    const register = await screen.findByRole("link", { name: "Register job" });
+    const register = await screen.findByRole("link", { name: "Registrar trabajo" });
     expect(register.getAttribute("href")).toBe("/bikes/b1/jobs/new");
   });
 });

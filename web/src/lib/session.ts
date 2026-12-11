@@ -10,7 +10,7 @@ import {
 } from "firebase/auth";
 import { setTokenProvider } from "./api";
 
-export type Session = { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
+export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
 // Role comes from the custom claims set by the backend; the client never chooses it.
 export function sessionFromClaims(claims: { role?: unknown; tenantId?: unknown } | null): Session {
@@ -55,11 +55,15 @@ export async function signOut(): Promise<void> {
 }
 
 export function useSession(): Session {
-  const [session, setSession] = useState<Session>({ status: "signed-out" });
+  // "loading" until Firebase reports the stored user, so a reload never flashes the sign-in form.
+  const [session, setSession] = useState<Session>({ status: "loading" });
 
   useEffect(() => {
     const auth = firebaseAuth();
-    if (!auth) return;
+    if (!auth) {
+      setSession({ status: "signed-out" });
+      return;
+    }
     return onAuthStateChanged(auth, async (user: User | null) => {
       if (!user) {
         setTokenProvider(async () => null);

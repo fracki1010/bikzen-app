@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { StockPanel } from "./StockPanel";
 
 const supplies = [{ id: "p1", name: "Pastilla", unit: "unit", unitCostCents: 150, stockQuantity: 8 }];
@@ -12,7 +13,11 @@ function json(body: unknown, status = 200) {
 
 function renderWithClient(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -79,5 +84,13 @@ describe("stock panel", () => {
     expect((screen.getByLabelText("Insumo") as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Registrar compra" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("tab", { name: "Registrar ajuste" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("links to creating a new supply from the empty state", async () => {
+    fetchMock.mockImplementation(async () => json([]));
+    renderWithClient(<StockPanel />);
+
+    await screen.findByText("Todavía no hay insumos cargados");
+    expect(screen.getByRole("link", { name: "Nuevo insumo" }).getAttribute("href")).toBe("/stock/new");
   });
 });

@@ -55,9 +55,9 @@ describe("new bike", () => {
 
   it("creates the bike for the customer and opens it, leaving identifier null when empty", async () => {
     renderAt("/customers/c1/bikes/new", routes);
-    fireEvent.change(screen.getByLabelText("Brand"), { target: { value: "Venzo" } });
-    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Urban" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save bike" }));
+    fireEvent.change(screen.getByLabelText("Marca"), { target: { value: "Venzo" } });
+    fireEvent.change(screen.getByLabelText("Modelo"), { target: { value: "Urban" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar bici" }));
 
     expect(await screen.findByText("BIKE PAGE")).toBeTruthy();
     expect(bodyOf(fetchMock, "POST", "/api/bikes")).toEqual({ customerId: "c1", brand: "Venzo", model: "Urban", identifier: null });
@@ -65,10 +65,10 @@ describe("new bike", () => {
 
   it("rejects a missing model without sending a request", async () => {
     renderAt("/customers/c1/bikes/new", routes);
-    fireEvent.change(screen.getByLabelText("Brand"), { target: { value: "Venzo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save bike" }));
+    fireEvent.change(screen.getByLabelText("Marca"), { target: { value: "Venzo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar bici" }));
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(/model/i);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/modelo/i);
     expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/bikes" && i?.method === "POST")).toBe(false);
   });
 });
@@ -84,8 +84,8 @@ describe("edit bike", () => {
   it("starts with the current values and never sends customerId", async () => {
     renderAt("/bikes/b1/edit", routes);
     expect(await screen.findByDisplayValue("Oxford")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Identifier"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save bike" }));
+    fireEvent.change(screen.getByLabelText("Identificador"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar bici" }));
 
     expect(await screen.findByText("BIKE PAGE")).toBeTruthy();
     expect(bodyOf(fetchMock, "PATCH", "/api/bikes/b1")).toEqual({ brand: "Oxford", model: "Rutero", identifier: null });

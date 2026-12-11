@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { BrandHeader } from "../../components/BrandHeader";
+import { formatPhone } from "./phone";
 
 interface CustomerSummary {
   id: string;
@@ -86,7 +87,7 @@ export function CustomerPanel() {
                 className="flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
               >
                 <span className="text-body-lg font-medium text-on-surface">{customer.name}</span>
-                <span className="text-body-sm text-on-surface-variant">{customer.phone}</span>
+                <span className="text-body-sm text-on-surface-variant">{formatPhone(customer.phone)}</span>
               </Link>
             </li>
           ))}

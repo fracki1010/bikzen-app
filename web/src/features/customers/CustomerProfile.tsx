@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
+import { formatPhone } from "./phone";
 
 interface CustomerDetail {
   id: string;
@@ -60,7 +61,7 @@ export function CustomerProfile() {
       <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
         <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
           <h1 className="text-headline-lg font-semibold text-on-surface">{customer.data.name}</h1>
-          <p className="text-body-lg text-on-surface-variant">{customer.data.phone}</p>
+          <p className="text-body-lg text-on-surface-variant">{formatPhone(customer.data.phone)}</p>
           <Link
             to={`/customers/${customerId}/edit`}
             className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary"

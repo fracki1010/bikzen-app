@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetail } from "./features/catalog/ServiceDetail";
 import { CustomerPanel } from "./features/customers/CustomerPanel";
@@ -12,8 +12,10 @@ import { SupplyDetail } from "./features/inventory/SupplyDetail";
 import { AdjustPage, PurchasePage } from "./features/inventory/SupplyMovementForms";
 import { EditCustomerPage, NewCustomerPage } from "./features/customers/CustomerForms";
 import { EditBikePage, NewBikePage } from "./features/customers/BikeForms";
+import { NewServicePage } from "./features/catalog/NewServicePage";
+import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 
-export type Session = { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
+export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
 type Section = "catalog" | "customers" | "stock";
 
@@ -28,6 +30,14 @@ const NAV_ICONS: Record<Section, string> = {
   customers: "group",
   stock: "inventory_2",
 };
+
+// Bike, job and customer screens belong to the Clientes tab; the other tabs match their own routes.
+function sectionFor(pathname: string): Section | null {
+  if (pathname.startsWith("/catalog") || pathname.startsWith("/services")) return "catalog";
+  if (/^\/(customers|bikes|jobs)(\/|$)/.test(pathname)) return "customers";
+  if (pathname.startsWith("/stock")) return "stock";
+  return null;
+}
 
 // Stock is admin-only: staff never sees the tab, and the API rejects them anyway.
 function sectionsFor(role: "admin" | "staff"): Section[] {
@@ -105,6 +115,14 @@ export function App({
   session: Session;
   onSignIn?: (email: string, password: string) => Promise<void>;
 }) {
+  if (session.status === "loading") {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-surface">
+        <img src="/bikzen-logo.svg" alt="" className="size-20" />
+      </main>
+    );
+  }
+
   if (session.status === "signed-out") {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-surface px-4 py-10 text-on-surface">
@@ -118,13 +136,19 @@ export function App({
     );
   }
 
-  const sections = sectionsFor(session.role);
+  return <SignedInShell role={session.role} />;
+}
+
+function SignedInShell({ role }: { role: "admin" | "staff" }) {
+  const location = useLocation();
+  const sections = sectionsFor(role);
+  const activeSection = sectionFor(location.pathname);
 
   return (
     <main className="min-h-dvh bg-surface pb-24 text-on-surface">
       <Routes>
-        <Route path="/catalog" element={<CatalogScreen role={session.role} />} />
-        <Route path="/services/:serviceId" element={<ServiceDetail role={session.role} />} />
+        <Route path="/catalog" element={<CatalogScreen role={role} />} />
+        <Route path="/services/:serviceId" element={<ServiceDetail role={role} />} />
         <Route path="/customers" element={<CustomerPanel />} />
         <Route path="/customers/new" element={<NewCustomerPage />} />
         <Route path="/customers/:customerId" element={<CustomerProfile />} />
@@ -133,11 +157,11 @@ export function App({
         <Route path="/bikes/:bikeId" element={<BikeDetail />} />
         <Route path="/bikes/:bikeId/edit" element={<EditBikePage />} />
         <Route path="/bikes/:bikeId/jobs/new" element={<NewJobPage />} />
-        <Route path="/jobs/:jobId" element={<JobDetail role={session.role} />} />
+        <Route path="/jobs/:jobId" element={<JobDetail role={role} />} />
         <Route
           path="/stock"
           element={
-            session.role === "admin" ? (
+            role === "admin" ? (
               <StockPanel />
             ) : (
               <Navigate to="/catalog" replace />
@@ -146,15 +170,23 @@ export function App({
         />
         <Route
           path="/stock/:supplyId"
-          element={session.role === "admin" ? <SupplyDetail /> : <Navigate to="/catalog" replace />}
+          element={role === "admin" ? <SupplyDetail /> : <Navigate to="/catalog" replace />}
         />
         <Route
           path="/stock/:supplyId/purchase"
-          element={session.role === "admin" ? <PurchasePage /> : <Navigate to="/catalog" replace />}
+          element={role === "admin" ? <PurchasePage /> : <Navigate to="/catalog" replace />}
         />
         <Route
           path="/stock/:supplyId/adjust"
-          element={session.role === "admin" ? <AdjustPage /> : <Navigate to="/catalog" replace />}
+          element={role === "admin" ? <AdjustPage /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/catalog/services/new"
+          element={role === "admin" ? <NewServicePage /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/stock/new"
+          element={role === "admin" ? <NewSupplyPage /> : <Navigate to="/catalog" replace />}
         />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>
@@ -167,9 +199,9 @@ export function App({
           <NavLink
             key={s}
             to={`/${s}`}
-            className={({ isActive }) =>
+            className={() =>
               `flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl px-4 py-2 transition-transform duration-150 active:scale-95 ${
-                isActive
+                s === activeSection
                   ? "bg-primary-container font-semibold text-on-primary-container"
                   : "text-on-surface-variant hover:bg-surface-container"
               }`

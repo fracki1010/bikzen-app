@@ -48,7 +48,7 @@ describe("customer profile", () => {
   it("shows the customer name and phone (AC-D1)", async () => {
     renderProfile();
     expect(await screen.findByRole("heading", { name: "Ana Pérez" })).toBeTruthy();
-    expect(screen.getByText("3511234567")).toBeTruthy();
+    expect(screen.getByText("351 123-4567")).toBeTruthy();
   });
 
   it("lists each bike as a link to its detail", async () => {

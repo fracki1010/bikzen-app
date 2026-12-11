@@ -93,3 +93,17 @@ describe("app shell", () => {
     await vi.waitFor(() => expect(onSignIn).toHaveBeenCalledWith("dueno@taller.com", "secret"));
   });
 });
+
+describe("session loading and navigation", () => {
+  it("shows only the logo while the stored session is being restored", () => {
+    renderApp({ status: "loading" });
+    expect(screen.queryByText(/Iniciá sesión para continuar/)).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it("keeps Clientes highlighted on bike screens", () => {
+    renderApp({ status: "signed-in", role: "admin" }, "/bikes/b1");
+    expect(screen.getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
+    expect(screen.getByRole("link", { name: "Catálogo" }).className).not.toMatch(/bg-primary-container/);
+  });
+});
