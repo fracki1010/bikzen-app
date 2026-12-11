@@ -22,7 +22,8 @@
       "codebase": "default",
       "runtime": "nodejs22",
       "predeploy": [
-        "npm run build:backend"
+        "npm run build:backend",
+        "node scripts/vendor-shared.mjs"
       ]
     }
   ]

@@ -50,6 +50,8 @@
 node_modules/
 dist/
 functions/lib/
+functions/vendor/
 
 # local env files (Firebase web config, never committed)
 .env.local
+.firebase/
