@@ -59,12 +59,14 @@ function useSupplies() {
 function ServiceForm({
   title,
   backTo,
+  backLabel,
   initial,
   showActive,
   onSave,
 }: {
   title: string;
   backTo: string;
+  backLabel: string;
   initial: ServiceFields;
   showActive: boolean;
   onSave: (fields: ServiceFields) => Promise<void>;
@@ -139,7 +141,7 @@ function ServiceForm({
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
         >
           <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Catálogo</span>
+          <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
         </Link>
       </header>
 
@@ -309,6 +311,7 @@ export function NewServicePage() {
     <ServiceForm
       title="Nuevo servicio"
       backTo="/catalog"
+      backLabel="Catálogo"
       initial={EMPTY_FIELDS}
       showActive={false}
       onSave={async (fields) => {
@@ -349,6 +352,7 @@ export function EditServicePage() {
       key={data.id}
       title="Editar servicio"
       backTo={`/services/${serviceId}`}
+      backLabel="Servicio"
       initial={{
         name: data.name,
         labor: toInputMoney(data.laborCents),

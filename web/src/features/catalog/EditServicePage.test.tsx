@@ -53,6 +53,12 @@ function renderEdit() {
 }
 
 describe("edit service", () => {
+  it("the back link names the page it goes to", async () => {
+    renderEdit();
+    const back = await screen.findByRole("link", { name: /Servicio/ });
+    expect(back.getAttribute("href")).toBe("/services/s1");
+  });
+
   it("loads the current values, including every recipe line", async () => {
     renderEdit();
     expect(await screen.findByDisplayValue("Tune-up")).toBeTruthy();
