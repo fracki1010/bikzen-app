@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { apiFetch } from "../../lib/api";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface ServiceOption {
   id: string;
@@ -18,6 +18,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function JobForm({ bikeId }: { bikeId: string }) {
+  const queryClient = useQueryClient();
   const services = useQuery({
     queryKey: ["services"],
     queryFn: () => getJson<ServiceOption[]>("/api/services"),
@@ -50,6 +51,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     if (!response.ok) return setError("The job could not be saved.");
     setSaved(true);
     setSelected([]);
+    await queryClient.invalidateQueries({ queryKey: ["jobs", bikeId] });
   }
 
   return (

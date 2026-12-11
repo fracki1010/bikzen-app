@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
+import { formatCents } from "../catalog/money";
+import { JobForm } from "./JobForm";
 
 interface CustomerSummary {
   id: string;
@@ -16,6 +18,13 @@ interface Bike {
   identifier: string | null;
 }
 
+interface Job {
+  id: string;
+  date: string;
+  lines: { name: string; salePriceCents: number }[];
+  totalSaleCents: number;
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
@@ -25,6 +34,7 @@ async function getJson<T>(path: string): Promise<T> {
 export function CustomerPanel() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedBikeId, setSelectedBikeId] = useState<string | null>(null);
   const trimmed = query.trim();
 
   const customers = useQuery({
@@ -37,6 +47,12 @@ export function CustomerPanel() {
     queryKey: ["bikes", selectedId],
     queryFn: () => getJson<Bike[]>(`/api/customers/${selectedId}/bikes`),
     enabled: selectedId !== null,
+  });
+
+  const jobs = useQuery({
+    queryKey: ["jobs", selectedBikeId],
+    queryFn: () => getJson<Job[]>(`/api/bikes/${selectedBikeId}/jobs`),
+    enabled: selectedBikeId !== null,
   });
 
   return (
@@ -60,7 +76,10 @@ export function CustomerPanel() {
             <button
               type="button"
               className="flex min-h-11 w-full flex-col items-start justify-center text-left"
-              onClick={() => setSelectedId(customer.id)}
+              onClick={() => {
+                setSelectedId(customer.id);
+                setSelectedBikeId(null);
+              }}
             >
               <span className="font-medium">{customer.name}</span>
               <span className="text-sm text-neutral-600">{customer.phone}</span>
@@ -75,11 +94,34 @@ export function CustomerPanel() {
           {bikes.data?.length === 0 && <p>No bikes yet.</p>}
           <ul className="divide-y">
             {(bikes.data ?? []).map((bike) => (
-              <li key={bike.id} className="min-h-11 py-2">
-                {bike.brand} {bike.model}
+              <li key={bike.id}>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center text-left"
+                  onClick={() => setSelectedBikeId(bike.id)}
+                >
+                  {bike.brand} {bike.model}
+                </button>
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {selectedBikeId && (
+        <div>
+          <h2 className="mb-2 text-lg font-semibold">Job history</h2>
+          {jobs.data?.length === 0 && <p>No jobs yet.</p>}
+          <ul aria-label="Job history" className="divide-y">
+            {(jobs.data ?? []).map((job) => (
+              <li key={job.id} className="flex flex-col gap-1 py-2">
+                <span className="font-medium">{job.date}</span>
+                <span className="text-sm text-neutral-600">{job.lines.map((line) => line.name).join(", ")}</span>
+                <span className="text-sm">Total {formatCents(job.totalSaleCents)}</span>
+              </li>
+            ))}
+          </ul>
+          <JobForm bikeId={selectedBikeId} />
         </div>
       )}
     </section>
