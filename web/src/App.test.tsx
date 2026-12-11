@@ -38,46 +38,46 @@ describe("app shell", () => {
   it("admin sees catalog, customers and stock", () => {
     renderApp({ status: "signed-in", role: "admin" });
     const nav = screen.getByRole("navigation");
-    expect(nav.textContent).toMatch(/Catalog/);
-    expect(nav.textContent).toMatch(/Customers/);
+    expect(nav.textContent).toMatch(/Catálogo/);
+    expect(nav.textContent).toMatch(/Clientes/);
     expect(nav.textContent).toMatch(/Stock/);
   });
 
   it("staff sees catalog and customers, but not stock", () => {
     renderApp({ status: "signed-in", role: "staff" });
     const nav = screen.getByRole("navigation");
-    expect(nav.textContent).toMatch(/Catalog/);
-    expect(nav.textContent).toMatch(/Customers/);
+    expect(nav.textContent).toMatch(/Catálogo/);
+    expect(nav.textContent).toMatch(/Clientes/);
     expect(nav.textContent).not.toMatch(/Stock/);
   });
 
   it("switching to customers shows the customer search", () => {
     renderApp({ status: "signed-in", role: "staff" });
-    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
-    expect(screen.getByLabelText("Search customer")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Clientes" }));
+    expect(screen.getByLabelText("Buscar cliente")).toBeTruthy();
   });
 
   it("each tab is a link to its own route", () => {
     renderApp({ status: "signed-in", role: "admin" });
-    expect(screen.getByRole("link", { name: "Catalog" }).getAttribute("href")).toBe("/catalog");
-    expect(screen.getByRole("link", { name: "Customers" }).getAttribute("href")).toBe("/customers");
+    expect(screen.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
+    expect(screen.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
     expect(screen.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
   });
 
-  it("admin can open the stock route directly", () => {
+  it("admin can open the stock route directly", async () => {
     renderApp({ status: "signed-in", role: "admin" }, "/stock");
-    expect(screen.getByRole("heading", { name: "Stock" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Stock" })).toBeTruthy();
   });
 
-  it("staff opening the stock route is sent back to catalog", () => {
+  it("staff opening the stock route is sent back to catalog", async () => {
     renderApp({ status: "signed-in", role: "staff" }, "/stock");
     expect(screen.queryByRole("heading", { name: "Stock" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Catalog" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Catálogo" })).toBeTruthy();
   });
 
-  it("unknown routes fall back to catalog", () => {
+  it("unknown routes fall back to catalog", async () => {
     renderApp({ status: "signed-in", role: "staff" }, "/no-existe");
-    expect(screen.getByRole("heading", { name: "Catalog" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Catálogo" })).toBeTruthy();
   });
   it("signed-out shows a sign-in form that calls onSignIn", async () => {
     const onSignIn = vi.fn(async () => {});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { parseMoneyToCents } from "../catalog/money";
+import { BrandHeader } from "../../components/BrandHeader";
 
 interface SupplyStock {
   id: string;
@@ -11,12 +12,25 @@ interface SupplyStock {
   stockQuantity: number;
 }
 
+type Mode = "compra" | "ajuste";
+
 const REASONS = [
-  { value: "count", label: "Stock count" },
-  { value: "breakage", label: "Breakage" },
-  { value: "expiry", label: "Expired" },
-  { value: "other", label: "Other" },
+  { value: "count", label: "Conteo de stock" },
+  { value: "breakage", label: "Rotura" },
+  { value: "expiry", label: "Vencido" },
+  { value: "other", label: "Otro" },
 ] as const;
+
+const FIELD =
+  "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+
+const SUBMIT =
+  "min-h-11 w-full rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-surface-container-highest disabled:text-on-surface-variant/60";
+
+const tabClass = (active: boolean) =>
+  `min-h-11 rounded-lg text-label-lg transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+    active ? "bg-surface-container-lowest font-semibold text-primary shadow-sm" : "font-medium text-on-surface-variant"
+  }`;
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
@@ -40,6 +54,7 @@ export function StockPanel() {
   });
 
   const [supplyId, setSupplyId] = useState("");
+  const [mode, setMode] = useState<Mode>("compra");
   const [purchaseQty, setPurchaseQty] = useState("");
   const [totalPaid, setTotalPaid] = useState("");
   const [adjustmentQty, setAdjustmentQty] = useState("");
@@ -49,94 +64,222 @@ export function StockPanel() {
 
   const selectedId = supplyId || supplies.data?.[0]?.id || "";
 
+  function selectMode(next: Mode) {
+    setMode(next);
+    setError(null);
+    setMessage(null);
+  }
+
   async function onPurchase(event: React.FormEvent) {
     event.preventDefault();
     const quantity = Number(purchaseQty);
     const totalCostCents = parseMoneyToCents(totalPaid);
-    if (!Number.isInteger(quantity) || quantity <= 0) return setError("Quantity must be a positive whole number.");
-    if (totalCostCents === null) return setError("Total paid must be an amount with up to two decimals.");
+    if (!Number.isInteger(quantity) || quantity <= 0) return setError("La cantidad debe ser un número entero mayor que cero.");
+    if (totalCostCents === null) return setError("El total pagado debe tener hasta dos decimales.");
     setError(null);
+    setMessage(null);
     const ok = await postJson(`/api/supplies/${selectedId}/purchases`, { quantity, totalCostCents });
-    if (!ok) return setError("The purchase could not be recorded.");
-    setMessage("Purchase recorded.");
+    if (!ok) return setError("No se pudo registrar la compra.");
+    setMessage("Compra registrada");
     void supplies.refetch();
   }
 
   async function onAdjustment(event: React.FormEvent) {
     event.preventDefault();
     const quantity = Number(adjustmentQty);
-    if (!Number.isInteger(quantity) || quantity === 0) return setError("Adjustment must be a non-zero whole number.");
-    if (reason === "") return setError("Choose a reason for the adjustment.");
+    if (!Number.isInteger(quantity) || quantity === 0) return setError("La cantidad del ajuste debe ser un número entero distinto de cero.");
+    if (reason === "") return setError("Elegí un motivo para el ajuste.");
     setError(null);
+    setMessage(null);
     const ok = await postJson(`/api/supplies/${selectedId}/adjustments`, { quantity, reason });
-    if (!ok) return setError("The adjustment could not be recorded.");
-    setMessage("Adjustment recorded.");
+    if (!ok) return setError("No se pudo registrar el ajuste.");
+    setMessage("Ajuste registrado");
     void supplies.refetch();
   }
 
-  if (supplies.isPending) return <p className="p-4">Loading stock…</p>;
-  if (supplies.isError) return <p className="p-4" role="alert">Could not load stock.</p>;
+  if (supplies.isPending) return <p className="p-4">Cargando stock…</p>;
+  if (supplies.isError) return <p className="p-4 text-error" role="alert">No se pudo cargar el stock.</p>;
+
+  const items = supplies.data;
+  const hasSupplies = items.length > 0;
 
   return (
-    <section className="flex flex-col gap-6 p-4">
-      <h1 className="text-xl font-semibold">Stock</h1>
-      <ul className="divide-y">
-        {supplies.data.map((supply) => (
-          <li key={supply.id} className="flex min-h-11 items-center justify-between py-2">
-            <span>{supply.name}</span>
-            <span className="font-medium">{supply.stockQuantity}</span>
-          </li>
-        ))}
-      </ul>
+    <>
+      <BrandHeader />
 
-      <label className="flex flex-col gap-1">
-        Supply
-        <select className="min-h-11 rounded border px-2" value={selectedId} onChange={(e) => setSupplyId(e.target.value)}>
-          {supplies.data.map((supply) => (
-            <option key={supply.id} value={supply.id}>
-              {supply.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-col gap-6 px-4 pt-4 pb-6">
+        {message && (
+          <div
+            role="status"
+            className="flex items-center gap-3 rounded-xl bg-primary-container px-4 py-3 text-on-primary shadow-sm"
+          >
+            <span className="material-symbols-outlined">check_circle</span>
+            <span className="text-label-lg font-medium">{message}</span>
+          </div>
+        )}
 
-      <form onSubmit={onPurchase} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          Purchased quantity
-          <input className="min-h-11 rounded border px-2" inputMode="numeric" value={purchaseQty} onChange={(e) => setPurchaseQty(e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1">
-          Total paid
-          <input className="min-h-11 rounded border px-2" inputMode="decimal" value={totalPaid} onChange={(e) => setTotalPaid(e.target.value)} />
-        </label>
-        <button type="submit" className="min-h-11 rounded bg-neutral-900 px-4 text-white">
-          Record purchase
-        </button>
-      </form>
+        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Stock</h1>
 
-      <form onSubmit={onAdjustment} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          Adjustment quantity
-          <input className="min-h-11 rounded border px-2" inputMode="numeric" value={adjustmentQty} onChange={(e) => setAdjustmentQty(e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1">
-          Reason
-          <select className="min-h-11 rounded border px-2" value={reason} onChange={(e) => setReason(e.target.value)}>
-            <option value="">Choose a reason</option>
-            {REASONS.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
+        {hasSupplies ? (
+          <ul className="flex flex-col gap-2.5">
+            {items.map((supply) => (
+              <li
+                key={supply.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+              >
+                <span className="text-body-lg font-medium text-on-surface">{supply.name}</span>
+                <span className="shrink-0 text-label-lg font-semibold text-on-surface-variant">
+                  {supply.stockQuantity} {supply.unit === "cm" ? "cm" : "u."}
+                </span>
+              </li>
             ))}
-          </select>
-        </label>
-        <button type="submit" className="min-h-11 rounded bg-neutral-900 px-4 text-white">
-          Record adjustment
-        </button>
-      </form>
+          </ul>
+        ) : (
+          <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+              <span className="material-symbols-outlined">inventory_2</span>
+            </div>
+            <p className="text-body-md font-medium text-on-surface-variant">Todavía no hay insumos cargados</p>
+          </section>
+        )}
 
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {message && <p className="text-sm text-green-700">{message}</p>}
-    </section>
+        <section className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="insumo-select" className="text-label-lg text-on-surface-variant">
+              Insumo
+            </label>
+            <select
+              id="insumo-select"
+              className={FIELD}
+              disabled={!hasSupplies}
+              value={selectedId}
+              onChange={(e) => setSupplyId(e.target.value)}
+            >
+              {hasSupplies ? (
+                items.map((supply) => (
+                  <option key={supply.id} value={supply.id}>
+                    {supply.name}
+                  </option>
+                ))
+              ) : (
+                <option value="">Sin insumos disponibles</option>
+              )}
+            </select>
+          </div>
+
+          <div role="tablist" aria-label="Tipo de movimiento" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-container p-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "compra"}
+              disabled={!hasSupplies}
+              onClick={() => selectMode("compra")}
+              className={tabClass(mode === "compra")}
+            >
+              Registrar compra
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "ajuste"}
+              disabled={!hasSupplies}
+              onClick={() => selectMode("ajuste")}
+              className={tabClass(mode === "ajuste")}
+            >
+              Registrar ajuste
+            </button>
+          </div>
+
+          {mode === "compra" ? (
+            <form onSubmit={onPurchase} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="cantidad-comprada" className="text-label-lg text-on-surface-variant">
+                  Cantidad comprada
+                </label>
+                <input
+                  id="cantidad-comprada"
+                  className={FIELD}
+                  inputMode="numeric"
+                  placeholder="10"
+                  disabled={!hasSupplies}
+                  value={purchaseQty}
+                  onChange={(e) => setPurchaseQty(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="total-pagado" className="text-label-lg text-on-surface-variant">
+                  Total pagado
+                </label>
+                <div className="relative flex items-center">
+                  <span className="pointer-events-none absolute left-3 text-body-lg text-on-surface-variant">$</span>
+                  <input
+                    id="total-pagado"
+                    className={`${FIELD} pl-8`}
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    disabled={!hasSupplies}
+                    value={totalPaid}
+                    onChange={(e) => setTotalPaid(e.target.value)}
+                  />
+                </div>
+              </div>
+              {error && (
+                <p role="alert" className="text-body-sm text-error">
+                  {error}
+                </p>
+              )}
+              <button type="submit" disabled={!hasSupplies} className={SUBMIT}>
+                Registrar compra
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={onAdjustment} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="cantidad-ajuste" className="text-label-lg text-on-surface-variant">
+                  Cantidad del ajuste
+                </label>
+                <input
+                  id="cantidad-ajuste"
+                  className={FIELD}
+                  inputMode="numeric"
+                  placeholder="-2"
+                  disabled={!hasSupplies}
+                  value={adjustmentQty}
+                  onChange={(e) => setAdjustmentQty(e.target.value)}
+                />
+                <p className="text-body-sm text-on-surface-variant">Usá un número negativo para restar</p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="motivo-ajuste" className="text-label-lg text-on-surface-variant">
+                  Motivo
+                </label>
+                <select
+                  id="motivo-ajuste"
+                  className={FIELD}
+                  disabled={!hasSupplies}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                >
+                  <option value="">Elegí un motivo</option>
+                  {REASONS.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {error && (
+                <p role="alert" className="text-body-sm text-error">
+                  {error}
+                </p>
+              )}
+              <button type="submit" disabled={!hasSupplies} className={SUBMIT}>
+                Registrar ajuste
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+    </>
   );
 }

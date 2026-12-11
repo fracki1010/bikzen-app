@@ -44,7 +44,7 @@ describe("customer search", () => {
   it("each result links to the customer profile (AC-D1)", async () => {
     renderWithClient(<CustomerPanel />);
 
-    fireEvent.change(screen.getByLabelText("Search customer"), { target: { value: "Ana" } });
+    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "Ana" } });
     const link = await screen.findByRole("link", { name: /Ana Pérez/ });
     expect(link.getAttribute("href")).toBe("/customers/c1");
   });

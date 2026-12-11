@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
+import { BrandHeader } from "../../components/BrandHeader";
 
 interface CustomerSummary {
   id: string;
@@ -9,6 +10,9 @@ interface CustomerSummary {
   phone: string;
   active: boolean;
 }
+
+const FIELD =
+  "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
@@ -26,38 +30,53 @@ export function CustomerPanel() {
     enabled: trimmed.length >= 2,
   });
 
+  const searched = trimmed.length >= 2;
+
   return (
-    <section className="flex flex-col gap-3 p-4">
-      <label className="flex flex-col gap-1">
-        Search customer
-        <input
-          className="min-h-11 rounded border px-2"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Name or phone"
-        />
-      </label>
+    <>
+      <BrandHeader />
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
+        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Clientes</h1>
 
-      <Link to="/customers/new" className="flex min-h-11 items-center justify-center rounded border border-teal-700 text-teal-800">
-        New customer
-      </Link>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="buscar-cliente" className="text-label-lg text-on-surface-variant">
+            Buscar cliente
+          </label>
+          <input
+            id="buscar-cliente"
+            type="search"
+            className={FIELD}
+            placeholder="Nombre o teléfono"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
 
-      {customers.data && customers.data.length === 0 && trimmed.length >= 2 && <p>No customers found.</p>}
+        <Link
+          to="/customers/new"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+        >
+          Nuevo cliente
+        </Link>
 
-      <ul className="divide-y">
-        {(customers.data ?? []).map((customer) => (
-          <li key={customer.id}>
-            <Link
-              to={`/customers/${customer.id}`}
-              className="flex min-h-11 w-full flex-col items-start justify-center text-left"
-            >
-              <span className="font-medium">{customer.name}</span>
-              <span className="text-sm text-neutral-600">{customer.phone}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+        {searched && customers.data && customers.data.length === 0 && (
+          <p className="text-body-md text-on-surface-variant">No se encontraron clientes.</p>
+        )}
+
+        <ul className="flex flex-col gap-2.5">
+          {(customers.data ?? []).map((customer) => (
+            <li key={customer.id}>
+              <Link
+                to={`/customers/${customer.id}`}
+                className="flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+              >
+                <span className="text-body-lg font-medium text-on-surface">{customer.name}</span>
+                <span className="text-body-sm text-on-surface-variant">{customer.phone}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }

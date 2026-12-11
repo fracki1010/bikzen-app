@@ -59,32 +59,33 @@ describe("new customer", () => {
 
   it("creates the customer and opens its profile", async () => {
     renderAt("/customers/new", routes);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Luis Gómez" } });
-    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "3519998877" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Luis Gómez" } });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "3519998877" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
 
     expect(await screen.findByText("PROFILE")).toBeTruthy();
     expect(bodyOf(fetchMock, "POST", "/api/customers")).toEqual({ name: "Luis Gómez", phone: "3519998877" });
   });
 
-  it("rejects a blank name without sending a request", async () => {
+  it("marks a blank name as required without sending a request", async () => {
     renderAt("/customers/new", routes);
-    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "3519998877" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "3519998877" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(/name/i);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/obligatorio/i);
+    expect(screen.getByLabelText("Nombre").getAttribute("aria-invalid")).toBe("true");
     expect(requestsTo(fetchMock, "POST", "/api/customers")).toHaveLength(0);
   });
 
   it("keeps what was typed and shows the server message when saving fails", async () => {
     fetchMock.mockImplementationOnce(async () => json({ code: "VALIDATION", message: "phone is invalid" }, 400));
     renderAt("/customers/new", routes);
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Luis Gómez" } });
-    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Luis Gómez" } });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Luis Gómez");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/phone is invalid/));
+    expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe("Luis Gómez");
   });
 });
 
@@ -99,14 +100,14 @@ describe("edit customer", () => {
   it("starts with the current values", async () => {
     renderAt("/customers/c1/edit", routes);
     expect(await screen.findByDisplayValue("Ana Pérez")).toBeTruthy();
-    expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("3511234567");
+    expect((screen.getByLabelText("Teléfono") as HTMLInputElement).value).toBe("3511234567");
   });
 
   it("sends the change and deactivates the customer when the active box is cleared", async () => {
     renderAt("/customers/c1/edit", routes);
     await screen.findByDisplayValue("Ana Pérez");
-    fireEvent.click(screen.getByLabelText("Active"));
-    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    fireEvent.click(screen.getByLabelText("Activo"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cliente" }));
 
     expect(await screen.findByText("PROFILE")).toBeTruthy();
     expect(bodyOf(fetchMock, "PATCH", "/api/customers/c1")).toEqual({ name: "Ana Pérez", phone: "3511234567", active: false });

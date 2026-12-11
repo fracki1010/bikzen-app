@@ -43,8 +43,8 @@ describe("catalog screen", () => {
 
     expect(await screen.findByText("Tune-up")).toBeTruthy();
     expect(screen.getByText("56.00")).toBeTruthy();
-    expect(screen.queryByText(/cost/i)).toBeNull();
-    expect(screen.queryByText(/profit/i)).toBeNull();
+    expect(screen.queryByText(/costo/i)).toBeNull();
+    expect(screen.queryByText(/ganancia/i)).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/costing"))).toBe(false);
   });
 
