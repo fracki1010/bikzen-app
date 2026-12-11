@@ -125,6 +125,36 @@ describe("customers", () => {
     const r = await call("GET", "/api/customers?q=Ana");
     expect(r.status).toBe(401);
   });
+
+  it("staff renames a customer and the new name is searchable", async () => {
+    const r = await call("PATCH", `/api/customers/${customerId}`, "staff-t1", { name: "Ana Gómez" });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ id: customerId });
+
+    const found = await call("GET", "/api/customers?q=Ana%20G", "staff-t1");
+    expect(found.body).toEqual([{ id: customerId, name: "Ana Gómez", phone: "3511234567", active: true }]);
+  });
+
+  it("rejects a patch that blanks the name with VALIDATION", async () => {
+    const r = await call("PATCH", `/api/customers/${customerId}`, "staff-t1", { name: "  " });
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("patching an unknown customer returns NOT_FOUND", async () => {
+    const r = await call("PATCH", "/api/customers/c-missing", "staff-t1", { name: "Nadie" });
+    expect(r.status).toBe(404);
+    expect(r.body).toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("another tenant cannot patch this customer (AC6)", async () => {
+    const r = await call("PATCH", `/api/customers/${customerId}`, "admin-t2", { name: "Intruso" });
+    expect(r.status).toBe(404);
+    expect(r.body).toMatchObject({ code: "NOT_FOUND" });
+
+    const snapshot = await db.doc(`tenants/${T1}/customers/${customerId}`).get();
+    expect(snapshot.get("name")).toBe("Ana Pérez");
+  });
 });
 
 describe("bikes", () => {
