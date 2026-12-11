@@ -33,3 +33,9 @@
 - `/api/public/share/:token` is mounted before authentication and is the only public API route. It returns brand, model, identifier, services with dates and amounts, and the total. It never returns notes, costs, profit, the owner or other bikes.
 - Disabling keeps the token and hides the bike; enabling the same bike brings the same link back. Only regenerating changes it.
 - Staff and admin both manage the link. The link is read-only and carries no workshop data beyond the bike's own history.
+
+## 2026-12-11: Client-facing job detail
+
+- Two texts, two purposes: `notes` is internal and never leaves the workshop; `detail` is written for the owner, is required to be free of internal data by convention, and appears in the shared ficha under each job.
+- A service has an optional base `description`. The job form prefills `detail` from the chosen services, in catalog order, and stops overwriting once the user types.
+- `detail` is editable after registration through `PATCH /api/jobs/:id`. It is capped at 2000 characters; an empty value is stored as null.
