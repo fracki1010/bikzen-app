@@ -18,9 +18,10 @@ export function whatsappUrl(link: string, bikeName: string): string {
 }
 
 const BUTTON_SECONDARY =
-  "flex min-h-11 flex-1 items-center justify-center rounded-xl border border-primary px-3 text-label-lg font-semibold text-primary disabled:opacity-50";
+  "flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-surface-container-low px-3 py-2 text-label-lg text-on-surface ring-1 ring-outline-variant/50 transition-all duration-150 hover:bg-surface-container active:scale-95 disabled:opacity-50";
 
-// Read-only link the owner can open without signing in. Staff and admin manage it from the bike's ficha.
+// Read-only link the owner can open without signing in. Managed from the bike's ficha.
+// Markup follows the Stitch screen "Bikzen - Ficha de bicicleta" (section "Ficha para el dueño").
 export function BikeSharePanel({ bikeId, bikeName }: { bikeId: string; bikeName: string }) {
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,13 +81,13 @@ export function BikeSharePanel({ bikeId, bikeName }: { bikeId: string; bikeName:
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+    <section className="space-y-3 rounded-xl bg-surface-container-lowest p-4 ring-1 ring-outline-variant/40">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-headline-sm font-semibold text-on-surface">Ficha para el dueño</h2>
-        {share.isSuccess && (
+        <h2 className="text-headline-sm text-on-surface">Ficha para el dueño</h2>
+        {share.isSuccess && share.data.token !== null && (
           <span
-            className={`rounded-full px-3 py-1 text-label-md font-semibold ${
-              share.data.enabled ? "bg-primary-container text-on-primary" : "bg-surface-container text-on-surface-variant"
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-label-md ${
+              share.data.enabled ? "bg-secondary-container text-on-secondary-fixed-variant" : "bg-surface-container-high text-on-surface-variant"
             }`}
           >
             {share.data.enabled ? "Activo" : "Desactivado"}
@@ -109,25 +110,32 @@ export function BikeSharePanel({ bikeId, bikeName }: { bikeId: string; bikeName:
 
       {share.isSuccess && share.data.token !== null && (
         <>
-          <p className="break-all rounded-lg bg-surface-container-low px-3 py-2.5 text-body-sm text-on-surface">
-            {shareUrl(share.data.token)}
-          </p>
+          <div className="flex min-h-11 items-center justify-between rounded-lg bg-surface-container-low px-3 ring-1 ring-outline-variant/30">
+            <span className="select-all truncate text-body-md text-on-surface-variant">{shareUrl(share.data.token)}</span>
+            <button
+              type="button"
+              aria-label="Copiar enlace"
+              onClick={() => copy(shareUrl(share.data.token!))}
+              className="-mr-2 flex min-h-11 min-w-11 items-center justify-center text-on-surface-variant transition-transform duration-150 hover:text-primary active:scale-95"
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">content_copy</span>
+            </button>
+          </div>
+
           {share.data.enabled ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => copy(shareUrl(share.data.token!))}
-                className={BUTTON_SECONDARY}
-              >
-                Copiar link
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => copy(shareUrl(share.data.token!))} className={BUTTON_SECONDARY}>
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+                <span>Copiar link</span>
               </button>
               <a
                 href={whatsappUrl(shareUrl(share.data.token), bikeName)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary-container px-3 text-label-lg font-semibold text-on-primary"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest px-3 py-2 text-label-lg text-primary ring-1 ring-secondary-fixed-dim transition-all duration-150 hover:bg-secondary-container/40 active:scale-95"
               >
-                Enviar por WhatsApp
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>
+                <span>Enviar por WhatsApp</span>
               </a>
             </div>
           ) : (
@@ -137,25 +145,38 @@ export function BikeSharePanel({ bikeId, bikeName }: { bikeId: string; bikeName:
       )}
 
       {share.isSuccess && (
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => toggle.mutate(!share.data.enabled)}
-            className="min-h-11 text-label-lg font-semibold text-primary disabled:opacity-50"
-          >
-            {share.data.token === null ? "Crear link" : share.data.enabled ? "Desactivar link" : "Activar link"}
-          </button>
+        <div className="flex items-center justify-between pt-1">
           {share.data.token !== null && (
             <button
               type="button"
               disabled={busy}
               onClick={confirmRegenerate}
-              className="min-h-11 text-label-lg font-semibold text-error disabled:opacity-50"
+              className="-ml-2 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-label-md text-on-surface-variant transition-all duration-150 hover:bg-surface-container active:scale-95 disabled:opacity-50"
             >
-              Regenerar link
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+              <span>Regenerar link</span>
             </button>
           )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => toggle.mutate(!share.data.enabled)}
+            className={`-mr-2 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-label-md transition-all duration-150 hover:bg-surface-container active:scale-95 disabled:opacity-50 ${
+              share.data.token !== null && share.data.enabled ? "text-error" : "text-primary"
+            }`}
+          >
+            {share.data.token === null || !share.data.enabled ? (
+              <>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                <span>{share.data.token === null ? "Crear link" : "Activar"}</span>
+              </>
+            ) : (
+              <>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">block</span>
+                <span>Desactivar</span>
+              </>
+            )}
+          </button>
         </div>
       )}
 

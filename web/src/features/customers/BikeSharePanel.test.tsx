@@ -60,7 +60,7 @@ describe("owner share panel", () => {
 
   it("disables the link without removing it", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Desactivar link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(screen.getByText("Desactivado")).toBeTruthy());
     const [, init] = fetchMock.mock.calls.find(([u, i]) => u === "/api/bikes/b1/share" && i?.method === "PATCH") as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ enabled: false });

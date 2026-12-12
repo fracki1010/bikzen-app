@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api";
-import { BrandHeader } from "../../components/BrandHeader";
 import { LoadingState } from "../../components/LoadingState";
 
 interface BikeRow {
@@ -14,8 +13,8 @@ interface BikeRow {
   customerName: string | null;
 }
 
-const FIELD =
-  "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+const SELECT =
+  "w-full min-h-[44px] appearance-none pl-3.5 pr-9 py-2.5 bg-surface-container-lowest text-on-surface text-label-lg rounded-xl border border-outline-variant/60 focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-colors cursor-pointer";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
@@ -25,19 +24,8 @@ async function getJson<T>(path: string): Promise<T> {
 
 const byName = (a: string, b: string) => a.localeCompare(b, "es");
 
-// Same empty-state card used by Catálogo, Clientes and Stock.
-function EmptyNotice({ icon, message }: { icon: string; message: string }) {
-  return (
-    <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
-        <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
-      </div>
-      <p className="text-body-md font-medium text-on-surface-variant">{message}</p>
-    </section>
-  );
-}
-
 // Every bike in the workshop. Each card opens the bike's ficha.
+// Markup follows the Stitch screen "Bikzen - Bicicletas".
 export function BikesPanel() {
   const [search, setSearch] = useState("");
   const [brand, setBrand] = useState("");
@@ -70,10 +58,26 @@ export function BikesPanel() {
 
   return (
     <>
-      <BrandHeader />
+      <header className="sticky top-0 z-40 w-full bg-surface-container-low">
+        <div className="flex min-h-[56px] w-full items-center justify-between px-4 py-2">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">pedal_bike</span>
+            <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
+          </div>
+          <Link
+            to="/perfil"
+            aria-label="Perfil"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">account_circle</span>
+          </Link>
+        </div>
+      </header>
 
-      <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
-        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Bicicletas</h1>
+      <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28">
+        <div className="mb-4">
+          <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">Bicicletas</h1>
+        </div>
 
         {bikes.isPending && <LoadingState rows={3} />}
         {bikes.isError && (
@@ -84,75 +88,107 @@ export function BikesPanel() {
 
         {bikes.isSuccess && (
           <>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="buscar-bicicleta" className="text-label-lg text-on-surface-variant">
-                Buscar bicicleta
-              </label>
-              <input
-                id="buscar-bicicleta"
-                type="search"
-                className={FIELD}
-                placeholder="Marca, modelo, dueño o identificador"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+            <section aria-label="Búsqueda y filtros" className="mb-5 space-y-3">
+              <div className="relative">
+                <span
+                  className="material-symbols-outlined pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[20px] text-on-surface-variant"
+                  aria-hidden="true"
+                >
+                  search
+                </span>
+                <input
+                  id="bike-search"
+                  type="search"
+                  aria-label="Buscar bicicleta"
+                  placeholder="Buscar bicicleta"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-outline-variant/60 bg-surface-container-lowest py-2.5 pr-4 pl-11 text-body-md text-on-surface transition-colors placeholder:text-on-surface-variant/70 focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 focus:outline-none"
+                />
+              </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="filtro-marca" className="text-label-lg text-on-surface-variant">
-                  Marca
-                </label>
-                <select id="filtro-marca" className={FIELD} value={brand} onChange={(e) => setBrand(e.target.value)}>
-                  <option value="">Todas</option>
-                  {brands.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="relative">
+                  <select
+                    id="brand-filter"
+                    aria-label="Filtrar por marca"
+                    className={SELECT}
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                  >
+                    <option value="">Marca</option>
+                    {brands.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <span
+                    className="material-symbols-outlined pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[20px] text-on-surface-variant"
+                    aria-hidden="true"
+                  >
+                    expand_more
+                  </span>
+                </div>
+                <div className="relative">
+                  <select
+                    id="owner-filter"
+                    aria-label="Filtrar por dueño"
+                    className={SELECT}
+                    value={owner}
+                    onChange={(e) => setOwner(e.target.value)}
+                  >
+                    <option value="">Dueño</option>
+                    {owners.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <span
+                    className="material-symbols-outlined pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[20px] text-on-surface-variant"
+                    aria-hidden="true"
+                  >
+                    expand_more
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="filtro-dueno" className="text-label-lg text-on-surface-variant">
-                  Dueño
-                </label>
-                <select id="filtro-dueno" className={FIELD} value={owner} onChange={(e) => setOwner(e.target.value)}>
-                  <option value="">Todos</option>
-                  {owners.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            </section>
 
             {bikes.data.length === 0 && (
-              <EmptyNotice icon="pedal_bike" message="Todavía no hay bicicletas cargadas" />
+              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                <span className="material-symbols-outlined mb-2 text-[36px] text-on-surface-variant/50" aria-hidden="true">pedal_bike</span>
+                <p className="text-body-md text-on-surface-variant">Todavía no hay bicicletas cargadas</p>
+              </div>
             )}
             {bikes.data.length > 0 && visible.length === 0 && (
-              <EmptyNotice icon="search_off" message="Ninguna bicicleta coincide con los filtros" />
+              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                <span className="material-symbols-outlined mb-2 text-[36px] text-on-surface-variant/50" aria-hidden="true">search_off</span>
+                <p className="text-body-md text-on-surface-variant">Ninguna bicicleta coincide con los filtros</p>
+              </div>
             )}
 
-            <ul className="flex flex-col gap-2.5">
+            <ul aria-label="Lista de bicicletas" className="space-y-2.5">
               {visible.map((bike) => (
                 <li key={bike.id}>
                   <Link
                     to={`/bikes/${bike.id}`}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5 transition-transform active:scale-[0.99]"
+                    className="flex w-full min-h-[68px] items-center justify-between gap-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-4 py-3.5 transition-all duration-150 hover:bg-surface-container-low active:scale-[0.99]"
                   >
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="truncate text-body-lg font-medium text-on-surface">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-body-lg font-semibold text-on-surface">
                         {bike.brand} {bike.model}
-                      </span>
+                      </h2>
                       {bike.customerName && (
-                        <span className="truncate text-body-sm text-on-surface-variant">{bike.customerName}</span>
+                        <p className="mt-0.5 truncate text-body-md text-on-surface-variant">{bike.customerName}</p>
                       )}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-body-sm text-on-surface-variant">
-                      {bike.identifier && <span>{bike.identifier}</span>}
-                      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
-                    </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {bike.identifier && (
+                        <span className="text-label-md text-on-surface-variant/80">Cuadro #{bike.identifier}</span>
+                      )}
+                      <span className="material-symbols-outlined text-[20px] text-on-surface-variant/70" aria-hidden="true">chevron_right</span>
+                    </div>
                   </Link>
                 </li>
               ))}

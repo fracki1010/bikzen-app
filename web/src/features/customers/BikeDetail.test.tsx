@@ -61,7 +61,7 @@ describe("bike detail", () => {
   it("shows brand, model and identifier (AC-D1)", async () => {
     renderBike();
     expect(await screen.findByRole("heading", { name: "Oxford Rutero" })).toBeTruthy();
-    expect(screen.getByText("blue")).toBeTruthy();
+    expect(screen.getByText("Cuadro #blue")).toBeTruthy();
   });
 
   it("links the owner to the customer profile", async () => {

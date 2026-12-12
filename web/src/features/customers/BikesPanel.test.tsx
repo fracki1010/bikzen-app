@@ -46,7 +46,7 @@ describe("bicicletas list", () => {
   it("filters by brand", async () => {
     renderPanel();
     await screen.findByRole("link", { name: /Oxford Rutero/ });
-    fireEvent.change(screen.getByLabelText("Marca"), { target: { value: "Canyon" } });
+    fireEvent.change(screen.getByLabelText("Filtrar por marca"), { target: { value: "Canyon" } });
     expect(screen.queryByRole("link", { name: /Oxford Rutero/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Canyon Grail/ })).toBeTruthy();
   });
