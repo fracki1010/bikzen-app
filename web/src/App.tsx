@@ -15,6 +15,7 @@ import { EditCustomerPage, NewCustomerPage } from "./features/customers/Customer
 import { EditBikePage, NewBikePage } from "./features/customers/BikeForms";
 import { EditServicePage, NewServicePage } from "./features/catalog/NewServicePage";
 import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
+import { ProfilePage } from "./features/profile/ProfilePage";
 
 export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
 
@@ -34,11 +35,11 @@ const NAV_ICONS: Record<Section, string> = {
   stock: "inventory_2",
 };
 
-// Job and customer screens belong to the Clientes tab; bike screens belong to Bicicletas.
+// Jobs are reached from a bike, so they belong to the Bicicletas tab; customer screens belong to Clientes.
 function sectionFor(pathname: string): Section | null {
   if (pathname.startsWith("/catalog") || pathname.startsWith("/services")) return "catalog";
-  if (/^\/(customers|jobs)(\/|$)/.test(pathname)) return "customers";
-  if (/^\/bikes(\/|$)/.test(pathname)) return "bikes";
+  if (/^\/customers(\/|$)/.test(pathname)) return "customers";
+  if (/^\/(bikes|jobs)(\/|$)/.test(pathname)) return "bikes";
   if (pathname.startsWith("/stock")) return "stock";
   return null;
 }
@@ -115,9 +116,11 @@ function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) 
 export function App({
   session,
   onSignIn,
+  onSignOut,
 }: {
   session: Session;
   onSignIn?: (email: string, password: string) => Promise<void>;
+  onSignOut?: () => Promise<void>;
 }) {
   // Owner links are public: they render before the session check and never ask for sign-in.
   const path = window.location.pathname;
@@ -146,10 +149,10 @@ export function App({
     );
   }
 
-  return <SignedInShell role={session.role} />;
+  return <SignedInShell role={session.role} onSignOut={onSignOut} />;
 }
 
-function SignedInShell({ role }: { role: "admin" | "staff" }) {
+function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut?: () => Promise<void> }) {
   const location = useLocation();
   const sections = sectionsFor(role);
   const activeSection = sectionFor(location.pathname);
@@ -194,6 +197,10 @@ function SignedInShell({ role }: { role: "admin" | "staff" }) {
         <Route
           path="/stock/new"
           element={role === "admin" ? <NewSupplyPage /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/perfil"
+          element={onSignOut ? <ProfilePage role={role} onSignOut={onSignOut} /> : <Navigate to="/catalog" replace />}
         />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>

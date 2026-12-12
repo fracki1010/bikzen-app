@@ -158,7 +158,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="notas" className="text-label-lg text-on-surface">
-              Notas
+              Notas internas
             </label>
             <textarea
               id="notas"

@@ -32,7 +32,7 @@ beforeEach(() => {
   );
 });
 
-let currentView: typeof staffView | typeof adminView | null = null;
+let currentView: Record<string, unknown> | null = null;
 
 afterEach(() => {
   cleanup();
@@ -57,5 +57,19 @@ describe("service detail", () => {
     expect(await screen.findByText(/40,00/)).toBeTruthy();
     expect(screen.getByText(/16,00/)).toBeTruthy();
     expect(screen.getByText(/40%/)).toBeTruthy();
+  });
+
+  it("shows the base client description when the service has one", async () => {
+    currentView = { ...staffView, description: "Engrase de cadena y ajuste de frenos" };
+    renderService("staff");
+    expect(await screen.findByText("Descripción para el cliente")).toBeTruthy();
+    expect(screen.getByText("Engrase de cadena y ajuste de frenos")).toBeTruthy();
+  });
+
+  it("hides the description section when the service has none", async () => {
+    currentView = { ...staffView, description: null };
+    renderService("staff");
+    expect(await screen.findByRole("heading", { name: "Tune-up" })).toBeTruthy();
+    expect(screen.queryByText("Descripción para el cliente")).toBeNull();
   });
 });

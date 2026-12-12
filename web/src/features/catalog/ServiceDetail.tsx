@@ -8,6 +8,7 @@ import type { Role } from "./CatalogScreen";
 interface ServiceDetailData {
   id: string;
   name: string;
+  description?: string | null;
   salePriceCents: number;
   active: boolean;
   costCents?: number | null;
@@ -59,12 +60,19 @@ export function ServiceDetail({ role }: { role: Role }) {
 }
 
 function ServiceBody({ service, role }: { service: ServiceDetailData; role: Role }) {
-  const { name, salePriceCents, costCents, profitCents, marginPercent } = service;
+  const { name, description, salePriceCents, costCents, profitCents, marginPercent } = service;
   const showCosting = role === "admin" && costCents != null && profitCents != null && marginPercent != null;
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
       <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{name}</h1>
+
+      {description && (
+        <section className="flex flex-col gap-1.5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <h2 className="text-label-lg text-on-surface-variant">Descripción para el cliente</h2>
+          <p className="whitespace-pre-line text-body-md text-on-surface">{description}</p>
+        </section>
+      )}
 
       <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-sm">
         <span className="text-body-lg text-on-surface-variant">Precio de venta</span>

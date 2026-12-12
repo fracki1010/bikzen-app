@@ -1,9 +1,18 @@
-// Top bar shared by the main sections (Catálogo, Clientes, Stock).
+import { Link } from "react-router";
+
+// Top bar shared by the main sections (Catálogo, Clientes, Bicicletas, Stock).
 export function BrandHeader() {
   return (
     <header className="sticky top-0 z-40 flex min-h-14 items-center gap-3 bg-surface-container-low px-4 py-2">
       <img src="/bikzen-logo.svg" alt="" className="size-9" />
       <span className="text-headline-md font-bold tracking-tight text-on-surface">Bikzen</span>
+      <Link
+        to="/perfil"
+        aria-label="Perfil"
+        className="ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-xl text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+      >
+        <span className="material-symbols-outlined text-[24px]" aria-hidden="true">account_circle</span>
+      </Link>
     </header>
   );
 }

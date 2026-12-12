@@ -106,12 +106,12 @@ describe("job form", () => {
 
     fireEvent.click(await screen.findByLabelText(/Tune-up/));
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
-    fireEvent.change(screen.getByLabelText("Notas"), { target: { value: "cambio de cadena" } });
+    fireEvent.change(screen.getByLabelText("Notas internas"), { target: { value: "cambio de cadena" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 
     await screen.findByRole("status");
     expect((screen.getByLabelText("Fecha") as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText("Notas") as HTMLTextAreaElement).value).toBe("");
+    expect((screen.getByLabelText("Notas internas") as HTMLTextAreaElement).value).toBe("");
     expect((screen.getByLabelText(/Tune-up/) as HTMLInputElement).checked).toBe(false);
   });
 

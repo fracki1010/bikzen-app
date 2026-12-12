@@ -101,9 +101,32 @@ describe("session loading and navigation", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("highlights Bicicletas on bike screens and Clientes on job screens", () => {
+  it("highlights Bicicletas on bike and job screens, Clientes on customer screens", () => {
     renderApp({ status: "signed-in", role: "admin" }, "/bikes/b1");
     expect(screen.getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
     expect(screen.getByRole("link", { name: "Clientes" }).className).not.toMatch(/bg-primary-container/);
+    cleanup();
+
+    renderApp({ status: "signed-in", role: "admin" }, "/jobs/j1");
+    expect(screen.getAllByRole("link", { name: "Bicicletas" }).at(-1)?.className).toMatch(/bg-primary-container/);
+    cleanup();
+
+    renderApp({ status: "signed-in", role: "admin" }, "/customers");
+    expect(screen.getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
+  });
+
+  it("shows a sign-out button on the profile page that calls onSignOut", async () => {
+    const onSignOut = vi.fn(async () => {});
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/perfil"]}>
+          <App session={{ status: "signed-in", role: "staff" }} onSignOut={onSignOut} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Personal")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    await vi.waitFor(() => expect(onSignOut).toHaveBeenCalledTimes(1));
   });
 });
