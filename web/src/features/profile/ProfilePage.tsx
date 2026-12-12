@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { BrandHeader } from "../../components/BrandHeader";
+import { applyTheme, getTheme, type ThemeChoice } from "../../lib/theme";
 
 interface ProfilePageProps {
   role: "admin" | "staff";
@@ -8,11 +9,22 @@ interface ProfilePageProps {
 }
 
 const ROLE_LABELS = { admin: "Administrador", staff: "Personal" } as const;
+const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
+  { value: "system", label: "Sistema" },
+  { value: "light", label: "Claro" },
+  { value: "dark", label: "Oscuro" },
+];
 
 export function ProfilePage({ role, onSignOut }: ProfilePageProps) {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<ThemeChoice>(getTheme);
+
+  function chooseTheme(choice: ThemeChoice) {
+    setTheme(choice);
+    applyTheme(choice);
+  }
 
   async function onClick() {
     setError(null);
@@ -36,6 +48,28 @@ export function ProfilePage({ role, onSignOut }: ProfilePageProps) {
         <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <span className="text-body-lg text-on-surface-variant">Rol</span>
           <span className="text-body-lg font-medium text-on-surface">{ROLE_LABELS[role]}</span>
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+          <h2 className="text-label-lg text-on-surface-variant">Tema</h2>
+          <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-2">
+            {THEME_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={theme === option.value}
+                onClick={() => chooseTheme(option.value)}
+                className={`min-h-11 rounded-lg text-label-lg font-medium transition-colors ${
+                  theme === option.value
+                    ? "bg-primary-container text-on-primary"
+                    : "bg-surface-container text-on-surface"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </section>
 
         {error && (

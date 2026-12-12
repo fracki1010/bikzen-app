@@ -5,6 +5,9 @@ import { BrowserRouter } from "react-router";
 import "./index.css";
 import { App } from "./App";
 import { signIn, signOut, useSession } from "./lib/session";
+import { applyTheme, getTheme } from "./lib/theme";
+
+applyTheme(getTheme());
 
 const queryClient = new QueryClient();
 
