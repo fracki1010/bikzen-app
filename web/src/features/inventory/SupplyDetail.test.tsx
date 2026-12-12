@@ -11,6 +11,23 @@ const movements = [
   { id: "m2", type: "purchase", quantity: 10, createdAt: "2026-12-01T10:00:00Z" },
 ];
 
+const usage = {
+  rows: [
+    {
+      movementId: "m1",
+      date: "2026-12-10",
+      bikeId: "b1",
+      brand: "Oxford",
+      model: "Rutero",
+      identifier: "blue",
+      serviceName: "Frenos",
+      quantity: 4,
+    },
+  ],
+  bikeCount: 1,
+  totalQuantity: 4,
+};
+
 function json(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 }
@@ -34,6 +51,7 @@ beforeEach(() => {
     vi.fn(async (url: string) => {
       if (url === "/api/supplies/p1") return json(supply);
       if (url === "/api/supplies/p1/movements") return json(movements);
+      if (url === "/api/supplies/p1/usage") return json(usage);
       return json([]);
     }),
   );
@@ -48,7 +66,17 @@ describe("supply detail", () => {
   it("shows the name and current stock with its unit", async () => {
     renderSupply();
     expect(await screen.findByRole("heading", { name: "Brake pads" })).toBeTruthy();
-    expect(screen.getByText("4 u.")).toBeTruthy();
+    // The usage section also shows "4 u."; the stock header comes first in the page.
+    expect(screen.getAllByText("4 u.")[0]).toBeTruthy();
+  });
+
+  it("shows which service and bike used the supply, with the quantity per service", async () => {
+    renderSupply();
+    const list = await screen.findByRole("list", { name: "Uso por trabajo" });
+    expect(list.textContent).toMatch(/Frenos/);
+    expect(list.textContent).toMatch(/Oxford Rutero/);
+    expect(list.textContent).toMatch(/4 u\./);
+    expect(screen.getByText(/1 bicicleta/)).toBeTruthy();
   });
 
   it("lists movements newest first with signed quantities", async () => {

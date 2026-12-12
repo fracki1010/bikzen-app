@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "../../components/FieldError";
 import { formatMoney } from "../catalog/money";
+import { parseQuantity, toInputQuantity } from "../../lib/quantity";
 
 interface ServiceOption {
   id: string;
@@ -13,7 +14,21 @@ interface ServiceOption {
   salePriceCents: number;
 }
 
+// The recipe comes back only for admins, so staff never see these inputs.
+interface ServiceWithRecipe {
+  recipe?: { supplyId: string; quantity: number }[];
+}
+
+interface SupplyOption {
+  id: string;
+  name: string;
+}
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function rowKey(row: { serviceId: string; supplyId: string }): string {
+  return `${row.serviceId}:${row.supplyId}`;
+}
 
 const FIELD =
   "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -32,6 +47,20 @@ export function JobForm({ bikeId }: { bikeId: string }) {
   });
 
   const [selected, setSelected] = useState<string[]>([]);
+  // Typed quantities per "serviceId:supplyId". Empty means the recipe amount applies.
+  const [usage, setUsage] = useState<Record<string, string>>({});
+  const serviceDetails = useQueries({
+    queries: selected.map((serviceId) => ({
+      queryKey: ["service", serviceId],
+      queryFn: () => getJson<ServiceWithRecipe>(`/api/services/${serviceId}`),
+    })),
+  });
+  const hasRecipes = serviceDetails.some((query) => (query.data?.recipe ?? []).length > 0);
+  const supplyList = useQuery({
+    queryKey: ["supplies"],
+    queryFn: () => getJson<SupplyOption[]>("/api/supplies"),
+    enabled: hasRecipes,
+  });
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
   const [detail, setDetail] = useState("");
@@ -59,24 +88,55 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     setSaved(false);
     if (selected.length === 0) return setError("Elegí al menos un servicio.");
     if (!DATE_PATTERN.test(date)) return setError("Elegí una fecha válida.");
+
+    const usageLines: { serviceId: string; supplyId: string; quantity: number }[] = [];
+    for (const row of usageRows) {
+      const text = (usage[rowKey(row)] ?? "").trim();
+      if (text === "") continue;
+      const quantity = parseQuantity(text);
+      if (quantity === null || quantity <= 0) {
+        return setError("Cada cantidad usada necesita ser mayor que cero, con hasta tres decimales.");
+      }
+      usageLines.push({ serviceId: row.serviceId, supplyId: row.supplyId, quantity });
+    }
     setError(null);
 
     const response = await apiFetch(`/api/bikes/${bikeId}/jobs`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ serviceIds: selected, date, notes: notes.trim() || null, detail: detail.trim() || null }),
+      body: JSON.stringify({
+        serviceIds: selected,
+        date,
+        notes: notes.trim() || null,
+        detail: detail.trim() || null,
+        usage: usageLines,
+      }),
     });
     if (!response.ok) return setError("No se pudo guardar el trabajo.");
     setSaved(true);
     setSelected([]);
+    setUsage({});
     setDate("");
     setNotes("");
     setDetail("");
     setDetailTouched(false);
     await queryClient.invalidateQueries({ queryKey: ["jobs", bikeId] });
+    await queryClient.invalidateQueries({ queryKey: ["supplyUsage"] });
   }
 
   const activeServices = (services.data ?? []).filter((service) => service.active);
+
+  // One input per recipe line of each selected service, in the order the services were picked.
+  const usageRows = selected.flatMap((serviceId, index) => {
+    const serviceName = activeServices.find((service) => service.id === serviceId)?.name ?? "";
+    return (serviceDetails[index]?.data?.recipe ?? []).map((line) => ({
+      serviceId,
+      serviceName,
+      supplyId: line.supplyId,
+      supplyName: supplyList.data?.find((supply) => supply.id === line.supplyId)?.name ?? line.supplyId,
+      defaultQuantity: line.quantity,
+    }));
+  });
 
   return (
     <>
@@ -123,6 +183,30 @@ export function JobForm({ bikeId }: { bikeId: string }) {
             </label>
           ))}
         </fieldset>
+
+        {usageRows.length > 0 && (
+          <fieldset className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+            <legend className="mb-1 text-label-lg text-on-surface">Insumos usados</legend>
+            <p className="text-body-sm text-on-surface-variant">
+              Dejá vacío para usar la cantidad de la receta.
+            </p>
+            {usageRows.map((row) => (
+              <label key={rowKey(row)} className="flex flex-col gap-1.5">
+                <span className="text-body-md text-on-surface">
+                  {row.serviceName} · {row.supplyName}
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder={toInputQuantity(row.defaultQuantity)}
+                  className={FIELD}
+                  value={usage[rowKey(row)] ?? ""}
+                  onChange={(e) => setUsage((current) => ({ ...current, [rowKey(row)]: e.target.value }))}
+                />
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <div className="flex flex-col gap-1.5">

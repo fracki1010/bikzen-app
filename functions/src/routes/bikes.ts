@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
+import { isQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import {
   getBike,
@@ -12,7 +13,7 @@ import {
   type BikePatch,
 } from "../repositories/bikeRepository.js";
 import { getShare, regenerateShare, setShareEnabled } from "../repositories/shareRepository.js";
-import { createJob } from "../repositories/jobRepository.js";
+import { createJob, type UsageLine } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
 import { invalid, parseDetail, parseText } from "./validation.js";
 
@@ -27,8 +28,21 @@ function parseBikePatch(body: Record<string, unknown>): BikePatch {
   return patch;
 }
 
+function parseUsage(value: unknown): UsageLine[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) invalid("usage must be a list");
+  return value.map((line) => {
+    if (typeof line !== "object" || line === null) invalid("usage line must be an object");
+    const { serviceId, supplyId, quantity } = line as Record<string, unknown>;
+    if (typeof serviceId !== "string" || serviceId.length === 0) invalid("usage serviceId is required");
+    if (typeof supplyId !== "string" || supplyId.length === 0) invalid("usage supplyId is required");
+    if (!isQuantity(quantity) || quantity <= 0) invalid("usage quantity must be a positive number with at most three decimals");
+    return { serviceId, supplyId, quantity };
+  });
+}
+
 function parseJob(body: Record<string, unknown>) {
-  const { serviceIds, date, notes, detail } = body;
+  const { serviceIds, date, notes, detail, usage } = body;
   if (!Array.isArray(serviceIds) || !serviceIds.every((id) => typeof id === "string" && id.length > 0)) {
     invalid("serviceIds must be a list of service ids");
   }
@@ -39,6 +53,7 @@ function parseJob(body: Record<string, unknown>) {
     date,
     notes: typeof notes === "string" && notes.trim() !== "" ? notes.trim() : null,
     detail: parseDetail(detail, "detail") ?? null,
+    usage: parseUsage(usage),
   };
 }
 

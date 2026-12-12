@@ -19,7 +19,23 @@ interface Movement {
   id: string;
   type: "purchase" | "consumption" | "adjustment";
   quantity: number;
+  reason?: "count" | "breakage" | "expiry" | "other";
   createdAt: string;
+}
+
+interface SupplyUsage {
+  rows: {
+    movementId: string;
+    date: string | null;
+    bikeId: string | null;
+    brand: string | null;
+    model: string | null;
+    identifier: string | null;
+    serviceName: string | null;
+    quantity: number;
+  }[];
+  bikeCount: number;
+  totalQuantity: number;
 }
 
 type DrawerKind = "purchase" | "adjust" | null;
@@ -28,6 +44,13 @@ const TYPE_LABELS: Record<Movement["type"], string> = {
   purchase: "Compra",
   consumption: "Consumo",
   adjustment: "Ajuste",
+};
+
+const REASON_LABELS: Record<NonNullable<Movement["reason"]>, string> = {
+  count: "Conteo de stock",
+  breakage: "Rotura",
+  expiry: "Vencido",
+  other: "Otro",
 };
 
 const DRAWER_TITLES: Record<Exclude<DrawerKind, null>, string> = {
@@ -66,6 +89,11 @@ export function SupplyDetail() {
   const supply = useQuery({
     queryKey: ["supply", supplyId],
     queryFn: () => getJson<SupplyDetailData>(`/api/supplies/${supplyId}`),
+  });
+
+  const usage = useQuery({
+    queryKey: ["supplyUsage", supplyId],
+    queryFn: () => getJson<SupplyUsage>(`/api/supplies/${supplyId}/usage`),
   });
 
   const movements = useQuery({
@@ -129,6 +157,49 @@ export function SupplyDetail() {
           </div>
 
           <section className="flex flex-col gap-3">
+            <h2 className="text-headline-sm font-semibold text-on-surface">Usado en</h2>
+            {usage.isPending && <LoadingState rows={2} />}
+            {usage.isError && (
+              <p className="text-body-md text-error" role="alert">
+                No se pudo cargar el uso de este insumo.
+              </p>
+            )}
+            {usage.isSuccess && usage.data.rows.length === 0 && (
+              <p className="text-body-md text-on-surface-variant">Todavía no se usó en ningún trabajo.</p>
+            )}
+            {usage.isSuccess && usage.data.rows.length > 0 && (
+              <>
+                <p className="text-body-md text-on-surface-variant">
+                  {usage.data.bikeCount} {usage.data.bikeCount === 1 ? "bicicleta" : "bicicletas"} ·{" "}
+                  {stockLabel(usage.data.totalQuantity, supply.data.unit)} en total
+                </p>
+                <ul aria-label="Uso por trabajo" className="flex flex-col gap-2.5">
+                  {usage.data.rows.map((row) => (
+                    <li
+                      key={row.movementId}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3"
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-body-lg font-medium text-on-surface">
+                          {row.serviceName ?? "Servicio sin registrar"}
+                        </span>
+                        <span className="truncate text-body-sm text-on-surface-variant">
+                          {[row.brand, row.model].filter(Boolean).join(" ")}
+                          {row.identifier ? ` · Cuadro #${row.identifier}` : ""}
+                          {row.date ? ` · ${new Date(`${row.date}T00:00:00`).toLocaleDateString("es-AR")}` : ""}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-label-lg font-semibold text-on-surface">
+                        {stockLabel(row.quantity, supply.data.unit)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3">
             <h2 className="text-headline-sm font-semibold text-on-surface">Movimientos</h2>
             {movements.isPending && <LoadingState rows={2} />}
             {movements.isSuccess && movements.data.length === 0 && (
@@ -145,6 +216,7 @@ export function SupplyDetail() {
                       <span className="text-body-lg font-medium text-on-surface">{TYPE_LABELS[movement.type]}</span>
                       <span className="text-body-sm text-on-surface-variant">
                         {new Date(movement.createdAt).toLocaleDateString("es-AR")}
+                        {movement.reason && ` · ${REASON_LABELS[movement.reason]}`}
                       </span>
                     </span>
                     <span

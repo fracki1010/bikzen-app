@@ -93,3 +93,44 @@ export async function listMovements(db: Firestore, tenantId: string, supplyId: s
     return { id: doc.id, ...movement };
   });
 }
+
+// Consumption of one supply by job and service: which bike it went into and how much each service used.
+// Consumption recorded before services were tracked has serviceId null.
+export async function listSupplyUsage(db: Firestore, tenantId: string, supplyId: string) {
+  const movements = (await listMovements(db, tenantId, supplyId)) as {
+    id: string;
+    type: string;
+    quantity: number;
+    jobId?: string;
+    serviceId?: string;
+  }[];
+  const consumptions = movements.filter((m) => m.type === "consumption" && m.jobId);
+
+  const rows = await Promise.all(
+    consumptions.map(async (m) => {
+      const job = (await db.doc(`tenants/${tenantId}/jobs/${m.jobId}`).get()).data() ?? {};
+      const bike = (await db.doc(`tenants/${tenantId}/bikes/${job.bikeId}`).get()).data() ?? {};
+      const line = (job.lines as { serviceId: string; name: string }[] | undefined)?.find(
+        (l) => l.serviceId === m.serviceId,
+      );
+      return {
+        movementId: m.id,
+        jobId: m.jobId!,
+        date: (job.date as string | undefined) ?? null,
+        bikeId: (job.bikeId as string | undefined) ?? null,
+        brand: (bike.brand as string | undefined) ?? null,
+        model: (bike.model as string | undefined) ?? null,
+        identifier: (bike.identifier as string | undefined) ?? null,
+        serviceId: m.serviceId ?? null,
+        serviceName: line?.name ?? null,
+        quantity: roundQuantity(-m.quantity),
+      };
+    }),
+  );
+
+  return {
+    rows,
+    bikeCount: new Set(rows.map((row) => row.bikeId)).size,
+    totalQuantity: roundQuantity(rows.reduce((sum, row) => sum + row.quantity, 0)),
+  };
+}

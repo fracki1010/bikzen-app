@@ -12,7 +12,13 @@ import {
   type SupplyUnit,
 } from "../repositories/supplyRepository.js";
 import { recalculateServicesForSupply } from "../repositories/recalcRepository.js";
-import { listMovements, recordAdjustment, recordPurchase, type AdjustmentReason } from "../repositories/inventoryRepository.js";
+import {
+  listMovements,
+  listSupplyUsage,
+  recordAdjustment,
+  recordPurchase,
+  type AdjustmentReason,
+} from "../repositories/inventoryRepository.js";
 import { invalid, isInt } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -90,6 +96,10 @@ export function supplyRoutes(db: Firestore): Router {
 
   router.get("/supplies/:id/movements", requireAdmin, async (req, res) => {
     res.json(await listMovements(db, res.locals.user.tenantId, String(req.params.id)));
+  });
+
+  router.get("/supplies/:id/usage", requireAdmin, async (req, res) => {
+    res.json(await listSupplyUsage(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
   router.post("/supplies", requireAdmin, async (req, res) => {

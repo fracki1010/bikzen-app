@@ -2,16 +2,25 @@ import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 
+// Quantity of one supply that one service really used in this job. Replaces the recipe amount for that pair.
+export interface UsageLine {
+  serviceId: string;
+  supplyId: string;
+  quantity: number;
+}
+
 export interface JobInput {
   bikeId: string;
   serviceIds: string[];
   date: string;
   notes: string | null;
   detail?: string | null;
+  usage?: UsageLine[];
 }
 
 // Registers a job in one transaction. Each line copies the service name and sale price,
 // and jobCosting copies the cost and profit, all as they are at this moment.
+// Stock is consumed per service: every movement records which service used the supply.
 export async function createJob(db: Firestore, tenantId: string, input: JobInput): Promise<string> {
   if (input.serviceIds.length === 0) throw new ApiError(400, "VALIDATION", "A job needs at least one service");
   if (new Set(input.serviceIds).size !== input.serviceIds.length) {
@@ -49,27 +58,60 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       }),
     );
 
-    const need = new Map<string, number>();
-    for (const service of services) {
-      for (const line of service.recipe) {
-        need.set(line.supplyId, roundQuantity((need.get(line.supplyId) ?? 0) + line.quantity));
+    // Each consumption is one (service, supply) pair: the recipe amount, unless this job overrides it.
+    const overrides = new Map<string, number>();
+    for (const line of input.usage ?? []) {
+      const service = services.find((s) => s.serviceId === line.serviceId);
+      if (!service) throw new ApiError(400, "VALIDATION", `Usage refers to a service not in this job: ${line.serviceId}`);
+      if (!service.recipe.some((r) => r.supplyId === line.supplyId)) {
+        throw new ApiError(400, "VALIDATION", `Supply ${line.supplyId} is not in the recipe of service ${line.serviceId}`);
       }
+      overrides.set(`${line.serviceId}:${line.supplyId}`, roundQuantity(line.quantity));
     }
-    const supplySnaps = new Map<string, { ref: DocumentReference; stock: number }>();
+    const consumptions = services.flatMap((service) =>
+      service.recipe.map((line) => ({
+        serviceId: service.serviceId,
+        supplyId: line.supplyId,
+        recipeQuantity: line.quantity,
+        quantity: overrides.get(`${service.serviceId}:${line.supplyId}`) ?? line.quantity,
+      })),
+    );
+
+    const need = new Map<string, number>();
+    for (const consumption of consumptions) {
+      need.set(consumption.supplyId, roundQuantity((need.get(consumption.supplyId) ?? 0) + consumption.quantity));
+    }
+    const supplySnaps = new Map<string, { ref: DocumentReference; stock: number; unitCostCents: number }>();
     for (const supplyId of need.keys()) {
       const ref = db.doc(`tenants/${tenantId}/supplies/${supplyId}`);
       const snap = await tx.get(ref);
       if (!snap.exists) throw new ApiError(400, "VALIDATION", `Supply not found: ${supplyId}`);
       const stock = snap.data()?.stockQuantity as number;
+      const unitCostCents = snap.data()?.unitCostCents as number;
       if (roundQuantity(stock - (need.get(supplyId) ?? 0)) < 0) {
         throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${supplyId}: need ${need.get(supplyId)}, have ${stock}`);
       }
-      supplySnaps.set(supplyId, { ref, stock });
+      supplySnaps.set(supplyId, { ref, stock, unitCostCents });
     }
 
+    // Cost follows what was really used: each quantity that differs from the recipe moves the
+    // service cost by that difference at the supply's unit cost.
+    const costByService = new Map(services.map((s) => [s.serviceId, s.costCents]));
+    for (const consumption of consumptions) {
+      const delta = roundQuantity(consumption.quantity - consumption.recipeQuantity);
+      if (delta === 0) continue;
+      const unitCostCents = supplySnaps.get(consumption.supplyId)!.unitCostCents;
+      costByService.set(
+        consumption.serviceId,
+        costByService.get(consumption.serviceId)! + delta * unitCostCents,
+      );
+    }
+    for (const [serviceId, cost] of costByService) costByService.set(serviceId, Math.round(cost));
+    const profitOf = (serviceId: string, salePriceCents: number) => salePriceCents - costByService.get(serviceId)!;
+
     const totalSaleCents = services.reduce((sum, s) => sum + s.salePriceCents, 0);
-    const totalCostCents = services.reduce((sum, s) => sum + s.costCents, 0);
-    const totalProfitCents = services.reduce((sum, s) => sum + s.profitCents, 0);
+    const totalCostCents = services.reduce((sum, s) => sum + costByService.get(s.serviceId)!, 0);
+    const totalProfitCents = services.reduce((sum, s) => sum + profitOf(s.serviceId, s.salePriceCents), 0);
 
     tx.set(jobRef, {
       bikeId: input.bikeId,
@@ -84,17 +126,24 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
     for (const [supplyId, quantity] of need) {
       const supply = supplySnaps.get(supplyId)!;
       tx.update(supply.ref, { stockQuantity: roundQuantity(supply.stock - quantity) });
+    }
+    for (const consumption of consumptions) {
       tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
-        supplyId,
+        supplyId: consumption.supplyId,
         type: "consumption",
-        quantity: -quantity,
+        quantity: -consumption.quantity,
+        serviceId: consumption.serviceId,
         jobId: jobRef.id,
         createdAt: new Date().toISOString(),
         tenantId,
       });
     }
     tx.set(costingRef, {
-      lines: services.map(({ serviceId, costCents, profitCents }) => ({ serviceId, costCents, profitCents })),
+      lines: services.map(({ serviceId, salePriceCents }) => ({
+        serviceId,
+        costCents: costByService.get(serviceId)!,
+        profitCents: profitOf(serviceId, salePriceCents),
+      })),
       totalCostCents,
       totalProfitCents,
       tenantId,
