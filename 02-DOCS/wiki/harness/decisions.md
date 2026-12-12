@@ -39,3 +39,12 @@
 - Two texts, two purposes: `notes` is internal and never leaves the workshop; `detail` is written for the owner, is required to be free of internal data by convention, and appears in the shared ficha under each job.
 - A service has an optional base `description`. The job form prefills `detail` from the chosen services, in catalog order, and stops overwriting once the user types.
 - `detail` is editable after registration through `PATCH /api/jobs/:id`. It is capped at 2000 characters; an empty value is stored as null.
+
+## 2026-12-12: Per-service supply usage and dark mode
+
+- Usage per service is an optional override of the recipe amount, sent with the job (`usage`). Blank means the recipe amount; a value must be positive and at most three decimals.
+- Overrides are validated in the transaction: the service must be part of the job and the supply must be in that service's recipe (400 otherwise).
+- Job cost changes by the difference between the typed and the recipe quantity, multiplied by the supply's unit cost at registration time. Historical jobs keep their original cost.
+- Usage inputs are shown only to admins, because recipe quantities are returned only to admins. Staff register jobs with recipe amounts.
+- Stock movements of type `consumption` record `serviceId` and `jobId`, so supply usage can be listed per bike and service.
+- Dark mode uses CSS variables overridden under `:root[data-theme="dark"]`; the default follows the system and the choice is stored locally per browser.
