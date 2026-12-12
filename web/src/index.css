@@ -27,15 +27,21 @@
   --color-inverse-surface: #2e3132;
   --color-inverse-on-surface: #f0f1f3;
 
-  --text-headline-lg: 28px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.14);
+  --shadow-float: 0 12px 32px -8px rgb(15 23 42 / 0.22), 0 2px 6px rgb(15 23 42 / 0.06);
+
+  --text-headline-lg: 30px;
   --text-headline-lg--line-height: 36px;
-  --text-headline-lg--font-weight: 600;
-  --text-headline-md: 22px;
-  --text-headline-md--line-height: 28px;
-  --text-headline-md--font-weight: 600;
+  --text-headline-lg--font-weight: 700;
+  --text-headline-lg--letter-spacing: -0.025em;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 30px;
+  --text-headline-md--font-weight: 700;
+  --text-headline-md--letter-spacing: -0.02em;
   --text-headline-sm: 18px;
   --text-headline-sm--line-height: 24px;
-  --text-headline-sm--font-weight: 600;
+  --text-headline-sm--font-weight: 650;
+  --text-headline-sm--letter-spacing: -0.01em;
   --text-body-lg: 16px;
   --text-body-lg--line-height: 24px;
   --text-body-md: 14px;
@@ -54,8 +60,33 @@
 }
 
 body {
-  background: var(--color-surface);
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgb(15 118 110 / 0.07), transparent 60%),
+    var(--color-surface);
   color: var(--color-on-surface);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Entrance for each screen: a short rise and fade, skipped when the user asks for less motion. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-enter {
+  animation: enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter {
+    animation: none;
+  }
 }
 
 /* Clear button of search fields: draw it in the brand color instead of the browser blue. */

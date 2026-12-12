@@ -58,7 +58,7 @@ export function BikesPanel() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-surface-container-low">
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md">
         <div className="flex min-h-[56px] w-full items-center justify-between px-4 py-2">
           <div className="flex items-center gap-2.5">
             <span className="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">pedal_bike</span>

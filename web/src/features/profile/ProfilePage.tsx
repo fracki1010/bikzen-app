@@ -33,7 +33,7 @@ export function ProfilePage({ role, onSignOut }: ProfilePageProps) {
       <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Perfil</h1>
 
-        <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+        <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <span className="text-body-lg text-on-surface-variant">Rol</span>
           <span className="text-body-lg font-medium text-on-surface">{ROLE_LABELS[role]}</span>
         </section>

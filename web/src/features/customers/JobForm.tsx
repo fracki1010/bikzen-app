@@ -80,7 +80,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
         <Link
           to={`/bikes/${bikeId}`}
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
@@ -96,14 +96,14 @@ export function JobForm({ bikeId }: { bikeId: string }) {
         {saved && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-xl bg-primary-container px-4 py-3 text-on-primary shadow-sm"
+            className="flex items-center gap-3 rounded-xl bg-primary-container px-4 py-3 text-on-primary shadow-card"
           >
             <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <span className="text-label-lg font-medium">Trabajo registrado</span>
           </div>
         )}
 
-        <fieldset className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+        <fieldset className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <legend className="mb-1 text-label-lg text-on-surface">Servicios</legend>
           {services.isSuccess && activeServices.length === 0 && (
             <p className="text-body-md text-on-surface-variant">
@@ -124,7 +124,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
           ))}
         </fieldset>
 
-        <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+        <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="fecha" className="text-label-lg text-on-surface">
               Fecha
@@ -175,7 +175,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
         <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
           <button
             type="submit"
-            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-sm transition-all duration-150 hover:bg-primary active:scale-[0.98]"
+            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98]"
           >
             Guardar trabajo
           </button>

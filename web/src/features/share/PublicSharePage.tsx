@@ -35,7 +35,7 @@ export function PublicSharePage({ token }: { token: string }) {
 
   return (
     <main className="min-h-dvh w-full bg-surface pb-10 text-on-surface">
-      <header className="sticky top-0 z-10 w-full bg-surface-container-low">
+      <header className="sticky top-0 z-10 w-full bg-surface/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary-container/10 text-primary-container">

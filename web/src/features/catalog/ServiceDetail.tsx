@@ -33,7 +33,7 @@ export function ServiceDetail({ role }: { role: Role }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
         <Link
           to="/catalog"
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
@@ -68,13 +68,13 @@ function ServiceBody({ service, role }: { service: ServiceDetailData; role: Role
       <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{name}</h1>
 
       {description && (
-        <section className="flex flex-col gap-1.5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+        <section className="flex flex-col gap-1.5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <h2 className="text-label-lg text-on-surface-variant">Descripción para el cliente</h2>
           <p className="whitespace-pre-line text-body-md text-on-surface">{description}</p>
         </section>
       )}
 
-      <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+      <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-card">
         <span className="text-body-lg text-on-surface-variant">Precio de venta</span>
         <span className="text-headline-sm font-semibold text-on-surface">{formatMoney(salePriceCents)}</span>
       </section>

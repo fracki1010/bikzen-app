@@ -70,7 +70,7 @@ function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) 
   return (
     <form
       onSubmit={onSubmit}
-      className="flex w-full max-w-sm flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm"
+      className="flex w-full max-w-sm flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card"
     >
       <div className="flex flex-col gap-1.5">
         <label htmlFor="login-email" className="text-label-lg text-on-surface">
@@ -105,7 +105,7 @@ function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) 
       )}
       <button
         type="submit"
-        className="flex h-12 min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary shadow-sm transition-transform active:scale-[0.98]"
+        className="flex h-12 min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary shadow-card transition-transform active:scale-[0.98]"
       >
         Iniciar sesión
       </button>
@@ -158,7 +158,8 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
   const activeSection = sectionFor(location.pathname);
 
   return (
-    <main className="min-h-dvh bg-surface pb-24 text-on-surface">
+    <main className="min-h-dvh pb-28 text-on-surface">
+      <div key={location.pathname} className="animate-enter">
       <Routes>
         <Route path="/catalog" element={<CatalogScreen role={role} />} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={role} />} />
@@ -204,10 +205,11 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         />
         <Route path="*" element={<Navigate to="/catalog" replace />} />
       </Routes>
+      </div>
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-around bg-surface-container-lowest px-2 py-1 shadow-sm"
+        className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-lg items-center justify-around rounded-2xl bg-surface-container-lowest/85 px-2 py-1.5 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md"
       >
         {sections.map((s) => (
           <NavLink

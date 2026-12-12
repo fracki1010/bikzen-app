@@ -47,7 +47,7 @@ export function JobDetail({ role }: { role: Role }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
         <Link
           to={backTo}
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
@@ -74,7 +74,7 @@ export function JobDetail({ role }: { role: Role }) {
             Trabajo del {formatDate(job.data.date)}
           </h1>
 
-          <section className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <section className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-5 shadow-card">
             <h2 className="text-label-lg text-on-surface-variant">Servicios</h2>
             <ul aria-label="Servicios" className="flex flex-col divide-y divide-outline-variant/40">
               {job.data.lines.map((line, index) => (
@@ -97,7 +97,7 @@ export function JobDetail({ role }: { role: Role }) {
           <DetailEditor key={job.data.id} jobId={job.data.id} initial={job.data.detail ?? ""} />
 
           {job.data.notes && (
-            <section className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+            <section className="rounded-xl bg-surface-container-lowest p-5 shadow-card">
               <h2 className="mb-1 text-label-lg text-on-surface-variant">Notas internas</h2>
               <p className="text-body-md text-on-surface">{job.data.notes}</p>
             </section>
@@ -145,7 +145,7 @@ function DetailEditor({ jobId, initial }: { jobId: string; initial: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+    <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
       <label htmlFor="detalle-trabajo" className="text-label-lg text-on-surface-variant">
         Detalle para el cliente
       </label>

@@ -66,7 +66,7 @@ export function BikeDetail() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-surface-container-low/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-2">
           <Link
             to="/bikes"

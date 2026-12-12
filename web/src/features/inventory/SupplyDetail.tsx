@@ -75,7 +75,7 @@ export function SupplyDetail() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface-container-low px-4 py-2">
+      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
         <Link
           to="/stock"
           className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
@@ -104,7 +104,7 @@ export function SupplyDetail() {
             </p>
           )}
 
-          <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
             <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
             <p className="text-headline-sm font-semibold text-on-surface">
               {stockLabel(supply.data.stockQuantity, supply.data.unit)}
