@@ -55,3 +55,6 @@ functions/vendor/
 # local env files (Firebase web config, never committed)
 .env.local
 .firebase/
+
+# Firebase Functions params per project (deploy config, never committed)
+functions/.env.*
