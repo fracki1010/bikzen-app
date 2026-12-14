@@ -142,6 +142,7 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
         ...services.map(({ serviceId, name, salePriceCents }) => ({ serviceId, name, salePriceCents })),
         ...customLines.map(({ name, salePriceCents }) => ({ serviceId: null, name, salePriceCents })),
       ],
+      customLines: customLines.map(({ name, salePriceCents, costCents }) => ({ name, salePriceCents, costCents })),
       adjustmentCents,
       adjustmentReason: input.adjustmentReason ?? null,
       totalSaleCents,
@@ -173,5 +174,50 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       tenantId,
     });
     return jobRef.id;
+  });
+}
+
+export interface JobPricingInput {
+  customLines: CustomLineInput[];
+  adjustmentCents: number;
+  adjustmentReason: string | null;
+}
+
+// Edits the quick lines and the total adjustment of a registered job. Services and their stock
+// consumption stay as they were registered. Returns false when the job does not exist.
+export async function updateJobPricing(db: Firestore, tenantId: string, jobId: string, input: JobPricingInput): Promise<boolean> {
+  const jobRef = db.doc(`tenants/${tenantId}/jobs/${jobId}`);
+  const costingRef = db.doc(`tenants/${tenantId}/jobCosting/${jobId}`);
+
+  return db.runTransaction(async (tx) => {
+    const [jobSnap, costingSnap] = await Promise.all([tx.get(jobRef), tx.get(costingRef)]);
+    if (!jobSnap.exists) return false;
+    const job = jobSnap.data() ?? {};
+    const costing = costingSnap.data() ?? {};
+
+    const serviceLines = ((job.lines ?? []) as { serviceId: string | null; name: string; salePriceCents: number }[]).filter(
+      (line) => line.serviceId !== null,
+    );
+    const serviceSaleCents = serviceLines.reduce((sum, line) => sum + line.salePriceCents, 0);
+    const serviceCostCents = ((costing.lines ?? []) as { costCents: number }[]).reduce((sum, line) => sum + line.costCents, 0);
+
+    const customSaleCents = input.customLines.reduce((sum, line) => sum + line.salePriceCents, 0);
+    const customCostCents = input.customLines.reduce((sum, line) => sum + line.costCents, 0);
+    const totalSaleCents = serviceSaleCents + customSaleCents + input.adjustmentCents;
+    if (totalSaleCents < 0) throw new ApiError(400, "VALIDATION", "The discount cannot make the job total negative");
+    const totalCostCents = serviceCostCents + customCostCents;
+
+    tx.update(jobRef, {
+      lines: [
+        ...serviceLines,
+        ...input.customLines.map(({ name, salePriceCents }) => ({ serviceId: null, name, salePriceCents })),
+      ],
+      customLines: input.customLines.map(({ name, salePriceCents, costCents }) => ({ name, salePriceCents, costCents })),
+      adjustmentCents: input.adjustmentCents,
+      adjustmentReason: input.adjustmentReason,
+      totalSaleCents,
+    });
+    tx.update(costingRef, { totalCostCents, totalProfitCents: totalSaleCents - totalCostCents });
+    return true;
   });
 }

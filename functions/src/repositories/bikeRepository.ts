@@ -138,6 +138,18 @@ export async function getJobCosting(db: Firestore, tenantId: string, jobId: stri
   return { id: jobId, ...costing };
 }
 
+// Admin view of the editable money on a job: quick lines with their cost, and the total adjustment.
+export async function getJobPricing(db: Firestore, tenantId: string, jobId: string) {
+  const snap = await db.doc(`tenants/${tenantId}/jobs/${jobId}`).get();
+  if (!snap.exists) return null;
+  const data = snap.data() ?? {};
+  return {
+    customLines: (data.customLines ?? []) as { name: string; salePriceCents: number; costCents: number }[],
+    adjustmentCents: (data.adjustmentCents ?? 0) as number,
+    adjustmentReason: (data.adjustmentReason ?? null) as string | null,
+  };
+}
+
 // Returns false when the job does not exist in this tenant. Only the owner-facing detail changes.
 export async function updateJobDetail(db: Firestore, tenantId: string, jobId: string, detail: string | null): Promise<boolean> {
   const ref = db.doc(`tenants/${tenantId}/jobs/${jobId}`);

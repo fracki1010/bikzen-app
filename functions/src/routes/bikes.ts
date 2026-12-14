@@ -6,6 +6,7 @@ import {
   getBike,
   getJob,
   getJobCosting,
+  getJobPricing,
   listAllBikes,
   listBikeJobs,
   updateBike,
@@ -13,7 +14,7 @@ import {
   type BikePatch,
 } from "../repositories/bikeRepository.js";
 import { getShare, regenerateShare, setShareEnabled } from "../repositories/shareRepository.js";
-import { createJob, type CustomLineInput, type UsageLine } from "../repositories/jobRepository.js";
+import { createJob, updateJobPricing, type CustomLineInput, type UsageLine } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
 import { invalid, parseDetail, parseText } from "./validation.js";
 
@@ -161,6 +162,25 @@ export function bikeRoutes(db: Firestore): Router {
 
   router.get("/bikes/:id/jobs", async (req, res) => {
     res.json(await listBikeJobs(db, res.locals.user.tenantId, String(req.params.id)));
+  });
+
+  router.get("/jobs/:id/pricing", requireAdmin, async (req, res) => {
+    const pricing = await getJobPricing(db, res.locals.user.tenantId, String(req.params.id));
+    if (!pricing) throw new ApiError(404, "NOT_FOUND", "Job not found");
+    res.json(pricing);
+  });
+
+  // Money on a registered job: quick lines and the total adjustment. Admin only, like costs.
+  router.patch("/jobs/:id/pricing", requireAdmin, async (req, res) => {
+    const body = req.body ?? {};
+    const { adjustmentCents, adjustmentReason } = parseAdjustment(body.adjustmentCents, body.adjustmentReason);
+    const found = await updateJobPricing(db, res.locals.user.tenantId, String(req.params.id), {
+      customLines: parseCustomLines(body.customLines),
+      adjustmentCents,
+      adjustmentReason,
+    });
+    if (!found) throw new ApiError(404, "NOT_FOUND", "Job not found");
+    res.status(204).end();
   });
 
   router.get("/jobs/:id/costing", requireAdmin, async (req, res) => {

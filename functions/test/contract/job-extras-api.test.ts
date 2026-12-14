@@ -145,3 +145,72 @@ describe("discount and surcharge on the job total", () => {
     expect((await call("POST", "/api/bikes/b1/jobs", "staff-t", { ...base, adjustmentCents: 10, adjustmentReason: "x".repeat(121) })).status).toBe(400);
   });
 });
+
+describe("editing pricing of a registered job", () => {
+  async function createQuickJob(): Promise<string> {
+    const res = await call("POST", "/api/bikes/b1/jobs", "staff-t", {
+      serviceIds: [],
+      date: "2026-12-14",
+      customLines: [{ name: "Cambio de cámara", salePriceCents: 3000, costCents: 1000 }],
+    });
+    expect(res.status).toBe(201);
+    return res.body.id as string;
+  }
+
+  it("admin replaces quick lines and adjustment, and totals and profit follow", async () => {
+    const id = await createQuickJob();
+    const res = await call("PATCH", `/api/jobs/${id}/pricing`, "admin-t", {
+      customLines: [
+        { name: "Cambio de cámara", salePriceCents: 3000, costCents: 1000 },
+        { name: "Centrado", salePriceCents: 1000, costCents: 200 },
+      ],
+      adjustmentCents: -500,
+      adjustmentReason: "Cliente habitual",
+    });
+    expect(res.status).toBe(204);
+
+    const job = await jobDoc(id);
+    expect(job.totalSaleCents).toBe(3500);
+    expect(job.adjustmentCents).toBe(-500);
+    expect(job.adjustmentReason).toBe("Cliente habitual");
+    expect(job.customLines).toHaveLength(2);
+    expect(job.lines.map((l: { name: string }) => l.name)).toEqual(["Cambio de cámara", "Centrado"]);
+    expect(await costingDoc(id)).toMatchObject({ totalCostCents: 1200, totalProfitCents: 2300 });
+  });
+
+  it("removing the adjustment with an empty body restores the plain total", async () => {
+    const id = await createQuickJob();
+    await call("PATCH", `/api/jobs/${id}/pricing`, "admin-t", { customLines: [{ name: "x", salePriceCents: 3000, costCents: 1000 }], adjustmentCents: -1000 });
+    const res = await call("PATCH", `/api/jobs/${id}/pricing`, "admin-t", { customLines: [{ name: "x", salePriceCents: 3000, costCents: 1000 }] });
+    expect(res.status).toBe(204);
+    expect((await jobDoc(id)).totalSaleCents).toBe(3000);
+  });
+
+  it("staff cannot edit pricing", async () => {
+    const id = await createQuickJob();
+    const res = await call("PATCH", `/api/jobs/${id}/pricing`, "staff-t", { customLines: [], adjustmentCents: 0 });
+    expect(res.status).toBe(403);
+    expect((await jobDoc(id)).totalSaleCents).toBe(3000);
+  });
+
+  it("refuses a total that would go negative and an unknown job", async () => {
+    const id = await createQuickJob();
+    const negative = await call("PATCH", `/api/jobs/${id}/pricing`, "admin-t", { customLines: [{ name: "x", salePriceCents: 1000, costCents: 0 }], adjustmentCents: -5000 });
+    expect(negative.status).toBe(400);
+    const missing = await call("PATCH", "/api/jobs/nope/pricing", "admin-t", { customLines: [], adjustmentCents: 0 });
+    expect(missing.status).toBe(404);
+  });
+
+  it("admin reads quick lines with their cost; staff cannot read pricing", async () => {
+    const id = await createQuickJob();
+    const admin = await call("GET", `/api/jobs/${id}/pricing`, "admin-t");
+    expect(admin.status).toBe(200);
+    expect(admin.body).toEqual({
+      customLines: [{ name: "Cambio de cámara", salePriceCents: 3000, costCents: 1000 }],
+      adjustmentCents: 0,
+      adjustmentReason: null,
+    });
+    expect((await call("GET", `/api/jobs/${id}/pricing`, "staff-t")).status).toBe(403);
+    expect((await call("GET", `/api/jobs/${id}`, "staff-t")).body.lines[0]).not.toHaveProperty("costCents");
+  });
+});
