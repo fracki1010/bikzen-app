@@ -11,6 +11,12 @@ const SUPPLIES = [
   { id: "pastilla", name: "Pastilla", unit: "unit", stockQuantity: 4, unitCostCents: 150, salePriceCents: null },
 ];
 
+const OPEN_CASH = {
+  session: { id: "c1", status: "open", openingCents: 1000, countedCents: null, expectedCents: null, differenceCents: null },
+  cashSalesCents: 0,
+  expectedCents: 1000,
+};
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
@@ -33,7 +39,7 @@ afterEach(() => {
 
 describe("PuestoScreen", () => {
   it("shows only supplies that have a sale price", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(SUPPLIES)));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/api/cash") ? jsonResponse(OPEN_CASH) : jsonResponse(SUPPLIES))));
     renderScreen();
 
     await screen.findByText("Cable de freno");
@@ -44,8 +50,9 @@ describe("PuestoScreen", () => {
   });
 
   it("totals the lines and sells them with the chosen payment method", async () => {
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return jsonResponse({ id: "sale-1", totalCents: 1800 + 675 }, 201);
+      if (url.includes("/api/cash")) return jsonResponse(OPEN_CASH);
       return jsonResponse(SUPPLIES);
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -77,8 +84,9 @@ describe("PuestoScreen", () => {
   it("shows the server message when the sale is refused", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === "POST") return jsonResponse({ code: "INSUFFICIENT_STOCK", message: "Not enough stock of Puño" }, 409);
+        if (url.includes("/api/cash")) return jsonResponse(OPEN_CASH);
         return jsonResponse(SUPPLIES);
       }),
     );

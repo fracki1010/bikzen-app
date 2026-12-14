@@ -40,4 +40,12 @@ describe("counter sales", () => {
     await assertFails(staff.doc("tenants/t1/sales/s2").set({ totalCents: 1 }));
     await assertFails(other.doc("tenants/t1/sales/s1").get());
   });
+
+  it("cash sessions are admin only, like sales", async () => {
+    const admin = env.authenticatedContext("admin", { tenantId: "t1", role: "admin" }).firestore();
+    const staff = env.authenticatedContext("staff", { tenantId: "t1", role: "staff" }).firestore();
+    await assertSucceeds(admin.doc("tenants/t1/cashSessions/c1").set({ status: "open" }));
+    await assertFails(staff.doc("tenants/t1/cashSessions/c1").get());
+    await assertFails(staff.doc("tenants/t1/cashSessions/c2").set({ status: "open" }));
+  });
 });

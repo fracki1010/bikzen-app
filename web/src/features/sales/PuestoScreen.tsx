@@ -4,6 +4,7 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
+import { CashPanel } from "./CashPanel";
 
 interface SupplyForSale {
   id: string;
@@ -72,6 +73,7 @@ export function PuestoScreen() {
       setQuantities({});
       setDone({ totalCents: result.totalCents });
       await queryClient.invalidateQueries({ queryKey: ["supplies"] });
+      await queryClient.invalidateQueries({ queryKey: ["cashCurrent"] });
     },
     onError: (err) => {
       setDone(null);
@@ -133,7 +135,10 @@ export function PuestoScreen() {
         </ul>
       </div>
 
-      <section aria-label="Cobro" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card lg:sticky lg:top-6">
+      <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+      <CashPanel />
+
+      <section aria-label="Cobro" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card">
         <h2 className="text-headline-sm font-semibold text-on-surface">Cobro</h2>
 
         {lines.length === 0 ? (
@@ -194,6 +199,7 @@ export function PuestoScreen() {
           {sell.isPending ? "Cobrando..." : "Cobrar"}
         </button>
       </section>
+      </div>
     </div>
   );
 }

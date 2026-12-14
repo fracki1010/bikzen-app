@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
+import { requireOpenCashSession } from "./cashRepository.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -27,6 +28,9 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
   const createdAt = new Date().toISOString();
 
   const totalCents = await db.runTransaction(async (tx) => {
+    // Sales belong to the open cash session, so none can happen while the drawer is closed.
+    const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
+
     // Read every supply first: Firestore transactions require all reads before writes.
     const reads = await Promise.all(
       input.lines.map(async (line) => ({
@@ -74,6 +78,7 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       paymentMethod: input.paymentMethod,
       lines: saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line),
       totalCents: total,
+      cashSessionId,
       createdAt,
       tenantId,
     });

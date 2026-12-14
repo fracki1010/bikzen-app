@@ -4,7 +4,9 @@ export type ApiErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INSUFFICIENT_STOCK"
-  | "DUPLICATE";
+  | "DUPLICATE"
+  | "CASH_CLOSED"
+  | "CASH_ALREADY_OPEN";
 
 // Errors that map to the public envelope { code, message }.
 export class ApiError extends Error {

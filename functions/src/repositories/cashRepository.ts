@@ -1,0 +1,115 @@
+import type { DocumentData, Firestore } from "firebase-admin/firestore";
+import { ApiError } from "../errors.js";
+
+export interface CashSession {
+  id: string;
+  status: "open" | "closed";
+  openedAt: string;
+  openingCents: number;
+  closedAt: string | null;
+  countedCents: number | null;
+  expectedCents: number | null;
+  differenceCents: number | null;
+}
+
+// Cash in the drawer when the session closes is opening + cash sales.
+// Incomes and expenses are added by the purchases slice; until then they are zero.
+export function expectedCashCents(openingCents: number, cashSalesCents: number): number {
+  return openingCents + cashSalesCents;
+}
+
+// Only one cash session may be open per company. Checked inside the transaction so two
+// simultaneous openings cannot both succeed.
+export async function openCashSession(db: Firestore, tenantId: string, openingCents: number): Promise<{ id: string }> {
+  const sessions = db.collection(`tenants/${tenantId}/cashSessions`);
+  const ref = sessions.doc();
+  await db.runTransaction(async (tx) => {
+    const open = await tx.get(sessions.where("status", "==", "open").limit(1));
+    if (!open.empty) throw new ApiError(409, "CASH_ALREADY_OPEN", "A cash session is already open");
+    tx.set(ref, {
+      status: "open",
+      openedAt: new Date().toISOString(),
+      openingCents,
+      closedAt: null,
+      countedCents: null,
+      expectedCents: null,
+      differenceCents: null,
+      tenantId,
+    });
+  });
+  return { id: ref.id };
+}
+
+// Cash sales recorded against a session. Only "cash" counts toward the drawer.
+async function cashSalesFor(db: Firestore, tenantId: string, sessionId: string, tx?: FirebaseTx): Promise<number> {
+  const query = db
+    .collection(`tenants/${tenantId}/sales`)
+    .where("cashSessionId", "==", sessionId)
+    .where("paymentMethod", "==", "cash");
+  const snap = tx ? await tx.get(query) : await query.get();
+  return snap.docs.reduce((sum, doc) => sum + (doc.data().totalCents as number), 0);
+}
+
+type FirebaseTx = Parameters<Parameters<Firestore["runTransaction"]>[0]>[0];
+
+export async function currentCashSession(
+  db: Firestore,
+  tenantId: string,
+): Promise<{ session: CashSession; cashSalesCents: number; expectedCents: number } | null> {
+  const open = await db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1).get();
+  if (open.empty) return null;
+  const doc = open.docs[0];
+  if (!doc) return null;
+  const data = doc.data();
+  const cashSalesCents = await cashSalesFor(db, tenantId, doc.id);
+  return {
+    session: toSession(doc.id, data),
+    cashSalesCents,
+    expectedCents: expectedCashCents(data.openingCents as number, cashSalesCents),
+  };
+}
+
+// Closes the open session with the amount actually counted. The difference is counted minus expected.
+export async function closeCashSession(db: Firestore, tenantId: string, countedCents: number): Promise<CashSession> {
+  const sessions = db.collection(`tenants/${tenantId}/cashSessions`);
+  return db.runTransaction(async (tx) => {
+    const open = await tx.get(sessions.where("status", "==", "open").limit(1));
+    if (open.empty) throw new ApiError(409, "CASH_CLOSED", "There is no open cash session");
+    const doc = open.docs[0];
+    if (!doc) throw new ApiError(409, "CASH_CLOSED", "There is no open cash session");
+    const data = doc.data();
+    const cashSalesCents = await cashSalesFor(db, tenantId, doc.id, tx);
+    const expectedCents = expectedCashCents(data.openingCents as number, cashSalesCents);
+    const closedAt = new Date().toISOString();
+    const patch = {
+      status: "closed" as const,
+      closedAt,
+      countedCents,
+      expectedCents,
+      differenceCents: countedCents - expectedCents,
+    };
+    tx.update(doc.ref, patch);
+    return toSession(doc.id, { ...data, ...patch });
+  });
+}
+
+export async function requireOpenCashSession(tx: FirebaseTx, db: Firestore, tenantId: string): Promise<string> {
+  const open = await tx.get(db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1));
+  if (open.empty) throw new ApiError(409, "CASH_CLOSED", "Open the cash session before selling");
+  const doc = open.docs[0];
+  if (!doc) throw new ApiError(409, "CASH_CLOSED", "Open the cash session before selling");
+  return doc.id;
+}
+
+function toSession(id: string, data: DocumentData): CashSession {
+  return {
+    id,
+    status: data.status,
+    openedAt: data.openedAt,
+    openingCents: data.openingCents,
+    closedAt: data.closedAt ?? null,
+    countedCents: data.countedCents ?? null,
+    expectedCents: data.expectedCents ?? null,
+    differenceCents: data.differenceCents ?? null,
+  };
+}

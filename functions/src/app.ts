@@ -8,6 +8,7 @@ import { bikeRoutes } from "./routes/bikes.js";
 import { publicShareRoutes } from "./routes/publicShare.js";
 import { superadminRoutes } from "./routes/superadmin.js";
 import { salesRoutes } from "./routes/sales.js";
+import { cashRoutes } from "./routes/cash.js";
 import { requireSuperadmin } from "./routes/guards.js";
 import { isTenantActive, type TenantAuth } from "./repositories/tenantRepository.js";
 
@@ -82,6 +83,7 @@ export function createApp(deps: AppDeps) {
     customerRoutes(deps.db),
     bikeRoutes(deps.db),
     salesRoutes(deps.db),
+    cashRoutes(deps.db),
   );
 
   // Public error envelope: { code, message }. Unknown errors never leak details.

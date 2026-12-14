@@ -64,6 +64,9 @@ beforeEach(async () => {
   cable = await createSupply(db, T, { name: "Cable de freno", unit: "unit", unitCostCents: 300, stockQuantity: 5, salePriceCents: 900 });
   grip = await createSupply(db, T, { name: "Puño", unit: "unit", unitCostCents: 200, stockQuantity: 2.5, salePriceCents: 450 });
   unpriced = await createSupply(db, T, { name: "Pastilla", unit: "unit", unitCostCents: 150, stockQuantity: 4 });
+  // Sales need an open cash session; each test starts with one open.
+  const opened = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+  expect(opened.status).toBe(201);
 });
 
 describe("counter sales", () => {
@@ -134,6 +137,17 @@ describe("counter sales", () => {
       ],
     });
     expect(repeated.status).toBe(400);
+  });
+
+  it("refuses a sale while the cash session is closed", async () => {
+    await db.doc(`tenants/${T}/cashSessions/${(await db.collection(`tenants/${T}/cashSessions`).get()).docs[0]!.id}`).update({ status: "closed" });
+    const res = await call("POST", "/api/sales", "admin-t", {
+      paymentMethod: "cash",
+      lines: [{ supplyId: cable, quantity: 1 }],
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CASH_CLOSED");
+    expect(await stockOf(cable)).toBe(5);
   });
 
   it("refuses staff: the counter is admin only", async () => {

@@ -68,6 +68,11 @@ service cloud.firestore {
         allow read, write: if isAdmin(tenantId);
       }
 
+      // Cash sessions (caja): admin only, written by the backend.
+      match /cashSessions/{sessionId} {
+        allow read, write: if isAdmin(tenantId);
+      }
+
       // Job cost and profit snapshot: admin only.
       match /jobCosting/{jobId} {
         allow read, write: if isAdmin(tenantId);
