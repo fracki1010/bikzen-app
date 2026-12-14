@@ -18,6 +18,12 @@ service cloud.firestore {
       return inTenant(tenantId) && request.auth.token.role == 'admin';
     }
 
+    // Company registry (tenants/{id} itself): superadmin only, through the backend.
+    // No client read or write; the Admin SDK used by the functions bypasses rules.
+    match /tenants/{tenantId} {
+      allow read, write: if false;
+    }
+
     match /tenants/{tenantId} {
 
       // Services: staff and admin read the catalog; only admin writes

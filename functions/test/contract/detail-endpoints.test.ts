@@ -6,6 +6,7 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { createApp, type AuthUser } from "../../src/app";
 import { createService } from "../../src/repositories/serviceRepository";
 import { createSupply } from "../../src/repositories/supplyRepository";
+import { fakeTenantAuth } from "../support/fakeTenantAuth";
 
 // Own emulator project so parallel suites never clear each other's data.
 const T1 = "t-detail";
@@ -55,7 +56,7 @@ async function resetTenants() {
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-detail" });
   db = getFirestore();
-  server = createApp({ db, verifyToken }).listen(0);
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth() }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
   base = `http://127.0.0.1:${port}`;

@@ -10,11 +10,17 @@ import {
 } from "firebase/auth";
 import { setTokenProvider } from "./api";
 
-export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
+export type Session =
+  | { status: "loading" }
+  | { status: "signed-out" }
+  // Platform superadmin: manages companies only, never a shop.
+  | { status: "platform" }
+  | { status: "signed-in"; role: "admin" | "staff" };
 
-// Role comes from the custom claims set by the backend; the client never chooses it.
-export function sessionFromClaims(claims: { role?: unknown; tenantId?: unknown } | null): Session {
+// Role and superadmin come from the custom claims set by the backend; the client never chooses them.
+export function sessionFromClaims(claims: { role?: unknown; tenantId?: unknown; superadmin?: unknown } | null): Session {
   if (!claims) return { status: "signed-out" };
+  if (claims.superadmin === true) return { status: "platform" };
   const { role, tenantId } = claims;
   if (typeof tenantId !== "string" || (role !== "admin" && role !== "staff")) return { status: "signed-out" };
   return { status: "signed-in", role };
@@ -72,7 +78,7 @@ export function useSession(): Session {
       }
       setTokenProvider(() => user.getIdToken());
       const result = await user.getIdTokenResult();
-      setSession(sessionFromClaims(result.claims as { role?: unknown; tenantId?: unknown }));
+      setSession(sessionFromClaims(result.claims as { role?: unknown; tenantId?: unknown; superadmin?: unknown }));
     });
   }, []);
 

@@ -8,3 +8,11 @@ export function requireAdmin(_req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+export function requireSuperadmin(_req: Request, res: Response, next: NextFunction) {
+  if (res.locals.user?.superadmin !== true) {
+    next(new ApiError(403, "FORBIDDEN", "Superadmin role required"));
+    return;
+  }
+  next();
+}

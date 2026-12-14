@@ -107,6 +107,20 @@ describe("app shell", () => {
     expect(screen.queryByText(/Elegí un cliente de la lista/)).toBeNull();
   });
 
+  it("platform superadmin gets only the Empresas screen; shop admins never see it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200, headers: { "content-type": "application/json" } })));
+    renderApp({ status: "platform" }, "/catalog");
+    expect(await screen.findByRole("heading", { name: "Empresas" })).toBeTruthy();
+    expect(screen.getByText("Superadmin")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Catálogo" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Navegación principal" })).toBeNull();
+    cleanup();
+
+    renderApp({ status: "signed-in", role: "admin" }, "/catalog");
+    expect(screen.queryByRole("link", { name: "Empresas" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Empresas" })).toBeNull();
+  });
+
   it("admin can open the stock route directly", async () => {
     renderApp({ status: "signed-in", role: "admin" }, "/stock");
     expect(await screen.findByRole("heading", { name: "Stock" })).toBeTruthy();

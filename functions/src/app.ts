@@ -6,16 +6,23 @@ import { supplyRoutes } from "./routes/supplies.js";
 import { customerRoutes } from "./routes/customers.js";
 import { bikeRoutes } from "./routes/bikes.js";
 import { publicShareRoutes } from "./routes/publicShare.js";
+import { superadminRoutes } from "./routes/superadmin.js";
+import { requireSuperadmin } from "./routes/guards.js";
+import type { TenantAuth } from "./repositories/tenantRepository.js";
 
+// A shop member has tenantId and role. A platform superadmin has superadmin and may have neither.
 export interface AuthUser {
   uid: string;
-  tenantId: string;
-  role: "admin" | "staff";
+  tenantId?: string;
+  role?: "admin" | "staff";
+  superadmin?: boolean;
 }
 
 export interface AppDeps {
   db: Firestore;
-  // Resolves a bearer token to a user with tenantId and role from custom claims.
+  // Firebase Auth admin operations, used to create the first admin of a new company.
+  auth: TenantAuth;
+  // Resolves a bearer token to a user from custom claims.
   // Returns null when the token is missing or invalid.
   verifyToken: (token: string) => Promise<AuthUser | null>;
 }
@@ -34,6 +41,16 @@ function authenticate(verifyToken: AppDeps["verifyToken"]) {
   };
 }
 
+// Shop routes need a member of a company; a superadmin-only account is refused here.
+function requireShopMember(_req: Request, res: Response, next: NextFunction) {
+  const user = res.locals.user as AuthUser;
+  if (!user.tenantId || !user.role) {
+    next(new ApiError(403, "FORBIDDEN", "Shop member required"));
+    return;
+  }
+  next();
+}
+
 export function createApp(deps: AppDeps) {
   const app = express();
   app.use(express.json());
@@ -43,7 +60,21 @@ export function createApp(deps: AppDeps) {
   });
 
   app.use("/api", publicShareRoutes(deps.db));
-  app.use("/api", authenticate(deps.verifyToken), serviceRoutes(deps.db), supplyRoutes(deps.db), customerRoutes(deps.db), bikeRoutes(deps.db));
+  app.use(
+    "/api/superadmin",
+    authenticate(deps.verifyToken),
+    requireSuperadmin,
+    superadminRoutes(deps.db, deps.auth),
+  );
+  app.use(
+    "/api",
+    authenticate(deps.verifyToken),
+    requireShopMember,
+    serviceRoutes(deps.db),
+    supplyRoutes(deps.db),
+    customerRoutes(deps.db),
+    bikeRoutes(deps.db),
+  );
 
   // Public error envelope: { code, message }. Unknown errors never leak details.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

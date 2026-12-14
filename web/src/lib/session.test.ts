@@ -18,4 +18,12 @@ describe("sessionFromClaims", () => {
     expect(sessionFromClaims({ role: "admin" })).toEqual({ status: "signed-out" });
     expect(sessionFromClaims({ role: "owner", tenantId: "t1" })).toEqual({ status: "signed-out" });
   });
+
+  it("maps a superadmin token to the platform session, without any shop", () => {
+    expect(sessionFromClaims({ superadmin: true })).toEqual({ status: "platform" });
+  });
+
+  it("ignores a superadmin claim that is not exactly true", () => {
+    expect(sessionFromClaims({ superadmin: "yes" })).toEqual({ status: "signed-out" });
+  });
 });

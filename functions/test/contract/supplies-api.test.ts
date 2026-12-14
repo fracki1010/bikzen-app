@@ -5,6 +5,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { createApp, type AuthUser } from "../../src/app";
 import { createSupply } from "../../src/repositories/supplyRepository";
+import { fakeTenantAuth } from "../support/fakeTenantAuth";
 
 // Emulator project separate from the other suites.
 const T1 = "t-supplies";
@@ -43,7 +44,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-supplies" });
   db = getFirestore();
-  server = createApp({ db, verifyToken }).listen(0);
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth() }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
   base = `http://127.0.0.1:${port}`;

@@ -15,8 +15,13 @@ import { EditBikePage, NewBikePage } from "./features/customers/BikeForms";
 import { EditServicePage, NewServicePage } from "./features/catalog/NewServicePage";
 import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { EmpresasScreen } from "./features/superadmin/EmpresasScreen";
 
-export type Session = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; role: "admin" | "staff" };
+export type Session =
+  | { status: "loading" }
+  | { status: "signed-out" }
+  | { status: "platform" }
+  | { status: "signed-in"; role: "admin" | "staff" };
 
 type Section = "catalog" | "customers" | "bikes" | "stock";
 
@@ -148,7 +153,71 @@ export function App({
     );
   }
 
+  if (session.status === "platform") {
+    return <PlatformShell onSignOut={onSignOut} />;
+  }
+
   return <SignedInShell role={session.role} onSignOut={onSignOut} />;
+}
+
+// Platform superadmin: a separate shell with company management only, no shop screens.
+function PlatformShell({ onSignOut }: { onSignOut?: () => Promise<void> }) {
+  return (
+    <main className="min-h-dvh pb-10 text-on-surface lg:pl-60">
+      <aside
+        aria-label="Navegación lateral"
+        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:gap-1 lg:border-r lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:px-3 lg:py-6"
+      >
+        <div className="mb-6 flex items-center gap-2.5 px-3">
+          <img src="/bikzen-logo.svg" alt="" className="size-8" />
+          <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
+        </div>
+        <NavLink
+          to="/empresas"
+          className="flex min-h-11 items-center gap-3 rounded-xl bg-primary-container px-3 py-2 text-label-lg font-semibold text-on-primary-container"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">domain</span>
+          Empresas
+        </NavLink>
+        {onSignOut && (
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="mt-auto flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-label-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">logout</span>
+            Cerrar sesión
+          </button>
+        )}
+      </aside>
+
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-surface/85 px-4 py-2 backdrop-blur-md lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <img src="/bikzen-logo.svg" alt="" className="size-8" />
+          <span className="text-headline-sm font-bold tracking-tight">Bikzen</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-secondary-container px-2.5 py-0.5 text-label-md text-on-secondary-container">Superadmin</span>
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="min-h-11 rounded-lg px-3 text-label-lg text-on-surface-variant hover:bg-surface-container"
+            >
+              Salir
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto lg:max-w-5xl">
+        <Routes>
+          <Route path="/empresas" element={<EmpresasScreen />} />
+          <Route path="*" element={<Navigate to="/empresas" replace />} />
+        </Routes>
+      </div>
+    </main>
+  );
 }
 
 function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut?: () => Promise<void> }) {
