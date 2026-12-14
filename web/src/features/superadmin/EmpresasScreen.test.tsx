@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { EmpresasScreen } from "./EmpresasScreen";
 
 const TENANTS = [
-  { id: "taller-central", name: "Taller Central", adminName: "Martín", adminEmail: "martin@taller.test", createdAt: "2026-12-01T10:00:00.000Z" },
+  { id: "taller-central", name: "Taller Central", adminName: "Martín", adminEmail: "martin@taller.test", active: true, createdAt: "2026-12-01T10:00:00.000Z" },
 ];
 
 function jsonResponse(body: unknown, status = 200) {
@@ -79,6 +79,64 @@ describe("EmpresasScreen", () => {
 
     expect(await screen.findByText("Usá 3 a 40 letras minúsculas, números o guiones.")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it("edits the name and the admin name; the identifier and email stay locked", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      _init?.method === "PATCH" ? new Response(null, { status: 204 }) : jsonResponse(TENANTS),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await screen.findByText("Taller Central");
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect((screen.getByLabelText("Identificador") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Email del administrador") as HTMLInputElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Taller Central Norte" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+      expect(patch?.[0]).toBe("/api/superadmin/tenants/taller-central");
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ name: "Taller Central Norte", adminName: "Martín" });
+    });
+  });
+
+  it("deactivates a company after confirmation and shows it as inactive", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      _init?.method === "PATCH" ? new Response(null, { status: 204 }) : jsonResponse(TENANTS),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    renderScreen();
+    await screen.findByText("Taller Central");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desactivar" }));
+
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ active: false });
+    });
+  });
+
+  it("does nothing when the deactivation is not confirmed", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => jsonResponse(TENANTS));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    renderScreen();
+    await screen.findByText("Taller Central");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desactivar" }));
+
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+  });
+
+  it("shows an inactive company with a Reactivar action", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse([{ ...TENANTS[0], active: false }])));
+    renderScreen();
+    expect(await screen.findByText("Inactiva")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reactivar" })).toBeTruthy();
   });
 
   it("shows the server message when the identifier is already taken", async () => {

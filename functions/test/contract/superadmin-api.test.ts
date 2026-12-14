@@ -14,7 +14,7 @@ const USERS: Record<string, AuthUser> = {
   "staff-shop": { uid: "u-staff-shop", tenantId: "t-shop", role: "staff" },
 };
 
-const SLUGS = ["alta-nueva", "alta-doble", "t-shop-legacy", "alta-mail"];
+const SLUGS = ["alta-nueva", "alta-doble", "t-shop-legacy", "alta-mail", "t-shop"];
 
 let db: Firestore;
 let server: Server;
@@ -145,6 +145,57 @@ describe("superadmin tenant API", () => {
 
     const badEmail = await call("POST", "/api/superadmin/tenants", "superadmin", { ...validBody, adminEmail: "no-es-mail" });
     expect(badEmail.status).toBe(400);
+  });
+});
+
+describe("superadmin company edits", () => {
+  it("edits the name and the admin name, and keeps the identifier and email", async () => {
+    await call("POST", "/api/superadmin/tenants", "superadmin", validBody);
+    const res = await call("PATCH", "/api/superadmin/tenants/alta-nueva", "superadmin", { name: "Taller Central 2" });
+    expect(res.status).toBe(204);
+
+    const list = await call("GET", "/api/superadmin/tenants", "superadmin");
+    const row = list.body.find((t: { id: string }) => t.id === "alta-nueva");
+    expect(row.name).toBe("Taller Central 2");
+    expect(row.adminEmail).toBe("martin@taller.test");
+    expect(row.active).toBe(true);
+  });
+
+  it("deactivates a company: its shop API is refused until it is reactivated", async () => {
+    await db.doc("tenants/t-shop").set({ name: "Shop", adminName: "Ana", adminEmail: "ana@shop.test", active: true, createdAt: "2026-12-01T00:00:00.000Z" });
+
+    expect((await call("GET", "/api/customers", "admin-shop")).status).toBe(200);
+
+    const off = await call("PATCH", "/api/superadmin/tenants/t-shop", "superadmin", { active: false });
+    expect(off.status).toBe(204);
+    const blocked = await call("GET", "/api/customers", "admin-shop");
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.message).toBe("Company is inactive");
+
+    const list = await call("GET", "/api/superadmin/tenants", "superadmin");
+    expect(list.body.find((t: { id: string }) => t.id === "t-shop").active).toBe(false);
+
+    expect((await call("PATCH", "/api/superadmin/tenants/t-shop", "superadmin", { active: true })).status).toBe(204);
+    expect((await call("GET", "/api/customers", "admin-shop")).status).toBe(200);
+  });
+
+  it("refuses an empty patch, a non-boolean active and an unknown company", async () => {
+    await call("POST", "/api/superadmin/tenants", "superadmin", validBody);
+
+    const empty = await call("PATCH", "/api/superadmin/tenants/alta-nueva", "superadmin", {});
+    expect(empty.status).toBe(400);
+
+    const badActive = await call("PATCH", "/api/superadmin/tenants/alta-nueva", "superadmin", { active: "no" });
+    expect(badActive.status).toBe(400);
+
+    const missing = await call("PATCH", "/api/superadmin/tenants/no-existe", "superadmin", { name: "X" });
+    expect(missing.status).toBe(404);
+    expect(missing.body.code).toBe("NOT_FOUND");
+  });
+
+  it("refuses edits from a shop admin", async () => {
+    await call("POST", "/api/superadmin/tenants", "superadmin", validBody);
+    expect((await call("PATCH", "/api/superadmin/tenants/alta-nueva", "admin-shop", { name: "X" })).status).toBe(403);
   });
 });
 

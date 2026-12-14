@@ -3,8 +3,10 @@ import type { Firestore } from "firebase-admin/firestore";
 import {
   createTenant,
   listTenants,
+  updateTenant,
   type TenantAuth,
   type TenantInput,
+  type TenantPatch,
 } from "../repositories/tenantRepository.js";
 import { invalid, parseText } from "./validation.js";
 
@@ -25,6 +27,18 @@ function parseTenant(body: Record<string, unknown>): TenantInput {
   };
 }
 
+function parseTenantPatch(body: Record<string, unknown>): TenantPatch {
+  const patch: TenantPatch = {};
+  if (body.name !== undefined) patch.name = parseText(body.name, "name", true) as string;
+  if (body.adminName !== undefined) patch.adminName = parseText(body.adminName, "adminName", true) as string;
+  if (body.active !== undefined) {
+    if (typeof body.active !== "boolean") invalid("active must be a boolean");
+    patch.active = body.active;
+  }
+  if (Object.keys(patch).length === 0) invalid("send at least one of name, adminName or active");
+  return patch;
+}
+
 // Mounted under /api/superadmin, which already requires a superadmin token.
 export function superadminRoutes(db: Firestore, auth: TenantAuth): Router {
   const router = Router();
@@ -36,6 +50,11 @@ export function superadminRoutes(db: Firestore, auth: TenantAuth): Router {
   router.post("/tenants", async (req, res) => {
     const created = await createTenant(db, auth, parseTenant(req.body ?? {}));
     res.status(201).json(created);
+  });
+
+  router.patch("/tenants/:id", async (req, res) => {
+    await updateTenant(db, String(req.params.id), parseTenantPatch(req.body ?? {}));
+    res.status(204).end();
   });
 
   return router;

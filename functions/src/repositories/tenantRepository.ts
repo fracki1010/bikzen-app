@@ -16,7 +16,14 @@ export interface TenantSummary {
   name: string;
   adminName: string;
   adminEmail: string;
+  active: boolean;
   createdAt: string;
+}
+
+export interface TenantPatch {
+  name?: string;
+  adminName?: string;
+  active?: boolean;
 }
 
 export interface CreatedTenant {
@@ -38,8 +45,26 @@ async function isSlugTaken(db: Firestore, slug: string): Promise<boolean> {
 export async function listTenants(db: Firestore): Promise<TenantSummary[]> {
   const snap = await registry(db).get();
   return snap.docs
-    .map((doc) => ({ id: doc.id, ...(doc.data() as Omit<TenantSummary, "id">) }))
+    .map((doc) => {
+      const data = doc.data() as Omit<TenantSummary, "id" | "active"> & { active?: boolean };
+      // Registry docs without the flag are active: only an explicit false deactivates a company.
+      return { id: doc.id, ...data, active: data.active !== false };
+    })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+// Editable fields only. The identifier (slug) and the admin's email are not changed here:
+// the slug keys all the company's data, and the email is the login of the admin account.
+export async function updateTenant(db: Firestore, slug: string, patch: TenantPatch): Promise<void> {
+  const ref = registry(db).doc(slug);
+  if (!(await ref.get()).exists) throw new ApiError(404, "NOT_FOUND", "Company not found");
+  await ref.update({ ...patch, updatedAt: new Date().toISOString() });
+}
+
+// Companies that are inactive lose shop access; a missing registry doc (older companies) stays active.
+export async function isTenantActive(db: Firestore, slug: string): Promise<boolean> {
+  const snap = await registry(db).doc(slug).get();
+  return !snap.exists || snap.data()?.active !== false;
 }
 
 // Creates the company, then its first admin, then a password setup link for that admin.

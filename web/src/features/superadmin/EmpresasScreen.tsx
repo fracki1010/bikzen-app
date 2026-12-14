@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiJson, ApiRequestError } from "../../lib/api";
+import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { LoadingState } from "../../components/LoadingState";
 
 export interface TenantSummary {
@@ -8,6 +8,7 @@ export interface TenantSummary {
   name: string;
   adminName: string;
   adminEmail: string;
+  active: boolean;
   createdAt: string;
 }
 
@@ -17,7 +18,7 @@ interface CreatedTenant {
 }
 
 const FIELD =
-  "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+  "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,10 +32,23 @@ interface Draft {
 
 const EMPTY: Draft = { name: "", slug: "", adminName: "", adminEmail: "" };
 
+// PATCH answers 204 with no body, so apiJson cannot be used: check the status here.
+async function patchTenant(id: string, body: Record<string, unknown>): Promise<void> {
+  const response = await apiFetch(`/api/superadmin/tenants/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+    throw new ApiRequestError(response.status, error?.code ?? "UNKNOWN", error?.message ?? "No se pudo guardar la empresa.");
+  }
+}
+
 // Platform screen for superadmin only. The backend enforces it; this screen just renders it.
 export function EmpresasScreen() {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<TenantSummary | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -45,20 +59,67 @@ export function EmpresasScreen() {
     queryFn: () => apiJson<TenantSummary[]>("/api/superadmin/tenants"),
   });
 
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["tenants"] });
+
   const create = useMutation({
     mutationFn: (body: Draft) =>
       apiJson<CreatedTenant>("/api/superadmin/tenants", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: async (result, body) => {
-      await queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      await refresh();
       setCreated({ name: body.name, link: result.passwordSetupLink });
-      setDraft(EMPTY);
-      setCreating(false);
-      setServerError(null);
+      closeForm();
     },
     onError: (err) => {
       setServerError(err instanceof ApiRequestError ? err.message : "No se pudo crear la empresa.");
     },
   });
+
+  const edit = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => patchTenant(id, body),
+    onSuccess: async () => {
+      await refresh();
+      closeForm();
+    },
+    onError: (err) => {
+      setServerError(err instanceof ApiRequestError ? err.message : "No se pudo guardar la empresa.");
+    },
+  });
+
+  const toggle = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) => patchTenant(id, { active }),
+    onSuccess: refresh,
+  });
+
+  function closeForm() {
+    setCreating(false);
+    setEditing(null);
+    setDraft(EMPTY);
+    setErrors({});
+    setServerError(null);
+  }
+
+  function startEdit(tenant: TenantSummary) {
+    setCreated(null);
+    setCreating(false);
+    setEditing(tenant);
+    setDraft({ name: tenant.name, slug: tenant.id, adminName: tenant.adminName, adminEmail: tenant.adminEmail });
+    setErrors({});
+    setServerError(null);
+  }
+
+  function startCreate() {
+    setEditing(null);
+    setDraft(EMPTY);
+    setErrors({});
+    setServerError(null);
+    setCreated(null);
+    setCreating((open) => !open);
+  }
+
+  function toggleActive(tenant: TenantSummary) {
+    if (tenant.active && !window.confirm(`¿Desactivar ${tenant.name}? Su tienda deja de funcionar hasta que la reactives.`)) return;
+    toggle.mutate({ id: tenant.id, active: !tenant.active });
+  }
 
   function update(field: keyof Draft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -68,13 +129,21 @@ export function EmpresasScreen() {
     event.preventDefault();
     const next: Partial<Record<keyof Draft, string>> = {
       name: draft.name.trim() === "" ? "Ingresá el nombre de la empresa." : undefined,
-      slug: SLUG.test(draft.slug) ? undefined : "Usá 3 a 40 letras minúsculas, números o guiones.",
+      slug: editing || SLUG.test(draft.slug) ? undefined : "Usá 3 a 40 letras minúsculas, números o guiones.",
       adminName: draft.adminName.trim() === "" ? "Ingresá el nombre del administrador." : undefined,
-      adminEmail: EMAIL.test(draft.adminEmail.trim()) ? undefined : "Ingresá un email válido.",
+      adminEmail: editing || EMAIL.test(draft.adminEmail.trim()) ? undefined : "Ingresá un email válido.",
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
     setServerError(null);
+
+    if (editing) {
+      edit.mutate({
+        id: editing.id,
+        body: { name: draft.name.trim(), adminName: draft.adminName.trim() },
+      });
+      return;
+    }
     create.mutate({
       name: draft.name.trim(),
       slug: draft.slug,
@@ -83,7 +152,8 @@ export function EmpresasScreen() {
     });
   }
 
-  const formOpen = creating || tenants.data?.length === 0;
+  const formOpen = creating || editing !== null || tenants.data?.length === 0;
+  const saving = create.isPending || edit.isPending;
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -91,7 +161,7 @@ export function EmpresasScreen() {
         <h1 className="text-headline-lg text-on-surface">Empresas</h1>
         <button
           type="button"
-          onClick={() => setCreating((open) => !open)}
+          onClick={startCreate}
           className="min-h-11 rounded-lg bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95 lg:hidden"
         >
           {creating ? "Cerrar" : "Nueva empresa"}
@@ -122,25 +192,37 @@ export function EmpresasScreen() {
       <form
         onSubmit={onSubmit}
         noValidate
-        aria-label="Nueva empresa"
+        aria-label={editing ? "Editar empresa" : "Nueva empresa"}
         className={`${formOpen ? "flex" : "hidden"} order-first flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card lg:order-none lg:flex`}
       >
-        <h2 className="text-headline-sm text-on-surface">Nueva empresa</h2>
+        <h2 className="text-headline-sm text-on-surface">{editing ? "Editar empresa" : "Nueva empresa"}</h2>
         <Field id="empresa-nombre" label="Nombre de la empresa" value={draft.name} error={errors.name} onChange={(v) => update("name", v)} />
         <Field
           id="empresa-slug"
           label="Identificador"
-          hint="Letras minúsculas, números y guiones. Es único y no se puede cambiar."
+          hint={editing ? "No se puede cambiar: es la clave de todos los datos de la empresa." : "Letras minúsculas, números y guiones. Es único y no se puede cambiar."}
           placeholder="taller-central"
           value={draft.slug}
           error={errors.slug}
+          disabled={editing !== null}
           onChange={(v) => update("slug", v.toLowerCase())}
         />
         <Field id="admin-nombre" label="Nombre del administrador" value={draft.adminName} error={errors.adminName} onChange={(v) => update("adminName", v)} />
-        <Field id="admin-email" label="Email del administrador" type="email" value={draft.adminEmail} error={errors.adminEmail} onChange={(v) => update("adminEmail", v)} />
-        <p className="text-body-sm text-on-surface-variant">
-          Al crear la empresa se genera un link para que el administrador defina su contraseña.
-        </p>
+        <Field
+          id="admin-email"
+          label="Email del administrador"
+          type="email"
+          hint={editing ? "Es el login del administrador, no se cambia desde aquí." : undefined}
+          value={draft.adminEmail}
+          error={errors.adminEmail}
+          disabled={editing !== null}
+          onChange={(v) => update("adminEmail", v)}
+        />
+        {!editing && (
+          <p className="text-body-sm text-on-surface-variant">
+            Al crear la empresa se genera un link para que el administrador defina su contraseña.
+          </p>
+        )}
         {serverError && (
           <p role="alert" className="text-body-sm text-error">
             {serverError}
@@ -149,21 +231,17 @@ export function EmpresasScreen() {
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={() => {
-              setCreating(false);
-              setErrors({});
-              setServerError(null);
-            }}
+            onClick={closeForm}
             className="min-h-11 rounded-lg px-4 text-label-lg text-on-surface-variant hover:bg-surface-container"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={create.isPending}
+            disabled={saving}
             className="min-h-11 rounded-lg bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95 disabled:opacity-60"
           >
-            {create.isPending ? "Creando..." : "Crear empresa"}
+            {saving ? "Guardando..." : editing ? "Guardar cambios" : "Crear empresa"}
           </button>
         </div>
       </form>
@@ -181,14 +259,37 @@ export function EmpresasScreen() {
         {tenants.data?.map((tenant) => (
           <article
             key={tenant.id}
-            className="flex flex-col gap-1 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+            className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-body-lg font-semibold text-on-surface">{tenant.name}</h3>
-              <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-label-md text-on-primary-container">Activa</span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-label-md ${
+                  tenant.active ? "bg-primary-container text-on-primary-container" : "bg-surface-container-high text-on-surface-variant"
+                }`}
+              >
+                {tenant.active ? "Activa" : "Inactiva"}
+              </span>
             </div>
             <p className="font-mono text-body-sm text-on-surface-variant">{tenant.id}</p>
             <p className="text-body-sm text-on-surface-variant">Admin: {tenant.adminEmail}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => startEdit(tenant)}
+                className="min-h-11 rounded-lg px-3 text-label-lg text-primary hover:bg-surface-container"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleActive(tenant)}
+                disabled={toggle.isPending}
+                className="min-h-11 rounded-lg px-3 text-label-lg text-on-surface-variant hover:bg-surface-container disabled:opacity-60"
+              >
+                {tenant.active ? "Desactivar" : "Reactivar"}
+              </button>
+            </div>
           </article>
         ))}
       </section>
@@ -205,6 +306,7 @@ function Field({
   hint,
   placeholder,
   type = "text",
+  disabled = false,
 }: {
   id: string;
   label: string;
@@ -214,6 +316,7 @@ function Field({
   hint?: string;
   placeholder?: string;
   type?: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -225,6 +328,7 @@ function Field({
         type={type}
         value={value}
         placeholder={placeholder}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}

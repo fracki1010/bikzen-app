@@ -8,7 +8,7 @@ import { bikeRoutes } from "./routes/bikes.js";
 import { publicShareRoutes } from "./routes/publicShare.js";
 import { superadminRoutes } from "./routes/superadmin.js";
 import { requireSuperadmin } from "./routes/guards.js";
-import type { TenantAuth } from "./repositories/tenantRepository.js";
+import { isTenantActive, type TenantAuth } from "./repositories/tenantRepository.js";
 
 // A shop member has tenantId and role. A platform superadmin has superadmin and may have neither.
 export interface AuthUser {
@@ -41,14 +41,20 @@ function authenticate(verifyToken: AppDeps["verifyToken"]) {
   };
 }
 
-// Shop routes need a member of a company; a superadmin-only account is refused here.
-function requireShopMember(_req: Request, res: Response, next: NextFunction) {
-  const user = res.locals.user as AuthUser;
-  if (!user.tenantId || !user.role) {
-    next(new ApiError(403, "FORBIDDEN", "Shop member required"));
-    return;
-  }
-  next();
+// Shop routes need a member of an active company; a superadmin-only account is refused here.
+function requireShopMember(db: Firestore) {
+  return async (_req: Request, res: Response, next: NextFunction) => {
+    const user = res.locals.user as AuthUser;
+    if (!user.tenantId || !user.role) {
+      next(new ApiError(403, "FORBIDDEN", "Shop member required"));
+      return;
+    }
+    if (!(await isTenantActive(db, user.tenantId))) {
+      next(new ApiError(403, "FORBIDDEN", "Company is inactive"));
+      return;
+    }
+    next();
+  };
 }
 
 export function createApp(deps: AppDeps) {
@@ -69,7 +75,7 @@ export function createApp(deps: AppDeps) {
   app.use(
     "/api",
     authenticate(deps.verifyToken),
-    requireShopMember,
+    requireShopMember(deps.db),
     serviceRoutes(deps.db),
     supplyRoutes(deps.db),
     customerRoutes(deps.db),
