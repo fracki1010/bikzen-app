@@ -6,6 +6,7 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { createApp, type AuthUser } from "../../src/app";
 import { createSupply } from "../../src/repositories/supplyRepository";
 import { fakeTenantAuth } from "../support/fakeTenantAuth";
+import { fakePhotoStorage } from "../support/fakePhotoStorage";
 
 const T = "t-cash";
 
@@ -37,7 +38,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-cash" });
   db = getFirestore();
-  server = createApp({ db, verifyToken, auth: fakeTenantAuth() }).listen(0);
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth(), photos: fakePhotoStorage() }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
   base = `http://127.0.0.1:${port}`;

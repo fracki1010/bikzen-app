@@ -50,4 +50,15 @@ describe("counter sales", () => {
     await assertSucceeds(admin.doc("tenants/t1/cashMovements/m1").set({ amountCents: 100 }));
     await assertFails(staff.doc("tenants/t1/cashMovements/m1").get());
   });
+
+  it("photo records are readable by the company and never writable by clients", async () => {
+    const staff = env.authenticatedContext("staff", { tenantId: "t1", role: "staff" }).firestore();
+    const other = env.authenticatedContext("other", { tenantId: "t2", role: "admin" }).firestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("tenants/t1/photos/p1").set({ publicId: "bikzen/t1/p1" });
+    });
+    await assertSucceeds(staff.doc("tenants/t1/photos/p1").get());
+    await assertFails(other.doc("tenants/t1/photos/p1").get());
+    await assertFails(staff.doc("tenants/t1/photos/p2").set({ publicId: "bikzen/t1/p2" }));
+  });
 });

@@ -73,6 +73,12 @@ service cloud.firestore {
         allow read, write: if isAdmin(tenantId);
       }
 
+      // Photo records: the company reads them; only the backend writes, after Cloudinary upload.
+      match /photos/{photoId} {
+        allow read: if inTenant(tenantId);
+        allow write: if false;
+      }
+
       // Cash movements (expenses paid from the drawer): admin only, written by the backend.
       match /cashMovements/{movementId} {
         allow read, write: if isAdmin(tenantId);

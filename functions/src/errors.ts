@@ -7,7 +7,8 @@ export type ApiErrorCode =
   | "DUPLICATE"
   | "CASH_CLOSED"
   | "CASH_ALREADY_OPEN"
-  | "ALREADY_ASSIGNED";
+  | "ALREADY_ASSIGNED"
+  | "STORAGE_UNAVAILABLE";
 
 // Errors that map to the public envelope { code, message }.
 export class ApiError extends Error {

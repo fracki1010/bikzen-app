@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PhotoGallery } from "../photos/PhotoGallery";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
@@ -124,6 +125,8 @@ export function BikeDetail() {
         </section>
 
         <BikeSharePanel bikeId={bikeId} bikeName={`${brand} ${model}`} />
+
+        <PhotoGallery owner={{ bikeId }} />
         </div>
 
         <section className="space-y-2.5 pt-1">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
+import { PhotoGallery } from "../photos/PhotoGallery";
 import { formatDate } from "../../lib/format";
 import { LoadingState } from "../../components/LoadingState";
 import { formatMoney } from "../catalog/money";
@@ -95,6 +96,7 @@ export function JobDetail({ role }: { role: Role }) {
           </section>
 
           <DetailEditor key={job.data.id} jobId={job.data.id} initial={job.data.detail ?? ""} />
+          <PhotoGallery owner={{ jobId: job.data.id }} />
 
           {job.data.notes && (
             <section className="rounded-xl bg-surface-container-lowest p-5 shadow-card">

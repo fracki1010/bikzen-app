@@ -7,6 +7,7 @@ import { createApp, type AuthUser } from "../../src/app";
 import { createService } from "../../src/repositories/serviceRepository";
 import { createSupply } from "../../src/repositories/supplyRepository";
 import { fakeTenantAuth } from "../support/fakeTenantAuth";
+import { fakePhotoStorage } from "../support/fakePhotoStorage";
 
 // Emulator project separate from the rules and integration tests.
 const T1 = "t-contract";
@@ -49,7 +50,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-contract" });
   db = getFirestore();
-  server = createApp({ db, verifyToken, auth: fakeTenantAuth() }).listen(0);
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth(), photos: fakePhotoStorage() }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
   base = `http://127.0.0.1:${port}`;

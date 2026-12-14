@@ -6,6 +6,7 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { createApp, type AuthUser } from "../../src/app";
 import { createService } from "../../src/repositories/serviceRepository";
 import { fakeTenantAuth } from "../support/fakeTenantAuth";
+import { fakePhotoStorage } from "../support/fakePhotoStorage";
 
 const T1 = "t-job-detail";
 const T2 = "t-job-detail-other";
@@ -50,7 +51,7 @@ async function resetTenants() {
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-job-detail" });
   db = getFirestore();
-  server = createApp({ db, verifyToken, auth: fakeTenantAuth() }).listen(0);
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth(), photos: fakePhotoStorage() }).listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const { port } = server.address() as AddressInfo;
   base = `http://127.0.0.1:${port}`;

@@ -2,7 +2,14 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
+import { defineSecret, defineString } from "firebase-functions/params";
 import { createApp, type AuthUser } from "./app.js";
+import { createCloudinaryStorage } from "./photos/cloudinary.js";
+
+// Cloudinary: the cloud name and API key are plain config; the API secret lives in Secret Manager.
+const cloudinaryCloudName = defineString("CLOUDINARY_CLOUD_NAME");
+const cloudinaryApiKey = defineString("CLOUDINARY_API_KEY");
+const cloudinaryApiSecret = defineSecret("CLOUDINARY_API_SECRET");
 
 initializeApp();
 
@@ -21,6 +28,13 @@ async function verifyToken(token: string): Promise<AuthUser | null> {
   }
 }
 
-const app = createApp({ db: getFirestore(), auth: getAuth(), verifyToken });
+// Read at request time, so the secret is only resolved when a photo is signed or deleted.
+const photos = createCloudinaryStorage({
+  cloudName: async () => cloudinaryCloudName.value(),
+  apiKey: async () => cloudinaryApiKey.value(),
+  apiSecret: async () => cloudinaryApiSecret.value(),
+});
 
-export const api = onRequest(app);
+const app = createApp({ db: getFirestore(), auth: getAuth(), verifyToken, photos });
+
+export const api = onRequest({ secrets: [cloudinaryApiSecret] }, app);

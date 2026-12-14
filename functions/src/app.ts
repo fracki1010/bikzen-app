@@ -9,6 +9,8 @@ import { publicShareRoutes } from "./routes/publicShare.js";
 import { superadminRoutes } from "./routes/superadmin.js";
 import { salesRoutes } from "./routes/sales.js";
 import { cashRoutes } from "./routes/cash.js";
+import { photoRoutes } from "./routes/photos.js";
+import type { PhotoStorage } from "./photos/cloudinary.js";
 import { requireSuperadmin } from "./routes/guards.js";
 import { isTenantActive, type TenantAuth } from "./repositories/tenantRepository.js";
 
@@ -24,6 +26,7 @@ export interface AppDeps {
   db: Firestore;
   // Firebase Auth admin operations, used to create the first admin of a new company.
   auth: TenantAuth;
+  photos: PhotoStorage;
   // Resolves a bearer token to a user from custom claims.
   // Returns null when the token is missing or invalid.
   verifyToken: (token: string) => Promise<AuthUser | null>;
@@ -84,6 +87,7 @@ export function createApp(deps: AppDeps) {
     bikeRoutes(deps.db),
     salesRoutes(deps.db),
     cashRoutes(deps.db),
+    photoRoutes(deps.db, deps.photos),
   );
 
   // Public error envelope: { code, message }. Unknown errors never leak details.
