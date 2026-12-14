@@ -12,6 +12,12 @@ interface CashSession {
   differenceCents: number | null;
 }
 
+interface PendingExpense {
+  id: string;
+  amountCents: number;
+  createdAt: string;
+}
+
 interface CurrentCash {
   session: CashSession;
   cashSalesCents: number;
@@ -42,7 +48,28 @@ export function CashPanel() {
     queryFn: () => apiJson<CurrentCash | null>("/api/cash/current"),
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["cashCurrent"] });
+  const pending = useQuery({
+    queryKey: ["cashPending"],
+    queryFn: () => apiJson<PendingExpense[]>("/api/cash/expenses/pending"),
+  });
+
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["cashCurrent"] }),
+      queryClient.invalidateQueries({ queryKey: ["cashPending"] }),
+    ]);
+
+  const assign = useMutation({
+    mutationFn: async (expenseId: string) => {
+      const response = await apiFetch(`/api/cash/expenses/${expenseId}/assign`, { method: "POST" });
+      if (!response.ok) await failureMessage(response, "No se pudo asignar el egreso.");
+    },
+    onSuccess: async () => {
+      setError(null);
+      await refresh();
+    },
+    onError: (err) => setError(err instanceof ApiRequestError ? err.message : "No se pudo asignar el egreso."),
+  });
 
   const open = useMutation({
     mutationFn: async (openingCents: number) => {
@@ -113,6 +140,30 @@ export function CashPanel() {
 
       {current.data === null && (
         <p className="text-body-md text-on-surface-variant">La caja está cerrada. Abrila para empezar a vender.</p>
+      )}
+
+      {pending.data && pending.data.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-label-lg text-on-surface">Egresos pendientes ({pending.data.length})</h3>
+          <ul aria-label="Egresos pendientes" className="flex flex-col gap-2">
+            {pending.data.map((expense) => (
+              <li key={expense.id} className="flex flex-wrap items-center justify-between gap-2 text-body-md text-on-surface">
+                <span>
+                  {formatMoney(expense.amountCents)} · {new Date(expense.createdAt).toLocaleDateString("es-AR")}
+                </span>
+                <button
+                  type="button"
+                  disabled={!session || assign.isPending}
+                  onClick={() => assign.mutate(expense.id)}
+                  className="min-h-11 rounded-lg px-3 text-label-lg text-primary disabled:opacity-50"
+                >
+                  Asignar a esta caja
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!session && <p className="text-body-sm text-on-surface-variant">Abrí la caja para asignarlos.</p>}
+        </div>
       )}
 
       {closed && (

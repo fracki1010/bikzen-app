@@ -1,6 +1,12 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
-import { closeCashSession, currentCashSession, openCashSession } from "../repositories/cashRepository.js";
+import {
+  assignPendingExpense,
+  closeCashSession,
+  currentCashSession,
+  listPendingExpenses,
+  openCashSession,
+} from "../repositories/cashRepository.js";
 import { invalid } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -30,6 +36,15 @@ export function cashRoutes(db: Firestore): Router {
     const countedCents = parseCents((req.body ?? {}).countedCents, "countedCents");
     const session = await closeCashSession(db, res.locals.user.tenantId, countedCents);
     res.json(session);
+  });
+
+  router.get("/cash/expenses/pending", requireAdmin, async (_req, res) => {
+    res.json(await listPendingExpenses(db, res.locals.user.tenantId));
+  });
+
+  router.post("/cash/expenses/:id/assign", requireAdmin, async (req, res) => {
+    await assignPendingExpense(db, res.locals.user.tenantId, String(req.params.id));
+    res.status(204).end();
   });
 
   return router;

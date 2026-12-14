@@ -129,3 +129,37 @@ function toSession(id: string, data: DocumentData): CashSession {
     differenceCents: data.differenceCents ?? null,
   };
 }
+
+export interface PendingExpense {
+  id: string;
+  amountCents: number;
+  createdAt: string;
+  supplyMovementId: string | null;
+}
+
+// Expenses recorded while no cash session was open. They count toward a session only once assigned.
+export async function listPendingExpenses(db: Firestore, tenantId: string): Promise<PendingExpense[]> {
+  const snap = await db.collection(`tenants/${tenantId}/cashMovements`).where("status", "==", "pending").get();
+  return snap.docs
+    .map((doc) => ({
+      id: doc.id,
+      amountCents: doc.data().amountCents as number,
+      createdAt: doc.data().createdAt as string,
+      supplyMovementId: (doc.data().supplyMovementId as string | undefined) ?? null,
+    }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+// Attaches a pending expense to the open session. Only the open session receives it; closed ones are final.
+export async function assignPendingExpense(db: Firestore, tenantId: string, expenseId: string): Promise<void> {
+  const expenseRef = db.doc(`tenants/${tenantId}/cashMovements/${expenseId}`);
+  await db.runTransaction(async (tx) => {
+    const sessionId = await requireOpenCashSession(tx, db, tenantId);
+    const expense = await tx.get(expenseRef);
+    if (!expense.exists) throw new ApiError(404, "NOT_FOUND", "Expense not found");
+    if (expense.data()?.status !== "pending") {
+      throw new ApiError(409, "ALREADY_ASSIGNED", "This expense is already assigned to a cash session");
+    }
+    tx.update(expenseRef, { cashSessionId: sessionId, status: "assigned", assignedAt: new Date().toISOString() });
+  });
+}

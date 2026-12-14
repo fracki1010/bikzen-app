@@ -169,3 +169,48 @@ describe("purchases paid from the drawer", () => {
     expect(longName.status).toBe(400);
   });
 });
+
+describe("assigning pending expenses", () => {
+  async function pendingId(): Promise<string> {
+    await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", { quantity: 2, totalCostCents: 600, paidFromCash: true });
+    const list = await call("GET", "/api/cash/expenses/pending", "admin-t");
+    expect(list.body).toHaveLength(1);
+    return list.body[0].id as string;
+  }
+
+  it("lists pending expenses and attaches one to the open session", async () => {
+    const id = await pendingId();
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 5000 });
+
+    const assigned = await call("POST", `/api/cash/expenses/${id}/assign`, "admin-t");
+    expect(assigned.status).toBe(204);
+
+    expect((await call("GET", "/api/cash/expenses/pending", "admin-t")).body).toHaveLength(0);
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    expect(current.body.expensesCents).toBe(600);
+    expect(current.body.expectedCents).toBe(4400);
+  });
+
+  it("refuses assignment while no cash session is open", async () => {
+    const id = await pendingId();
+    const res = await call("POST", `/api/cash/expenses/${id}/assign`, "admin-t");
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CASH_CLOSED");
+  });
+
+  it("refuses to assign an expense twice", async () => {
+    const id = await pendingId();
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    await call("POST", `/api/cash/expenses/${id}/assign`, "admin-t");
+    const again = await call("POST", `/api/cash/expenses/${id}/assign`, "admin-t");
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("ALREADY_ASSIGNED");
+  });
+
+  it("returns 404 for an unknown expense and refuses staff", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    expect((await call("POST", "/api/cash/expenses/nope/assign", "admin-t")).status).toBe(404);
+    expect((await call("GET", "/api/cash/expenses/pending", "staff-t")).status).toBe(403);
+  });
+});
+

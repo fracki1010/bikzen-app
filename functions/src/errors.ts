@@ -6,7 +6,8 @@ export type ApiErrorCode =
   | "INSUFFICIENT_STOCK"
   | "DUPLICATE"
   | "CASH_CLOSED"
-  | "CASH_ALREADY_OPEN";
+  | "CASH_ALREADY_OPEN"
+  | "ALREADY_ASSIGNED";
 
 // Errors that map to the public envelope { code, message }.
 export class ApiError extends Error {
