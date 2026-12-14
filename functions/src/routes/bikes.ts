@@ -13,7 +13,7 @@ import {
   type BikePatch,
 } from "../repositories/bikeRepository.js";
 import { getShare, regenerateShare, setShareEnabled } from "../repositories/shareRepository.js";
-import { createJob, type UsageLine } from "../repositories/jobRepository.js";
+import { createJob, type CustomLineInput, type UsageLine } from "../repositories/jobRepository.js";
 import { requireAdmin } from "./guards.js";
 import { invalid, parseDetail, parseText } from "./validation.js";
 
@@ -41,8 +41,40 @@ function parseUsage(value: unknown): UsageLine[] {
   });
 }
 
+const MAX_CUSTOM_LINES = 20;
+const MAX_CUSTOM_NAME = 120;
+
+function parseCustomLines(value: unknown): CustomLineInput[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) invalid("customLines must be a list");
+  if (value.length > MAX_CUSTOM_LINES) invalid(`a job has at most ${MAX_CUSTOM_LINES} quick lines`);
+  return value.map((raw, index) => {
+    const line = (raw ?? {}) as Record<string, unknown>;
+    const name = parseText(line.name, `customLines[${index}].name`, true) as string;
+    if (name.length > MAX_CUSTOM_NAME) invalid(`customLines[${index}].name must be at most ${MAX_CUSTOM_NAME} characters`);
+    const salePriceCents = line.salePriceCents;
+    if (typeof salePriceCents !== "number" || !Number.isInteger(salePriceCents) || salePriceCents < 0) {
+      invalid(`customLines[${index}].salePriceCents must be a whole number of cents, zero or more`);
+    }
+    const costCents = line.costCents ?? 0;
+    if (typeof costCents !== "number" || !Number.isInteger(costCents) || costCents < 0) {
+      invalid(`customLines[${index}].costCents must be a whole number of cents, zero or more`);
+    }
+    return { name, salePriceCents: salePriceCents as number, costCents: costCents as number };
+  });
+}
+
+// Discount (negative) or surcharge (positive) on the whole job, in cents.
+function parseAdjustment(value: unknown, reason: unknown): { adjustmentCents: number; adjustmentReason: string | null } {
+  if (value === undefined || value === null) return { adjustmentCents: 0, adjustmentReason: null };
+  if (typeof value !== "number" || !Number.isInteger(value)) invalid("adjustmentCents must be a whole number of cents");
+  const text = reason === undefined || reason === null ? "" : parseText(reason, "adjustmentReason", false) ?? "";
+  if (text.length > 120) invalid("adjustmentReason must be at most 120 characters");
+  return { adjustmentCents: value as number, adjustmentReason: text === "" ? null : text };
+}
+
 function parseJob(body: Record<string, unknown>) {
-  const { serviceIds, date, notes, detail, usage } = body;
+  const { serviceIds, date, notes, detail, usage, customLines, adjustmentCents, adjustmentReason } = body;
   if (!Array.isArray(serviceIds) || !serviceIds.every((id) => typeof id === "string" && id.length > 0)) {
     invalid("serviceIds must be a list of service ids");
   }
@@ -54,6 +86,8 @@ function parseJob(body: Record<string, unknown>) {
     notes: typeof notes === "string" && notes.trim() !== "" ? notes.trim() : null,
     detail: parseDetail(detail, "detail") ?? null,
     usage: parseUsage(usage),
+    customLines: parseCustomLines(customLines),
+    ...parseAdjustment(adjustmentCents, adjustmentReason),
   };
 }
 

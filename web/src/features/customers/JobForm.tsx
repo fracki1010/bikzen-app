@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "../../components/FieldError";
-import { formatMoney } from "../catalog/money";
+import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { parseQuantity, toInputQuantity } from "../../lib/quantity";
 
 interface ServiceOption {
@@ -66,6 +66,13 @@ export function JobForm({ bikeId }: { bikeId: string }) {
   const [detail, setDetail] = useState("");
   // Once the user types in the detail, selecting services stops overwriting it.
   const [detailTouched, setDetailTouched] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPrice, setQuickPrice] = useState("");
+  const [quickCost, setQuickCost] = useState("");
+  const [quickLines, setQuickLines] = useState<{ name: string; salePriceCents: number; costCents: number }[]>([]);
+  const [adjustmentKind, setAdjustmentKind] = useState<"discount" | "surcharge">("discount");
+  const [adjustmentAmount, setAdjustmentAmount] = useState("");
+  const [adjustmentReason, setAdjustmentReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -83,10 +90,24 @@ export function JobForm({ bikeId }: { bikeId: string }) {
       .join("\n");
   }
 
+  function addQuickLine() {
+    const name = quickName.trim();
+    const salePriceCents = parseMoneyToCents(quickPrice);
+    const costCents = quickCost.trim() === "" ? 0 : parseMoneyToCents(quickCost);
+    if (name === "" || salePriceCents === null || costCents === null) {
+      return setError("El servicio rápido necesita nombre y precio; el costo es opcional.");
+    }
+    setError(null);
+    setQuickLines((lines) => [...lines, { name, salePriceCents, costCents }]);
+    setQuickName("");
+    setQuickPrice("");
+    setQuickCost("");
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSaved(false);
-    if (selected.length === 0) return setError("Elegí al menos un servicio.");
+    if (selected.length === 0 && quickLines.length === 0) return setError("Elegí al menos un servicio o agregá un servicio rápido.");
     if (!DATE_PATTERN.test(date)) return setError("Elegí una fecha válida.");
 
     const usageLines: { serviceId: string; supplyId: string; quantity: number }[] = [];
@@ -99,6 +120,12 @@ export function JobForm({ bikeId }: { bikeId: string }) {
       }
       usageLines.push({ serviceId: row.serviceId, supplyId: row.supplyId, quantity });
     }
+    let adjustmentCents = 0;
+    if (adjustmentAmount.trim() !== "") {
+      const amount = parseMoneyToCents(adjustmentAmount);
+      if (amount === null || amount <= 0) return setError("El descuento o recargo debe ser un monto mayor que cero.");
+      adjustmentCents = adjustmentKind === "discount" ? -amount : amount;
+    }
     setError(null);
 
     const response = await apiFetch(`/api/bikes/${bikeId}/jobs`, {
@@ -106,6 +133,9 @@ export function JobForm({ bikeId }: { bikeId: string }) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         serviceIds: selected,
+        customLines: quickLines.map(({ name, salePriceCents, costCents }) => ({ name, salePriceCents, costCents })),
+        adjustmentCents,
+        adjustmentReason: adjustmentReason.trim() || null,
         date,
         notes: notes.trim() || null,
         detail: detail.trim() || null,
@@ -120,6 +150,9 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     setNotes("");
     setDetail("");
     setDetailTouched(false);
+    setQuickLines([]);
+    setAdjustmentAmount("");
+    setAdjustmentReason("");
     await queryClient.invalidateQueries({ queryKey: ["jobs", bikeId] });
     await queryClient.invalidateQueries({ queryKey: ["supplyUsage"] });
   }
@@ -207,6 +240,87 @@ export function JobForm({ bikeId }: { bikeId: string }) {
             ))}
           </fieldset>
         )}
+
+        <section aria-label="Servicio rápido" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+          <h2 className="text-headline-sm font-semibold text-on-surface">Servicio rápido</h2>
+          <p className="text-body-sm text-on-surface-variant">Un trabajo puntual que no está en el catálogo.</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <input
+              aria-label="Nombre del servicio rápido"
+              placeholder="Ej: Cambio de cámara"
+              className={FIELD}
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+            />
+            <input
+              aria-label="Precio del servicio rápido"
+              inputMode="decimal"
+              placeholder="Precio"
+              className={FIELD}
+              value={quickPrice}
+              onChange={(e) => setQuickPrice(e.target.value)}
+            />
+            <input
+              aria-label="Costo del servicio rápido"
+              inputMode="decimal"
+              placeholder="Costo (opcional)"
+              className={FIELD}
+              value={quickCost}
+              onChange={(e) => setQuickCost(e.target.value)}
+            />
+          </div>
+          <button type="button" onClick={addQuickLine} className="min-h-11 self-start rounded-xl px-4 text-label-lg text-primary">
+            Agregar servicio rápido
+          </button>
+          {quickLines.length > 0 && (
+            <ul aria-label="Servicios rápidos agregados" className="flex flex-col gap-1.5">
+              {quickLines.map((line, index) => (
+                <li key={index} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+                  <span>
+                    {line.name} · {formatMoney(line.salePriceCents)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuickLines((lines) => lines.filter((_, i) => i !== index))}
+                    className="min-h-11 text-label-lg text-error"
+                  >
+                    Quitar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-label="Descuento o recargo" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+          <h2 className="text-headline-sm font-semibold text-on-surface">Descuento o recargo</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <select
+              aria-label="Tipo de ajuste"
+              className={FIELD}
+              value={adjustmentKind}
+              onChange={(e) => setAdjustmentKind(e.target.value as "discount" | "surcharge")}
+            >
+              <option value="discount">Descuento</option>
+              <option value="surcharge">Recargo</option>
+            </select>
+            <input
+              aria-label="Monto del ajuste"
+              inputMode="decimal"
+              placeholder="Monto"
+              className={FIELD}
+              value={adjustmentAmount}
+              onChange={(e) => setAdjustmentAmount(e.target.value)}
+            />
+            <input
+              aria-label="Motivo del ajuste"
+              placeholder="Motivo (opcional)"
+              className={FIELD}
+              value={adjustmentReason}
+              onChange={(e) => setAdjustmentReason(e.target.value)}
+            />
+          </div>
+        </section>
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <div className="flex flex-col gap-1.5">

@@ -9,6 +9,13 @@ export interface UsageLine {
   quantity: number;
 }
 
+// A quick line typed for this job only, not a catalog service. Its cost is optional.
+export interface CustomLineInput {
+  name: string;
+  salePriceCents: number;
+  costCents: number;
+}
+
 export interface JobInput {
   bikeId: string;
   serviceIds: string[];
@@ -16,13 +23,20 @@ export interface JobInput {
   notes: string | null;
   detail?: string | null;
   usage?: UsageLine[];
+  customLines?: CustomLineInput[];
+  // Negative for a discount, positive for a surcharge, applied to the job total.
+  adjustmentCents?: number;
+  adjustmentReason?: string | null;
 }
 
 // Registers a job in one transaction. Each line copies the service name and sale price,
 // and jobCosting copies the cost and profit, all as they are at this moment.
 // Stock is consumed per service: every movement records which service used the supply.
 export async function createJob(db: Firestore, tenantId: string, input: JobInput): Promise<string> {
-  if (input.serviceIds.length === 0) throw new ApiError(400, "VALIDATION", "A job needs at least one service");
+  const customLines = input.customLines ?? [];
+  if (input.serviceIds.length === 0 && customLines.length === 0) {
+    throw new ApiError(400, "VALIDATION", "A job needs at least one service or quick line");
+  }
   if (new Set(input.serviceIds).size !== input.serviceIds.length) {
     throw new ApiError(400, "VALIDATION", "A service can appear only once per job");
   }
@@ -109,9 +123,14 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
     for (const [serviceId, cost] of costByService) costByService.set(serviceId, Math.round(cost));
     const profitOf = (serviceId: string, salePriceCents: number) => salePriceCents - costByService.get(serviceId)!;
 
-    const totalSaleCents = services.reduce((sum, s) => sum + s.salePriceCents, 0);
-    const totalCostCents = services.reduce((sum, s) => sum + costByService.get(s.serviceId)!, 0);
-    const totalProfitCents = services.reduce((sum, s) => sum + profitOf(s.serviceId, s.salePriceCents), 0);
+    const adjustmentCents = input.adjustmentCents ?? 0;
+    const servicesSaleCents = services.reduce((sum, s) => sum + s.salePriceCents, 0);
+    const customSaleCents = customLines.reduce((sum, line) => sum + line.salePriceCents, 0);
+    const customCostCents = customLines.reduce((sum, line) => sum + line.costCents, 0);
+    const totalSaleCents = servicesSaleCents + customSaleCents + adjustmentCents;
+    if (totalSaleCents < 0) throw new ApiError(400, "VALIDATION", "The discount cannot make the job total negative");
+    const totalCostCents = services.reduce((sum, s) => sum + costByService.get(s.serviceId)!, 0) + customCostCents;
+    const totalProfitCents = totalSaleCents - totalCostCents;
 
     tx.set(jobRef, {
       bikeId: input.bikeId,
@@ -119,7 +138,12 @@ export async function createJob(db: Firestore, tenantId: string, input: JobInput
       date: input.date,
       notes: input.notes,
       detail: input.detail ?? null,
-      lines: services.map(({ serviceId, name, salePriceCents }) => ({ serviceId, name, salePriceCents })),
+      lines: [
+        ...services.map(({ serviceId, name, salePriceCents }) => ({ serviceId, name, salePriceCents })),
+        ...customLines.map(({ name, salePriceCents }) => ({ serviceId: null, name, salePriceCents })),
+      ],
+      adjustmentCents,
+      adjustmentReason: input.adjustmentReason ?? null,
       totalSaleCents,
       tenantId,
     });
