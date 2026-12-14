@@ -150,7 +150,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
         </Link>
       </header>
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36 lg:mx-auto lg:max-w-2xl lg:pb-32">
         <h1 className="text-headline-lg text-on-surface">Registrar trabajo</h1>
 
         {saved && (
@@ -256,7 +256,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
 
         <FieldError id="trabajo-error" message={error ?? undefined} />
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
           <button
             type="submit"
             className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98]"

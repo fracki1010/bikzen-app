@@ -74,7 +74,7 @@ export function BikesPanel() {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28">
+      <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28 lg:max-w-none lg:pb-6">
         <div className="mb-4">
           <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">Bicicletas</h1>
         </div>
@@ -168,7 +168,7 @@ export function BikesPanel() {
               </div>
             )}
 
-            <ul aria-label="Lista de bicicletas" className="space-y-2.5">
+            <ul aria-label="Lista de bicicletas" className="space-y-2.5 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 xl:grid-cols-3">
               {visible.map((bike) => (
                 <li key={bike.id}>
                   <Link

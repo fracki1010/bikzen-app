@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { App } from "./App";
@@ -14,6 +14,11 @@ function renderApp(session: React.ComponentProps<typeof App>["session"], path = 
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+// Links are queried inside the bottom bar: the desktop sidebar repeats the same links.
+function mobileNav() {
+  return screen.getByRole("navigation", { name: "Navegación principal" });
 }
 
 beforeEach(() => {
@@ -53,15 +58,31 @@ describe("app shell", () => {
 
   it("switching to customers shows the customer search", async () => {
     renderApp({ status: "signed-in", role: "staff" });
-    fireEvent.click(screen.getByRole("link", { name: "Clientes" }));
+    fireEvent.click(within(mobileNav()).getByRole("link", { name: "Clientes" }));
     expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
   });
 
   it("each tab is a link to its own route", () => {
     renderApp({ status: "signed-in", role: "admin" });
-    expect(screen.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
-    expect(screen.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
-    expect(screen.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
+    const nav = within(mobileNav());
+    expect(nav.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
+    expect(nav.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
+    expect(nav.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
+  });
+
+  it("desktop sidebar links to the same routes and includes the profile", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/catalog"]}>
+          <App session={{ status: "signed-in", role: "staff" }} onSignOut={async () => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const sidebar = screen.getByRole("complementary", { name: "Navegación lateral" });
+    expect(within(sidebar).getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
+    expect(within(sidebar).getByRole("link", { name: "Perfil" }).getAttribute("href")).toBe("/perfil");
+    expect(within(sidebar).queryByRole("link", { name: "Stock" })).toBeNull();
   });
 
   it("admin can open the stock route directly", async () => {
@@ -103,16 +124,16 @@ describe("session loading and navigation", () => {
 
   it("highlights Bicicletas on bike and job screens, Clientes on customer screens", () => {
     renderApp({ status: "signed-in", role: "admin" }, "/bikes/b1");
-    expect(screen.getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
-    expect(screen.getByRole("link", { name: "Clientes" }).className).not.toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("link", { name: "Clientes" }).className).not.toMatch(/bg-primary-container/);
     cleanup();
 
     renderApp({ status: "signed-in", role: "admin" }, "/jobs/j1");
-    expect(screen.getAllByRole("link", { name: "Bicicletas" }).at(-1)?.className).toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
     cleanup();
 
     renderApp({ status: "signed-in", role: "admin" }, "/customers");
-    expect(screen.getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
   });
 
   it("shows a sign-out button on the profile page that calls onSignOut", async () => {

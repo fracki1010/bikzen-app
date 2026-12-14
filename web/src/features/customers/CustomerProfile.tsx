@@ -58,7 +58,8 @@ export function CustomerProfile() {
         </Link>
       </header>
 
-      <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-5">
         <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <h1 className="text-headline-lg font-semibold text-on-surface">{customer.data.name}</h1>
           <p className="text-body-lg text-on-surface-variant">{formatPhone(customer.data.phone)}</p>
@@ -76,6 +77,7 @@ export function CustomerProfile() {
         >
           Agregar bicicleta
         </Link>
+        </div>
 
         <section className="flex flex-col gap-3">
           <h2 className="text-headline-sm font-semibold text-on-surface">Bicicletas</h2>

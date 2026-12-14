@@ -42,7 +42,7 @@ export function ProfilePage({ role, onSignOut }: ProfilePageProps) {
   return (
     <>
       <BrandHeader />
-      <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:mx-auto lg:max-w-2xl">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Perfil</h1>
 
         <section className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-5 shadow-card">

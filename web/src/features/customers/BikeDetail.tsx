@@ -67,7 +67,7 @@ export function BikeDetail() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-md items-center justify-between px-4 py-2">
+        <div className="mx-auto flex max-w-md items-center justify-between px-4 py-2 lg:max-w-none">
           <Link
             to="/bikes"
             className="-ml-2 flex min-h-11 min-w-11 items-center gap-2 rounded-lg px-2 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
@@ -78,7 +78,8 @@ export function BikeDetail() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3 pb-36">
+      <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3 pb-36 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:pb-8">
+        <div className="flex flex-col gap-4">
         <section className="flex flex-col pt-1 pb-1">
           <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">
             {brand} {model}
@@ -123,6 +124,7 @@ export function BikeDetail() {
         </section>
 
         <BikeSharePanel bikeId={bikeId} bikeName={`${brand} ${model}`} />
+        </div>
 
         <section className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between px-1">

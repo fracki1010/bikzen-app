@@ -113,7 +113,7 @@ export function CatalogScreen({ role }: { role: Role }) {
             <p className="text-body-md font-medium text-on-surface-variant">Todavía no hay servicios cargados</p>
           </section>
         ) : (
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
             {visible.map((service) => {
               const costing = role === "admin" ? costings[(services.data ?? []).indexOf(service)]?.data : undefined;
               return (

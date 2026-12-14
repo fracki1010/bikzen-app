@@ -69,7 +69,7 @@ export function JobDetail({ role }: { role: Role }) {
       )}
 
       {job.isSuccess && (
-        <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+        <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:mx-auto lg:max-w-3xl">
           <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">
             Trabajo del {formatDate(job.data.date)}
           </h1>

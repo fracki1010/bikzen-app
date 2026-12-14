@@ -99,7 +99,7 @@ export function CustomerPanel() {
               <EmptyNotice icon="person_off" message="No se encontraron clientes" />
             )}
 
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
               {visible.map((customer) => (
                 <li key={customer.id}>
                   <Link

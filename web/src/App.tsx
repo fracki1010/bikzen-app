@@ -158,8 +158,49 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
   const activeSection = sectionFor(location.pathname);
 
   return (
-    <main className="min-h-dvh pb-28 text-on-surface">
-      <div key={location.pathname} className="animate-enter">
+    <main className="min-h-dvh pb-28 text-on-surface lg:pb-10 lg:pl-60">
+      <aside
+        aria-label="Navegación lateral"
+        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:gap-1 lg:border-r lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:px-3 lg:py-6"
+      >
+        <div className="mb-6 flex items-center gap-2.5 px-3">
+          <img src="/bikzen-logo.svg" alt="" className="size-8" />
+          <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
+        </div>
+        {sections.map((s) => (
+          <NavLink
+            key={s}
+            to={`/${s}`}
+            className={() =>
+              `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-label-lg transition-colors ${
+                s === activeSection
+                  ? "bg-primary-container font-semibold text-on-primary-container"
+                  : "text-on-surface-variant hover:bg-surface-container"
+              }`
+            }
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">{NAV_ICONS[s]}</span>
+            {NAV_LABELS[s]}
+          </NavLink>
+        ))}
+        {onSignOut && (
+          <NavLink
+            to="/perfil"
+            className={() =>
+              `mt-auto flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-label-lg transition-colors ${
+                location.pathname === "/perfil"
+                  ? "bg-primary-container font-semibold text-on-primary-container"
+                  : "text-on-surface-variant hover:bg-surface-container"
+              }`
+            }
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">account_circle</span>
+            Perfil
+          </NavLink>
+        )}
+      </aside>
+
+      <div key={location.pathname} className="animate-enter lg:mx-auto lg:max-w-6xl lg:px-6">
       <Routes>
         <Route path="/catalog" element={<CatalogScreen role={role} />} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={role} />} />
@@ -209,7 +250,7 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-lg items-center justify-around rounded-2xl bg-surface-container-lowest/85 px-2 py-1.5 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md"
+        className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-lg items-center justify-around lg:hidden rounded-2xl bg-surface-container-lowest/85 px-2 py-1.5 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md"
       >
         {sections.map((s) => (
           <NavLink

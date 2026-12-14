@@ -79,6 +79,13 @@ describe("supply detail", () => {
     expect(screen.getByText(/1 bicicleta/)).toBeTruthy();
   });
 
+  it("shows the unit cost and the total stock value in the summary", async () => {
+    renderSupply();
+    // Fixture: unit cost 450 cents, stock 4 units -> total 1800 cents.
+    expect(await screen.findByText("$ 4,50")).toBeTruthy();
+    expect(screen.getByText("$ 18,00")).toBeTruthy();
+  });
+
   it("lists movements newest first with signed quantities", async () => {
     renderSupply();
     const list = await screen.findByRole("list", { name: "Movimientos" });

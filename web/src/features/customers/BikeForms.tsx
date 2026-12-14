@@ -137,7 +137,7 @@ function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) 
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm">
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
           <button
             type="submit"
             disabled={saving}

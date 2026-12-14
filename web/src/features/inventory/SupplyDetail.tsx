@@ -6,6 +6,7 @@ import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 import { formatQuantity } from "../../lib/quantity";
+import { formatMoney } from "../catalog/money";
 
 interface SupplyDetailData {
   id: string;
@@ -132,6 +133,8 @@ export function SupplyDetail() {
             </p>
           )}
 
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+          <div className="flex flex-col gap-5">
           <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
             <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
             <p className="text-headline-sm font-semibold text-on-surface">
@@ -229,6 +232,24 @@ export function SupplyDetail() {
               </ul>
             )}
           </section>
+          </div>
+
+          <section className="hidden flex-col gap-2 rounded-xl bg-surface-container-lowest p-5 shadow-card lg:sticky lg:top-6 lg:flex">
+            <h2 className="text-label-lg font-semibold text-on-surface-variant">Resumen</h2>
+            <dl className="flex flex-col gap-2 text-body-md">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-on-surface-variant">Costo unitario</dt>
+                <dd className="font-semibold text-on-surface">{formatMoney(supply.data.unitCostCents)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-on-surface-variant">Valor total en stock</dt>
+                <dd className="font-semibold text-on-surface">
+                  {formatMoney(Math.round(supply.data.stockQuantity * supply.data.unitCostCents))}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          </div>
         </div>
       )}
 
