@@ -110,3 +110,62 @@ describe("cash session", () => {
     expect((await call("POST", "/api/cash/close", "staff-t", { countedCents: 0 })).status).toBe(403);
   });
 });
+
+describe("purchases paid from the drawer", () => {
+  it("records the expense in the open session and lowers the expected cash", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 5000 });
+    const bought = await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", {
+      quantity: 4,
+      totalCostCents: 1200,
+      supplier: "  Proveedor Centro  ",
+      paidFromCash: true,
+    });
+    expect(bought.status).toBe(201);
+
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    expect(current.body.expensesCents).toBe(1200);
+    expect(current.body.expectedCents).toBe(3800);
+
+    const movement = await db.doc(`tenants/${T}/supplyMovements/${bought.body.id}`).get();
+    expect(movement.data()).toMatchObject({ type: "purchase", supplier: "Proveedor Centro", paidFromCash: true });
+  });
+
+  it("closes with the expense counted: a difference of zero when the drawer matches", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 5000 });
+    await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", { quantity: 4, totalCostCents: 1200, paidFromCash: true });
+    const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 3800 });
+    expect(closed.body).toMatchObject({ expectedCents: 3800, differenceCents: 0 });
+  });
+
+  it("records a pending expense when no session is open, without blocking the purchase", async () => {
+    const bought = await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", {
+      quantity: 2,
+      totalCostCents: 600,
+      paidFromCash: true,
+    });
+    expect(bought.status).toBe(201);
+    expect((await db.doc(`tenants/${T}/supplies/${cable}`).get()).data()?.stockQuantity).toBe(7);
+
+    const expenses = await db.collection(`tenants/${T}/cashMovements`).get();
+    expect(expenses.docs).toHaveLength(1);
+    expect(expenses.docs[0]!.data()).toMatchObject({ status: "pending", cashSessionId: null, amountCents: 600 });
+  });
+
+  it("writes no expense when the purchase is not paid from the drawer", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+    await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", { quantity: 1, totalCostCents: 300 });
+    expect((await db.collection(`tenants/${T}/cashMovements`).get()).size).toBe(0);
+    expect((await call("GET", "/api/cash/current", "admin-t")).body.expensesCents).toBe(0);
+  });
+
+  it("validates paidFromCash and supplier", async () => {
+    const badFlag = await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", { quantity: 1, totalCostCents: 1, paidFromCash: "yes" });
+    expect(badFlag.status).toBe(400);
+    const longName = await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", {
+      quantity: 1,
+      totalCostCents: 1,
+      supplier: "x".repeat(121),
+    });
+    expect(longName.status).toBe(400);
+  });
+});

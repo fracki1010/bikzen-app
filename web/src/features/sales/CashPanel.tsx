@@ -15,6 +15,7 @@ interface CashSession {
 interface CurrentCash {
   session: CashSession;
   cashSalesCents: number;
+  expensesCents: number;
   expectedCents: number;
 }
 
@@ -103,6 +104,8 @@ export function CashPanel() {
           <dd className="text-right text-on-surface">{formatMoney(current.data.session.openingCents)}</dd>
           <dt className="text-on-surface-variant">Ventas en efectivo</dt>
           <dd className="text-right text-on-surface">{formatMoney(current.data.cashSalesCents)}</dd>
+          <dt className="text-on-surface-variant">Egresos (compras)</dt>
+          <dd className="text-right text-on-surface">{formatMoney(current.data.expensesCents)}</dd>
           <dt className="text-on-surface-variant">Debería haber</dt>
           <dd className="text-right font-semibold text-on-surface">{formatMoney(current.data.expectedCents)}</dd>
         </dl>

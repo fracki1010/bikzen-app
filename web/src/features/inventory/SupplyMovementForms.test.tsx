@@ -42,7 +42,26 @@ describe("purchase form", () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     const [, init] = postsTo("/api/supplies/p1/purchases")[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ quantity: 10, totalCostCents: 1500 });
+    expect(JSON.parse(String(init.body))).toEqual({ quantity: 10, totalCostCents: 1500, supplier: null, paidFromCash: false });
+  });
+
+  it("sends the supplier and the pay-from-caja choice", async () => {
+    const onSaved = vi.fn();
+    renderWithClient(<PurchaseForm supplyId="p1" onSaved={onSaved} />);
+    fireEvent.change(screen.getByLabelText("Cantidad comprada"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Total pagado"), { target: { value: "6,00" } });
+    fireEvent.change(screen.getByLabelText("Proveedor (opcional)"), { target: { value: " Proveedor Centro " } });
+    fireEvent.click(screen.getByLabelText("Pagado desde la caja"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar compra" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    const [, init] = postsTo("/api/supplies/p1/purchases")[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      quantity: 2,
+      totalCostCents: 600,
+      supplier: "Proveedor Centro",
+      paidFromCash: true,
+    });
   });
 
   it("accepts a fractional purchase quantity written with a comma", async () => {

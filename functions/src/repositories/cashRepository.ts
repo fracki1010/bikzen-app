@@ -12,10 +12,10 @@ export interface CashSession {
   differenceCents: number | null;
 }
 
-// Cash in the drawer when the session closes is opening + cash sales.
-// Incomes and expenses are added by the purchases slice; until then they are zero.
-export function expectedCashCents(openingCents: number, cashSalesCents: number): number {
-  return openingCents + cashSalesCents;
+// Cash that should be in the drawer: opening + cash sales − expenses paid from it.
+// Incomes are not recorded yet, so they are not part of the formula.
+export function expectedCashCents(openingCents: number, cashSalesCents: number, expensesCents: number): number {
+  return openingCents + cashSalesCents - expensesCents;
 }
 
 // Only one cash session may be open per company. Checked inside the transaction so two
@@ -52,20 +52,35 @@ async function cashSalesFor(db: Firestore, tenantId: string, sessionId: string, 
 
 type FirebaseTx = Parameters<Parameters<Firestore["runTransaction"]>[0]>[0];
 
+// Expenses paid from a session, such as purchases paid from the drawer.
+async function cashExpensesFor(db: Firestore, tenantId: string, sessionId: string, tx?: FirebaseTx): Promise<number> {
+  const query = db.collection(`tenants/${tenantId}/cashMovements`).where("cashSessionId", "==", sessionId);
+  const snap = tx ? await tx.get(query) : await query.get();
+  return snap.docs.reduce((sum, doc) => sum + (doc.data().amountCents as number), 0);
+}
+
+// The open session id, or null. Used inside purchase transactions, where a missing session is not an error.
+export async function findOpenCashSessionId(tx: FirebaseTx, db: Firestore, tenantId: string): Promise<string | null> {
+  const open = await tx.get(db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1));
+  return open.docs[0]?.id ?? null;
+}
+
 export async function currentCashSession(
   db: Firestore,
   tenantId: string,
-): Promise<{ session: CashSession; cashSalesCents: number; expectedCents: number } | null> {
+): Promise<{ session: CashSession; cashSalesCents: number; expensesCents: number; expectedCents: number } | null> {
   const open = await db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1).get();
   if (open.empty) return null;
   const doc = open.docs[0];
   if (!doc) return null;
   const data = doc.data();
   const cashSalesCents = await cashSalesFor(db, tenantId, doc.id);
+  const expensesCents = await cashExpensesFor(db, tenantId, doc.id);
   return {
     session: toSession(doc.id, data),
     cashSalesCents,
-    expectedCents: expectedCashCents(data.openingCents as number, cashSalesCents),
+    expensesCents,
+    expectedCents: expectedCashCents(data.openingCents as number, cashSalesCents, expensesCents),
   };
 }
 
@@ -79,7 +94,8 @@ export async function closeCashSession(db: Firestore, tenantId: string, countedC
     if (!doc) throw new ApiError(409, "CASH_CLOSED", "There is no open cash session");
     const data = doc.data();
     const cashSalesCents = await cashSalesFor(db, tenantId, doc.id, tx);
-    const expectedCents = expectedCashCents(data.openingCents as number, cashSalesCents);
+    const expensesCents = await cashExpensesFor(db, tenantId, doc.id, tx);
+    const expectedCents = expectedCashCents(data.openingCents as number, cashSalesCents, expensesCents);
     const closedAt = new Date().toISOString();
     const patch = {
       status: "closed" as const,

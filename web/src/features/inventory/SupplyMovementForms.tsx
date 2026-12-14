@@ -25,6 +25,8 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState("");
   const [totalPaid, setTotalPaid] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [paidFromCash, setPaidFromCash] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -39,12 +41,13 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
     try {
       await apiJson(`/api/supplies/${supplyId}/purchases`, {
         method: "POST",
-        body: JSON.stringify({ quantity: count, totalCostCents }),
+        body: JSON.stringify({ quantity: count, totalCostCents, supplier: supplier.trim() || null, paidFromCash }),
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["supply", supplyId] }),
         queryClient.invalidateQueries({ queryKey: ["supplyMovements", supplyId] }),
         queryClient.invalidateQueries({ queryKey: ["supplies"] }),
+        queryClient.invalidateQueries({ queryKey: ["cashCurrent"] }),
       ]);
       onSaved("Compra registrada");
     } catch (err) {
@@ -85,6 +88,27 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
           />
         </div>
       </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="compra-proveedor" className="text-label-lg text-on-surface">
+          Proveedor (opcional)
+        </label>
+        <input
+          id="compra-proveedor"
+          className={FIELD}
+          maxLength={120}
+          value={supplier}
+          onChange={(e) => setSupplier(e.target.value)}
+        />
+      </div>
+      <label className="flex min-h-11 items-center gap-3 text-body-lg text-on-surface">
+        <input
+          type="checkbox"
+          checked={paidFromCash}
+          onChange={(e) => setPaidFromCash(e.target.checked)}
+          className="h-5 w-5 accent-primary"
+        />
+        Pagado desde la caja
+      </label>
       <FieldError id="compra-error" message={error ?? undefined} />
       <button type="submit" disabled={saving} className={SUBMIT}>
         Guardar compra

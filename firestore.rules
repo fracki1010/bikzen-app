@@ -73,6 +73,11 @@ service cloud.firestore {
         allow read, write: if isAdmin(tenantId);
       }
 
+      // Cash movements (expenses paid from the drawer): admin only, written by the backend.
+      match /cashMovements/{movementId} {
+        allow read, write: if isAdmin(tenantId);
+      }
+
       // Job cost and profit snapshot: admin only.
       match /jobCosting/{jobId} {
         allow read, write: if isAdmin(tenantId);

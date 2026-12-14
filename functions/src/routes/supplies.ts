@@ -19,7 +19,7 @@ import {
   recordPurchase,
   type AdjustmentReason,
 } from "../repositories/inventoryRepository.js";
-import { invalid, isInt } from "./validation.js";
+import { invalid, isInt, parseText } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
 const UNITS: readonly SupplyUnit[] = ["unit", "cm"];
@@ -86,9 +86,14 @@ export function supplyRoutes(db: Firestore): Router {
 
   router.post("/supplies/:id/purchases", requireAdmin, async (req, res) => {
     const body = req.body ?? {};
+    if (body.paidFromCash !== undefined && typeof body.paidFromCash !== "boolean") invalid("paidFromCash must be true or false");
+    const supplier = parseText(body.supplier, "supplier", false);
+    if (supplier !== undefined && supplier.length > 120) invalid("supplier must be at most 120 characters");
     const id = await recordPurchase(db, res.locals.user.tenantId, String(req.params.id), {
       quantity: body.quantity as number,
       totalCostCents: body.totalCostCents as number,
+      supplier: supplier ? supplier : null,
+      paidFromCash: body.paidFromCash === true,
     });
     res.status(201).json({ id });
   });

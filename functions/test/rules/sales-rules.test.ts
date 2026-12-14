@@ -47,5 +47,7 @@ describe("counter sales", () => {
     await assertSucceeds(admin.doc("tenants/t1/cashSessions/c1").set({ status: "open" }));
     await assertFails(staff.doc("tenants/t1/cashSessions/c1").get());
     await assertFails(staff.doc("tenants/t1/cashSessions/c2").set({ status: "open" }));
+    await assertSucceeds(admin.doc("tenants/t1/cashMovements/m1").set({ amountCents: 100 }));
+    await assertFails(staff.doc("tenants/t1/cashMovements/m1").get());
   });
 });

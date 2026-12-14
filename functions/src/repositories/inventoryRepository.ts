@@ -2,16 +2,20 @@ import type { Firestore } from "firebase-admin/firestore";
 import { isQuantity, roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { recalculateServicesForSupply } from "./recalcRepository.js";
+import { findOpenCashSessionId } from "./cashRepository.js";
 
 export interface PurchaseInput {
   quantity: number;
   totalCostCents: number;
+  supplier?: string | null;
+  paidFromCash?: boolean;
 }
 
 export type AdjustmentReason = "count" | "breakage" | "expiry" | "other";
 const REASONS: readonly AdjustmentReason[] = ["count", "breakage", "expiry", "other"];
 
 // Records a purchase: stock goes up and the unit cost becomes total / quantity, rounded to the cent.
+// Paid from the drawer, it also records an expense: in the open cash session, or pending when none is open.
 // Services that use the supply are recalculated afterwards, as for any cost change.
 export async function recordPurchase(db: Firestore, tenantId: string, supplyId: string, input: PurchaseInput): Promise<string> {
   if (!isQuantity(input.quantity) || input.quantity <= 0) {
@@ -23,12 +27,17 @@ export async function recordPurchase(db: Firestore, tenantId: string, supplyId: 
 
   const supplyRef = db.doc(`tenants/${tenantId}/supplies/${supplyId}`);
   const movementRef = db.collection(`tenants/${tenantId}/supplyMovements`).doc();
+  const expenseRef = db.collection(`tenants/${tenantId}/cashMovements`).doc();
+  const paidFromCash = input.paidFromCash === true;
 
   await db.runTransaction(async (tx) => {
+    // Reads first: the open session and the supply. Writes follow.
+    const cashSessionId = paidFromCash ? await findOpenCashSessionId(tx, db, tenantId) : null;
     const snap = await tx.get(supplyRef);
     if (!snap.exists) throw new ApiError(404, "NOT_FOUND", "Supply not found");
     const current = snap.data()?.stockQuantity as number;
     const unitCostCents = Math.round(input.totalCostCents / input.quantity);
+    const createdAt = new Date().toISOString();
 
     tx.update(supplyRef, { stockQuantity: roundQuantity(current + input.quantity), unitCostCents });
     tx.set(movementRef, {
@@ -36,9 +45,22 @@ export async function recordPurchase(db: Firestore, tenantId: string, supplyId: 
       type: "purchase",
       quantity: input.quantity,
       unitCostCents,
-      createdAt: new Date().toISOString(),
+      supplier: input.supplier ?? null,
+      paidFromCash,
+      createdAt,
       tenantId,
     });
+    if (paidFromCash) {
+      tx.set(expenseRef, {
+        type: "expense",
+        amountCents: input.totalCostCents,
+        cashSessionId,
+        status: cashSessionId ? "assigned" : "pending",
+        supplyMovementId: movementRef.id,
+        createdAt,
+        tenantId,
+      });
+    }
   });
 
   await recalculateServicesForSupply(db, tenantId, supplyId);
