@@ -16,6 +16,7 @@ import { EditServicePage, NewServicePage } from "./features/catalog/NewServicePa
 import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { EmpresasScreen } from "./features/superadmin/EmpresasScreen";
+import { PuestoScreen } from "./features/sales/PuestoScreen";
 
 export type Session =
   | { status: "loading" }
@@ -23,13 +24,14 @@ export type Session =
   | { status: "platform" }
   | { status: "signed-in"; role: "admin" | "staff" };
 
-type Section = "catalog" | "customers" | "bikes" | "stock";
+type Section = "catalog" | "customers" | "bikes" | "stock" | "puesto";
 
 const NAV_LABELS: Record<Section, string> = {
   catalog: "Catálogo",
   customers: "Clientes",
   bikes: "Bicicletas",
   stock: "Stock",
+  puesto: "Puesto",
 };
 
 const NAV_ICONS: Record<Section, string> = {
@@ -37,6 +39,7 @@ const NAV_ICONS: Record<Section, string> = {
   customers: "group",
   bikes: "pedal_bike",
   stock: "inventory_2",
+  puesto: "point_of_sale",
 };
 
 // Jobs are reached from a bike, so they belong to the Bicicletas tab; customer screens belong to Clientes.
@@ -45,12 +48,15 @@ function sectionFor(pathname: string): Section | null {
   if (/^\/customers(\/|$)/.test(pathname)) return "customers";
   if (/^\/(bikes|jobs)(\/|$)/.test(pathname)) return "bikes";
   if (pathname.startsWith("/stock")) return "stock";
+  if (pathname.startsWith("/puesto")) return "puesto";
   return null;
 }
 
-// Stock is admin-only: staff never sees the tab, and the API rejects them anyway.
+// Stock and the counter are admin-only: staff never sees those tabs, and the API rejects them anyway.
 function sectionsFor(role: "admin" | "staff"): Section[] {
-  return role === "admin" ? ["catalog", "customers", "bikes", "stock"] : ["catalog", "customers", "bikes"];
+  return role === "admin"
+    ? ["catalog", "customers", "bikes", "stock", "puesto"]
+    : ["catalog", "customers", "bikes"];
 }
 
 function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) => Promise<void> }) {
@@ -307,6 +313,10 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         <Route
           path="/stock/new"
           element={role === "admin" ? <NewSupplyPage /> : <Navigate to="/catalog" replace />}
+        />
+        <Route
+          path="/puesto"
+          element={role === "admin" ? <PuestoScreen /> : <Navigate to="/catalog" replace />}
         />
         <Route
           path="/perfil"

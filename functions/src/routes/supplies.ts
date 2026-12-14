@@ -44,12 +44,19 @@ function parseNonNegativeQuantity(value: unknown, field: string): number {
   return roundQuantity(value);
 }
 
+// Null clears the sale price (the supply leaves the counter); a number sets it.
+function parseSalePrice(value: unknown): number | null {
+  if (value === null) return null;
+  return parseNonNegativeInt(value, "salePriceCents");
+}
+
 function parseCreate(body: Record<string, unknown>): SupplyInput {
   return {
     name: parseName(body.name),
     unit: parseUnit(body.unit),
     unitCostCents: parseNonNegativeInt(body.unitCostCents, "unitCostCents"),
     stockQuantity: parseNonNegativeQuantity(body.stockQuantity, "stockQuantity"),
+    salePriceCents: body.salePriceCents === undefined ? null : parseSalePrice(body.salePriceCents),
   };
 }
 
@@ -58,6 +65,7 @@ function parsePatch(body: Record<string, unknown>): SupplyPatch {
   if (body.name !== undefined) patch.name = parseName(body.name);
   if (body.unit !== undefined) patch.unit = parseUnit(body.unit);
   if (body.unitCostCents !== undefined) patch.unitCostCents = parseNonNegativeInt(body.unitCostCents, "unitCostCents");
+  if (body.salePriceCents !== undefined) patch.salePriceCents = parseSalePrice(body.salePriceCents);
   // Stock only changes through purchases, adjustments and job consumption.
   if (body.stockQuantity !== undefined) invalid("stockQuantity cannot be changed directly; use purchases or adjustments");
   return patch;

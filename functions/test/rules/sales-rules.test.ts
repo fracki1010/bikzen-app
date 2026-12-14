@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+
+const RULES_PATH = resolve(__dirname, "../../../firestore.rules");
+
+// Separate emulator project so the other rules suites do not clear this one.
+let env: RulesTestEnvironment;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-bikzen-sales-rules",
+    firestore: { rules: readFileSync(RULES_PATH, "utf8") },
+  });
+});
+
+afterAll(async () => {
+  await env.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+describe("counter sales", () => {
+  it("only the admin of the tenant reads counter sales; staff and other tenants cannot", async () => {
+    const admin = env.authenticatedContext("admin", { tenantId: "t1", role: "admin" }).firestore();
+    const staff = env.authenticatedContext("staff", { tenantId: "t1", role: "staff" }).firestore();
+    const other = env.authenticatedContext("other", { tenantId: "t2", role: "admin" }).firestore();
+
+    await assertSucceeds(admin.doc("tenants/t1/sales/s1").set({ totalCents: 900 }));
+    await assertSucceeds(admin.doc("tenants/t1/sales/s1").get());
+    await assertFails(staff.doc("tenants/t1/sales/s1").get());
+    await assertFails(staff.doc("tenants/t1/sales/s2").set({ totalCents: 1 }));
+    await assertFails(other.doc("tenants/t1/sales/s1").get());
+  });
+});

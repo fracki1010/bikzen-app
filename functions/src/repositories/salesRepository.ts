@@ -1,0 +1,84 @@
+import type { Firestore } from "firebase-admin/firestore";
+import { roundQuantity } from "@bikzen/shared";
+import { ApiError } from "../errors.js";
+
+export const PAYMENT_METHODS = ["cash", "transfer", "card"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export interface SaleLineInput {
+  supplyId: string;
+  quantity: number;
+}
+
+export interface SaleInput {
+  lines: SaleLineInput[];
+  paymentMethod: PaymentMethod;
+}
+
+// Records a counter sale: every line must have a sale price and enough stock, or nothing is recorded.
+// Stock goes down and a "sale" movement is written in the same transaction.
+export async function recordSale(db: Firestore, tenantId: string, input: SaleInput): Promise<{ id: string; totalCents: number }> {
+  const supplyIds = input.lines.map((line) => line.supplyId);
+  if (new Set(supplyIds).size !== supplyIds.length) {
+    throw new ApiError(400, "VALIDATION", "a supply can appear only once per sale");
+  }
+
+  const saleRef = db.collection(`tenants/${tenantId}/sales`).doc();
+  const createdAt = new Date().toISOString();
+
+  const totalCents = await db.runTransaction(async (tx) => {
+    // Read every supply first: Firestore transactions require all reads before writes.
+    const reads = await Promise.all(
+      input.lines.map(async (line) => ({
+        line,
+        snap: await tx.get(db.doc(`tenants/${tenantId}/supplies/${line.supplyId}`)),
+      })),
+    );
+
+    const saleLines = reads.map(({ line, snap }) => {
+      if (!snap.exists) throw new ApiError(404, "NOT_FOUND", `Supply ${line.supplyId} not found`);
+      const data = snap.data() ?? {};
+      const salePriceCents = data.salePriceCents as number | null | undefined;
+      if (salePriceCents === null || salePriceCents === undefined) {
+        throw new ApiError(400, "VALIDATION", `${data.name} has no sale price`);
+      }
+      const stock = data.stockQuantity as number;
+      if (stock < line.quantity) {
+        throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${data.name}`);
+      }
+      return {
+        ref: snap.ref,
+        supplyId: line.supplyId,
+        name: data.name as string,
+        quantity: line.quantity,
+        unitPriceCents: salePriceCents,
+        lineTotalCents: Math.round(salePriceCents * line.quantity),
+        newStock: roundQuantity(stock - line.quantity),
+      };
+    });
+
+    saleLines.forEach((line) => {
+      tx.update(line.ref, { stockQuantity: line.newStock });
+      tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
+        supplyId: line.supplyId,
+        type: "sale",
+        quantity: line.quantity,
+        saleId: saleRef.id,
+        createdAt,
+        tenantId,
+      });
+    });
+
+    const total = saleLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    tx.set(saleRef, {
+      paymentMethod: input.paymentMethod,
+      lines: saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line),
+      totalCents: total,
+      createdAt,
+      tenantId,
+    });
+    return total;
+  });
+
+  return { id: saleRef.id, totalCents };
+}

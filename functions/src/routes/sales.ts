@@ -1,0 +1,39 @@
+import { Router } from "express";
+import type { Firestore } from "firebase-admin/firestore";
+import { isQuantity, roundQuantity } from "@bikzen/shared";
+import { recordSale, PAYMENT_METHODS, type PaymentMethod, type SaleInput } from "../repositories/salesRepository.js";
+import { invalid, parseText } from "./validation.js";
+import { requireAdmin } from "./guards.js";
+
+const MAX_LINES = 50;
+
+function parseSale(body: Record<string, unknown>): SaleInput {
+  if (!Array.isArray(body.lines) || body.lines.length === 0) invalid("lines must be a non-empty list");
+  if (body.lines.length > MAX_LINES) invalid(`a sale has at most ${MAX_LINES} lines`);
+
+  const lines = body.lines.map((raw, index) => {
+    const line = (raw ?? {}) as Record<string, unknown>;
+    const supplyId = parseText(line.supplyId, `lines[${index}].supplyId`, true) as string;
+    if (!isQuantity(line.quantity) || (line.quantity as number) <= 0) {
+      invalid(`lines[${index}].quantity must be a positive number with at most three decimals`);
+    }
+    return { supplyId, quantity: roundQuantity(line.quantity as number) };
+  });
+
+  if (!PAYMENT_METHODS.includes(body.paymentMethod as PaymentMethod)) {
+    invalid(`paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}`);
+  }
+  return { lines, paymentMethod: body.paymentMethod as PaymentMethod };
+}
+
+// Admin only: staff never handles stock or money at the counter.
+export function salesRoutes(db: Firestore): Router {
+  const router = Router();
+
+  router.post("/sales", requireAdmin, async (req, res) => {
+    const sale = await recordSale(db, res.locals.user.tenantId, parseSale(req.body ?? {}));
+    res.status(201).json(sale);
+  });
+
+  return router;
+}

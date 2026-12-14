@@ -7,6 +7,7 @@ import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 import { formatQuantity } from "../../lib/quantity";
 import { formatMoney } from "../catalog/money";
+import { SalePriceForm } from "../sales/SalePriceForm";
 
 interface SupplyDetailData {
   id: string;
@@ -14,11 +15,12 @@ interface SupplyDetailData {
   unit: "unit" | "cm";
   stockQuantity: number;
   unitCostCents: number;
+  salePriceCents: number | null;
 }
 
 interface Movement {
   id: string;
-  type: "purchase" | "consumption" | "adjustment";
+  type: "purchase" | "consumption" | "adjustment" | "sale";
   quantity: number;
   reason?: "count" | "breakage" | "expiry" | "other";
   createdAt: string;
@@ -45,6 +47,7 @@ const TYPE_LABELS: Record<Movement["type"], string> = {
   purchase: "Compra",
   consumption: "Consumo",
   adjustment: "Ajuste",
+  sale: "Venta",
 };
 
 const REASON_LABELS: Record<NonNullable<Movement["reason"]>, string> = {
@@ -158,6 +161,10 @@ export function SupplyDetail() {
               Registrar ajuste
             </button>
           </div>
+
+          {supply.data && (
+            <SalePriceForm supplyId={supplyId} salePriceCents={supply.data.salePriceCents} onSaved={onSaved} />
+          )}
 
           <section className="flex flex-col gap-3">
             <h2 className="text-headline-sm font-semibold text-on-surface">Usado en</h2>

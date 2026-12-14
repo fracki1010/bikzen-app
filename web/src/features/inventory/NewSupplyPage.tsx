@@ -18,7 +18,8 @@ export function NewSupplyPage() {
   const [unit, setUnit] = useState<"unit" | "cm">("unit");
   const [unitCost, setUnitCost] = useState("");
   const [stock, setStock] = useState("0");
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; unitCost?: string; stock?: string }>({});
+  const [salePrice, setSalePrice] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; unitCost?: string; stock?: string; salePrice?: string }>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -26,10 +27,13 @@ export function NewSupplyPage() {
     event.preventDefault();
     const unitCostCents = parseMoneyToCents(unitCost);
     const stockQuantity = parseQuantity(stock);
+    // Empty means "not sold at the counter"; anything else must be a valid amount.
+    const salePriceCents = salePrice.trim() === "" ? null : parseMoneyToCents(salePrice);
     const errors = {
       name: name.trim() === "" ? "El nombre es obligatorio." : undefined,
       unitCost: unitCostCents === null ? "Ingresá un monto válido, por ejemplo 1,50." : undefined,
       stock: stockQuantity === null || stockQuantity < 0 ? "El stock inicial debe ser un número, con hasta tres decimales." : undefined,
+      salePrice: salePriceCents === null && salePrice.trim() !== "" ? "Ingresá un precio válido, por ejemplo 4,50." : undefined,
     };
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean) || unitCostCents === null) return;
@@ -39,7 +43,7 @@ export function NewSupplyPage() {
     try {
       await apiJson("/api/supplies", {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), unit, unitCostCents, stockQuantity }),
+        body: JSON.stringify({ name: name.trim(), unit, unitCostCents, stockQuantity, salePriceCents }),
       });
       await queryClient.invalidateQueries({ queryKey: ["supplies"] });
       navigate("/stock");
@@ -135,6 +139,27 @@ export function NewSupplyPage() {
               className={`${FIELD} ${tone(Boolean(fieldErrors.stock))}`}
             />
             <FieldError id="insumo-stock-error" message={fieldErrors.stock} />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="insumo-precio-venta-alta" className="text-label-lg text-on-surface">
+              Precio de venta (opcional)
+            </label>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-3.5 text-body-lg text-on-surface-variant">$</span>
+              <input
+                id="insumo-precio-venta-alta"
+                type="text"
+                inputMode="decimal"
+                placeholder="Vacío: no se vende en el puesto"
+                value={salePrice}
+                onChange={(e) => setSalePrice(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.salePrice)}
+                aria-describedby={fieldErrors.salePrice ? "insumo-precio-venta-alta-error" : undefined}
+                className={`${FIELD} pl-8 ${tone(Boolean(fieldErrors.salePrice))}`}
+              />
+            </div>
+            <FieldError id="insumo-precio-venta-alta-error" message={fieldErrors.salePrice} />
           </div>
         </section>
 

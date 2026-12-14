@@ -53,7 +53,7 @@ describe("new supply", () => {
     expect(await screen.findByText("STOCK PAGE")).toBeTruthy();
     const [url, init] = postCalls()[0] as [string, RequestInit];
     expect(url).toBe("/api/supplies");
-    expect(JSON.parse(String(init.body))).toEqual({ name: "Pastilla", unit: "unit", unitCostCents: 150, stockQuantity: 4 });
+    expect(JSON.parse(String(init.body))).toEqual({ name: "Pastilla", unit: "unit", unitCostCents: 150, stockQuantity: 4, salePriceCents: null });
   });
 
   it("rejects an invalid unit cost without sending a request", async () => {

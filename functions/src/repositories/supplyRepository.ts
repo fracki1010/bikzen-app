@@ -7,6 +7,8 @@ export interface SupplyInput {
   unit: SupplyUnit;
   unitCostCents: number;
   stockQuantity: number;
+  // Null or absent: the supply is not sold at the counter.
+  salePriceCents?: number | null;
 }
 
 export type SupplyPatch = Partial<SupplyInput>;
@@ -15,7 +17,7 @@ export type SupplyPatch = Partial<SupplyInput>;
 export async function createSupply(db: Firestore, tenantId: string, input: SupplyInput): Promise<string> {
   const ref = db.collection(`tenants/${tenantId}/supplies`).doc();
   const batch = db.batch();
-  batch.set(ref, { ...input, tenantId });
+  batch.set(ref, { ...input, salePriceCents: input.salePriceCents ?? null, tenantId });
   if (input.stockQuantity > 0) {
     batch.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
       supplyId: ref.id,
@@ -49,14 +51,14 @@ export async function updateSupply(
 export async function getSupply(db: Firestore, tenantId: string, supplyId: string) {
   const snap = await db.doc(`tenants/${tenantId}/supplies/${supplyId}`).get();
   if (!snap.exists) return null;
-  const { name, unit, unitCostCents, stockQuantity } = snap.data() ?? {};
-  return { id: snap.id, name, unit, unitCostCents, stockQuantity };
+  const { name, unit, unitCostCents, stockQuantity, salePriceCents } = snap.data() ?? {};
+  return { id: snap.id, name, unit, unitCostCents, stockQuantity, salePriceCents: salePriceCents ?? null };
 }
 
 export async function listSupplies(db: Firestore, tenantId: string) {
   const snap = await db.collection(`tenants/${tenantId}/supplies`).get();
   return snap.docs.map((doc) => {
-    const { name, unit, unitCostCents, stockQuantity } = doc.data();
-    return { id: doc.id, name, unit, unitCostCents, stockQuantity };
+    const { name, unit, unitCostCents, stockQuantity, salePriceCents } = doc.data();
+    return { id: doc.id, name, unit, unitCostCents, stockQuantity, salePriceCents: salePriceCents ?? null };
   });
 }
