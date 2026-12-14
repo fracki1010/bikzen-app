@@ -4,8 +4,7 @@ import { PublicSharePage } from "./features/share/PublicSharePage";
 import { BikesPanel } from "./features/customers/BikesPanel";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetail } from "./features/catalog/ServiceDetail";
-import { CustomerPanel } from "./features/customers/CustomerPanel";
-import { CustomerProfile } from "./features/customers/CustomerProfile";
+import { CustomerDesk } from "./features/customers/CustomerDesk";
 import { BikeDetail } from "./features/customers/BikeDetail";
 import { JobDetail } from "./features/customers/JobDetail";
 import { NewJobPage } from "./features/customers/NewJobPage";
@@ -204,9 +203,9 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
       <Routes>
         <Route path="/catalog" element={<CatalogScreen role={role} />} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={role} />} />
-        <Route path="/customers" element={<CustomerPanel />} />
+        <Route path="/customers" element={<CustomerDesk />} />
         <Route path="/customers/new" element={<NewCustomerPage />} />
-        <Route path="/customers/:customerId" element={<CustomerProfile />} />
+        <Route path="/customers/:customerId" element={<CustomerDesk />} />
         <Route path="/customers/:customerId/edit" element={<EditCustomerPage />} />
         <Route path="/bikes" element={<BikesPanel />} />
         <Route path="/customers/:customerId/bikes/new" element={<NewBikePage />} />

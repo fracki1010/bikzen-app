@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { BrandHeader } from "../../components/BrandHeader";
@@ -39,6 +39,8 @@ function EmptyNotice({ icon, message }: { icon: string; message: string }) {
 // Every customer loads at once; the search field only filters what is already on screen.
 export function CustomerPanel() {
   const [query, setQuery] = useState("");
+  // The customer open in the file beside the list (desktop), if any.
+  const { customerId } = useParams();
 
   const customers = useQuery({
     queryKey: ["customers"],
@@ -99,12 +101,17 @@ export function CustomerPanel() {
               <EmptyNotice icon="person_off" message="No se encontraron clientes" />
             )}
 
-            <ul className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+            <ul className="flex flex-col gap-2.5">
               {visible.map((customer) => (
                 <li key={customer.id}>
                   <Link
                     to={`/customers/${customer.id}`}
-                    className="flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5"
+                    aria-current={customer.id === customerId ? "true" : undefined}
+                    className={`flex min-h-11 flex-col justify-center gap-0.5 rounded-xl border px-4 py-3.5 ${
+                      customer.id === customerId
+                        ? "border-primary bg-primary-container/40"
+                        : "border-outline-variant/40 bg-surface-container-lowest"
+                    }`}
                   >
                     <span className="text-body-lg font-medium text-on-surface">{customer.name}</span>
                     <span className="text-body-sm text-on-surface-variant">{formatPhone(customer.phone)}</span>

@@ -85,6 +85,28 @@ describe("app shell", () => {
     expect(within(sidebar).queryByRole("link", { name: "Stock" })).toBeNull();
   });
 
+  it("customers: the list is always there, and the file of the open customer sits beside it", async () => {
+    renderApp({ status: "signed-in", role: "admin" }, "/customers");
+    expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
+    expect(screen.getByText(/Elegí un cliente de la lista/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Agregar bicicleta" })).toBeNull();
+    cleanup();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.endsWith("/api/customers/c1")
+          ? { id: "c1", name: "Lucía Fernández", phone: "1145238910", active: true }
+          : [];
+        return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+      }),
+    );
+    renderApp({ status: "signed-in", role: "admin" }, "/customers/c1");
+    expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Agregar bicicleta" })).toBeTruthy();
+    expect(screen.queryByText(/Elegí un cliente de la lista/)).toBeNull();
+  });
+
   it("admin can open the stock route directly", async () => {
     renderApp({ status: "signed-in", role: "admin" }, "/stock");
     expect(await screen.findByRole("heading", { name: "Stock" })).toBeTruthy();
