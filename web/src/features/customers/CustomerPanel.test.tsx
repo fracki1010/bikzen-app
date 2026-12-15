@@ -91,7 +91,7 @@ describe("job form", () => {
   it("registers a job for a bike with the chosen service and date", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
-    fireEvent.click(await screen.findByLabelText(/Tune-up/));
+    fireEvent.click(await screen.findByRole("button", { name: /Tune-up/ }));
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 
@@ -104,7 +104,7 @@ describe("job form", () => {
   it("clears the service, date and notes after saving so the job is not entered twice", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
-    fireEvent.click(await screen.findByLabelText(/Tune-up/));
+    fireEvent.click(await screen.findByRole("button", { name: /Tune-up/ }));
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
     fireEvent.change(screen.getByLabelText("Notas internas"), { target: { value: "cambio de cadena" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
@@ -112,7 +112,7 @@ describe("job form", () => {
     await screen.findByRole("status");
     expect((screen.getByLabelText("Fecha") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Notas internas") as HTMLTextAreaElement).value).toBe("");
-    expect((screen.getByLabelText(/Tune-up/) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole("button", { name: /Tune-up/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("prefills the client detail from the chosen service until the user types their own", async () => {
@@ -125,19 +125,50 @@ describe("job form", () => {
     });
     renderWithClient(<JobForm bikeId="b1" />);
 
-    fireEvent.click(await screen.findByLabelText(/Tune-up/));
+    fireEvent.click(await screen.findByRole("button", { name: /Tune-up/ }));
     expect((screen.getByLabelText("Detalle para el cliente") as HTMLTextAreaElement).value).toBe("Engrase de cadena");
 
     fireEvent.change(screen.getByLabelText("Detalle para el cliente"), { target: { value: "Solo piñones" } });
-    fireEvent.click(screen.getByLabelText(/Tune-up/));
-    fireEvent.click(screen.getByLabelText(/Tune-up/));
+    fireEvent.click(screen.getByRole("button", { name: /Tune-up/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Tune-up/ }));
     expect((screen.getByLabelText("Detalle para el cliente") as HTMLTextAreaElement).value).toBe("Solo piñones");
+  });
+
+  it("filters the service cards with the search box", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).startsWith("/api/services")) {
+        return json([
+          { id: "s1", name: "Tune-up", description: null, active: true, salePriceCents: 5600 },
+          { id: "s2", name: "Cambio de cámara", description: null, active: true, salePriceCents: 1500 },
+        ]);
+      }
+      return json([]);
+    });
+    renderWithClient(<JobForm bikeId="b1" />);
+
+    await screen.findByRole("button", { name: /Tune-up/ });
+    fireEvent.change(screen.getByLabelText("Buscar servicio"), { target: { value: "cámara" } });
+    expect(screen.queryByRole("button", { name: /Tune-up/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Cambio de cámara/ })).toBeTruthy();
+  });
+
+  it("shows the quick line and discount forms only after their buttons are pressed", async () => {
+    renderWithClient(<JobForm bikeId="b1" />);
+
+    await screen.findByRole("button", { name: /Tune-up/ });
+    expect(screen.queryByLabelText("Nombre del servicio rápido")).toBeNull();
+    expect(screen.queryByLabelText("Monto del ajuste")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Agregar servicio rápido" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar descuento o recargo" }));
+    expect(screen.getByLabelText("Nombre del servicio rápido")).toBeTruthy();
+    expect(screen.getByLabelText("Monto del ajuste")).toBeTruthy();
   });
 
   it("requires at least one service before sending", async () => {
     renderWithClient(<JobForm bikeId="b1" />);
 
-    await screen.findByLabelText(/Tune-up/);
+    await screen.findByRole("button", { name: /Tune-up/ });
     fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar trabajo" }));
 

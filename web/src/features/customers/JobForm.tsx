@@ -5,6 +5,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "../../components/FieldError";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { parseQuantity, toInputQuantity } from "../../lib/quantity";
+import { photoProblem, uploadPhoto } from "../photos/uploadPhoto";
 
 interface ServiceOption {
   id: string;
@@ -73,6 +74,10 @@ export function JobForm({ bikeId }: { bikeId: string }) {
   const [adjustmentKind, setAdjustmentKind] = useState<"discount" | "surcharge">("discount");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [adjustmentReason, setAdjustmentReason] = useState("");
+  const [showQuick, setShowQuick] = useState(false);
+  const [showAdjustment, setShowAdjustment] = useState(false);
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -143,7 +148,25 @@ export function JobForm({ bikeId }: { bikeId: string }) {
       }),
     });
     if (!response.ok) return setError("No se pudo guardar el trabajo.");
+    const created = (await response.json()) as { id: string };
+
+    // Photos belong to the job, so they are uploaded now that it has an id.
+    let failedPhotos = 0;
+    for (const file of pendingPhotos) {
+      try {
+        await uploadPhoto(file, { bikeId, jobId: created.id });
+      } catch {
+        failedPhotos += 1;
+      }
+    }
+    setPendingPhotos([]);
+    setShowQuick(false);
+    setShowAdjustment(false);
+    setServiceSearch("");
     setSaved(true);
+    if (failedPhotos > 0) {
+      setError(`El trabajo se guardó, pero ${failedPhotos} foto(s) no se pudieron subir. Podés agregarlas desde la ficha del trabajo.`);
+    }
     setSelected([]);
     setUsage({});
     setDate("");
@@ -158,6 +181,18 @@ export function JobForm({ bikeId }: { bikeId: string }) {
   }
 
   const activeServices = (services.data ?? []).filter((service) => service.active);
+  const visibleServices = activeServices.filter((service) =>
+    service.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()),
+  );
+
+  function onPickPhotos(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    const problem = files.map(photoProblem).find(Boolean);
+    if (problem) return setError(problem);
+    setError(null);
+    setPendingPhotos((current) => [...current, ...files]);
+  }
 
   // One input per recipe line of each selected service, in the order the services were picked.
   const usageRows = selected.flatMap((serviceId, index) => {
@@ -196,26 +231,48 @@ export function JobForm({ bikeId }: { bikeId: string }) {
           </div>
         )}
 
-        <fieldset className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
-          <legend className="mb-1 text-label-lg text-on-surface">Servicios</legend>
+        <section aria-label="Servicios" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+          <h2 className="text-label-lg text-on-surface">Servicios</h2>
           {services.isSuccess && activeServices.length === 0 && (
             <p className="text-body-md text-on-surface-variant">
               Todavía no hay servicios activos. Podés cargarlos en Catálogo.
             </p>
           )}
-          {activeServices.map((service) => (
-            <label key={service.id} className="flex min-h-11 items-center gap-3 text-body-lg text-on-surface">
-              <input
-                type="checkbox"
-                className="size-5 accent-primary"
-                checked={selected.includes(service.id)}
-                onChange={() => toggle(service.id)}
-              />
-              <span className="flex-1">{service.name}</span>
-              <span className="text-body-md font-medium text-on-surface">{formatMoney(service.salePriceCents)}</span>
-            </label>
-          ))}
-        </fieldset>
+          {activeServices.length > 0 && (
+            <input
+              type="search"
+              aria-label="Buscar servicio"
+              placeholder="Buscar servicio"
+              className={FIELD}
+              value={serviceSearch}
+              onChange={(e) => setServiceSearch(e.target.value)}
+            />
+          )}
+          <ul aria-label="Servicios disponibles" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {visibleServices.map((service) => {
+              const isSelected = selected.includes(service.id);
+              return (
+                <li key={service.id}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => toggle(service.id)}
+                    className={`flex min-h-11 w-full flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
+                      isSelected ? "border-primary bg-primary-container/20" : "border-outline-variant bg-surface-container-lowest"
+                    }`}
+                  >
+                    <span className="text-body-lg font-semibold text-on-surface">{service.name}</span>
+                    <span className="text-body-md text-on-surface-variant">{formatMoney(service.salePriceCents)}</span>
+                    {isSelected && <span className="text-label-lg text-primary">Seleccionado</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {activeServices.length > 0 && visibleServices.length === 0 && (
+            <p className="text-body-md text-on-surface-variant">Ningún servicio coincide con la búsqueda.</p>
+          )}
+        </section>
 
         {usageRows.length > 0 && (
           <fieldset className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
@@ -241,39 +298,10 @@ export function JobForm({ bikeId }: { bikeId: string }) {
           </fieldset>
         )}
 
-        <section aria-label="Servicio rápido" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
-          <h2 className="text-headline-sm font-semibold text-on-surface">Servicio rápido</h2>
-          <p className="text-body-sm text-on-surface-variant">Un trabajo puntual que no está en el catálogo.</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              aria-label="Nombre del servicio rápido"
-              placeholder="Ej: Cambio de cámara"
-              className={FIELD}
-              value={quickName}
-              onChange={(e) => setQuickName(e.target.value)}
-            />
-            <input
-              aria-label="Precio del servicio rápido"
-              inputMode="decimal"
-              placeholder="Precio"
-              className={FIELD}
-              value={quickPrice}
-              onChange={(e) => setQuickPrice(e.target.value)}
-            />
-            <input
-              aria-label="Costo del servicio rápido"
-              inputMode="decimal"
-              placeholder="Costo (opcional)"
-              className={FIELD}
-              value={quickCost}
-              onChange={(e) => setQuickCost(e.target.value)}
-            />
-          </div>
-          <button type="button" onClick={addQuickLine} className="min-h-11 self-start rounded-xl px-4 text-label-lg text-primary">
-            Agregar servicio rápido
-          </button>
-          {quickLines.length > 0 && (
-            <ul aria-label="Servicios rápidos agregados" className="flex flex-col gap-1.5">
+        {quickLines.length > 0 && (
+          <section aria-label="Servicios rápidos agregados" className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+            <h2 className="text-label-lg text-on-surface">Servicios rápidos</h2>
+            <ul className="flex flex-col gap-1.5">
               {quickLines.map((line, index) => (
                 <li key={index} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
                   <span>
@@ -289,37 +317,88 @@ export function JobForm({ bikeId }: { bikeId: string }) {
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section aria-label="Descuento o recargo" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
-          <h2 className="text-headline-sm font-semibold text-on-surface">Descuento o recargo</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <select
-              aria-label="Tipo de ajuste"
-              className={FIELD}
-              value={adjustmentKind}
-              onChange={(e) => setAdjustmentKind(e.target.value as "discount" | "surcharge")}
+        {showQuick ? (
+          <section aria-label="Nuevo servicio rápido" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+            <h2 className="text-headline-sm font-semibold text-on-surface">Nuevo servicio rápido</h2>
+            <p className="text-body-sm text-on-surface-variant">Un trabajo puntual que no está en el catálogo.</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <input aria-label="Nombre del servicio rápido" placeholder="Ej: Cambio de cámara" className={FIELD} value={quickName} onChange={(e) => setQuickName(e.target.value)} />
+              <input aria-label="Precio del servicio rápido" inputMode="decimal" placeholder="Precio" className={FIELD} value={quickPrice} onChange={(e) => setQuickPrice(e.target.value)} />
+              <input aria-label="Costo del servicio rápido" inputMode="decimal" placeholder="Costo (opcional)" className={FIELD} value={quickCost} onChange={(e) => setQuickCost(e.target.value)} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={addQuickLine} className="min-h-11 rounded-xl bg-primary-container px-4 text-label-lg text-on-primary-container">
+                Agregar a la lista
+              </button>
+              <button type="button" onClick={() => setShowQuick(false)} className="min-h-11 rounded-xl px-4 text-label-lg text-on-surface-variant">
+                Cerrar
+              </button>
+            </div>
+          </section>
+        ) : (
+          <button type="button" onClick={() => setShowQuick(true)} className="min-h-11 self-start rounded-xl px-4 text-label-lg text-primary">
+            Agregar servicio rápido
+          </button>
+        )}
+
+        {showAdjustment ? (
+          <section aria-label="Descuento o recargo" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+            <h2 className="text-headline-sm font-semibold text-on-surface">Descuento o recargo</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <select aria-label="Tipo de ajuste" className={FIELD} value={adjustmentKind} onChange={(e) => setAdjustmentKind(e.target.value as "discount" | "surcharge")}>
+                <option value="discount">Descuento</option>
+                <option value="surcharge">Recargo</option>
+              </select>
+              <input aria-label="Monto del ajuste" inputMode="decimal" placeholder="Monto" className={FIELD} value={adjustmentAmount} onChange={(e) => setAdjustmentAmount(e.target.value)} />
+              <input aria-label="Motivo del ajuste" placeholder="Motivo (opcional)" className={FIELD} value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAdjustment(false);
+                setAdjustmentAmount("");
+                setAdjustmentReason("");
+              }}
+              className="min-h-11 self-start rounded-xl px-4 text-label-lg text-error"
             >
-              <option value="discount">Descuento</option>
-              <option value="surcharge">Recargo</option>
-            </select>
-            <input
-              aria-label="Monto del ajuste"
-              inputMode="decimal"
-              placeholder="Monto"
-              className={FIELD}
-              value={adjustmentAmount}
-              onChange={(e) => setAdjustmentAmount(e.target.value)}
-            />
-            <input
-              aria-label="Motivo del ajuste"
-              placeholder="Motivo (opcional)"
-              className={FIELD}
-              value={adjustmentReason}
-              onChange={(e) => setAdjustmentReason(e.target.value)}
-            />
+              Quitar descuento o recargo
+            </button>
+          </section>
+        ) : (
+          <button type="button" onClick={() => setShowAdjustment(true)} className="min-h-11 self-start rounded-xl px-4 text-label-lg text-primary">
+            Agregar descuento o recargo
+          </button>
+        )}
+
+        <section aria-label="Fotos del trabajo" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-headline-sm font-semibold text-on-surface">Fotos</h2>
+            <label className="min-h-11 cursor-pointer rounded-xl bg-primary-container px-4 py-2.5 text-label-lg text-on-primary-container">
+              Agregar foto
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={onPickPhotos} />
+            </label>
           </div>
+          {pendingPhotos.length === 0 ? (
+            <p className="text-body-md text-on-surface-variant">Todavía no elegiste fotos. Se suben al guardar el trabajo.</p>
+          ) : (
+            <ul aria-label="Fotos elegidas" className="flex flex-col gap-1.5">
+              {pendingPhotos.map((file, index) => (
+                <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingPhotos((current) => current.filter((_, i) => i !== index))}
+                    className="min-h-11 text-label-lg text-error"
+                  >
+                    Quitar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">

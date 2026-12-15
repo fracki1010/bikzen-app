@@ -1,16 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
-import { compressForUpload } from "../../lib/photoResize";
+import { photoProblem, uploadPhoto } from "./uploadPhoto";
 
 interface Photo {
   id: string;
   url: string;
   publicId: string;
 }
-
-const MAX_BYTES = 10 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 type Owner = { bikeId: string } | { jobId: string };
 
@@ -23,8 +20,7 @@ async function failure(response: Response, fallback: string): Promise<never> {
   throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? fallback);
 }
 
-// Photos of a bike or a job. The browser compresses the photo, uploads it straight to Cloudinary
-// with a signature from the backend, then registers it so it shows up here.
+// Photos of a bike or a job, with upload and delete.
 export function PhotoGallery({ owner }: { owner: Owner }) {
   const queryClient = useQueryClient();
   const queryKey = ["photos", ownerQuery(owner)];
@@ -38,43 +34,8 @@ export function PhotoGallery({ owner }: { owner: Owner }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey });
 
   const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const blob = await compressForUpload(file);
-      const signResponse = await apiFetch("/api/photos/signature", { method: "POST" });
-      if (!signResponse.ok) await failure(signResponse, "No se pudo preparar la subida.");
-      const sign = (await signResponse.json()) as {
-        cloudName: string;
-        apiKey: string;
-        folder: string;
-        timestamp: number;
-        signature: string;
-      };
-
-      const form = new FormData();
-      form.append("file", blob);
-      form.append("api_key", sign.apiKey);
-      form.append("timestamp", String(sign.timestamp));
-      form.append("folder", sign.folder);
-      form.append("signature", sign.signature);
-      const cloudinary = await fetch(`https://api.cloudinary.com/v1_1/${sign.cloudName}/image/upload`, {
-        method: "POST",
-        body: form,
-      });
-      if (!cloudinary.ok) throw new ApiRequestError(cloudinary.status, "UNKNOWN", "No se pudo subir la foto.");
-      const asset = (await cloudinary.json()) as { public_id: string; secure_url: string; format: string; bytes: number };
-
-      const registered = await apiFetch("/api/photos", {
-        method: "POST",
-        body: JSON.stringify({
-          publicId: asset.public_id,
-          url: asset.secure_url,
-          format: asset.format === "jpeg" ? "jpg" : asset.format,
-          bytes: asset.bytes,
-          ...("bikeId" in owner ? { bikeId: owner.bikeId, jobId: null } : { bikeId: null, jobId: owner.jobId }),
-        }),
-      });
-      if (!registered.ok) await failure(registered, "No se pudo guardar la foto.");
-    },
+    mutationFn: (file: File) =>
+      uploadPhoto(file, "bikeId" in owner ? { bikeId: owner.bikeId } : { jobId: owner.jobId }),
     onSuccess: async () => {
       setError(null);
       await refresh();
@@ -95,8 +56,8 @@ export function PhotoGallery({ owner }: { owner: Owner }) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!TYPES.includes(file.type)) return setError("La foto debe ser JPG, PNG o WebP.");
-    if (file.size > MAX_BYTES) return setError("La foto supera los 10 MB.");
+    const problem = photoProblem(file);
+    if (problem) return setError(problem);
     setError(null);
     upload.mutate(file);
   }
