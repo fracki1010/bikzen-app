@@ -4,6 +4,8 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
+import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
+import { DebtPaymentForm } from "./DebtPaymentForm";
 
 interface SupplyForSale {
   id: string;
@@ -13,12 +15,13 @@ interface SupplyForSale {
   salePriceCents: number | null;
 }
 
-type PaymentMethod = "cash" | "transfer" | "card";
+type PaymentMethod = "cash" | "transfer" | "mercadopago" | "account";
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash: "Efectivo",
   transfer: "Transferencia",
-  card: "Tarjeta",
+  mercadopago: "Mercado Pago",
+  account: "A cuenta",
 };
 
 const FIELD =
@@ -30,6 +33,7 @@ export function PuestoScreen() {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [payment, setPayment] = useState<PaymentMethod>("cash");
   const [error, setError] = useState<string | null>(null);
+  const [customer, setCustomer] = useState<PickerCustomer | null>(null);
   const [done, setDone] = useState<{ totalCents: number } | null>(null);
 
   const supplies = useQuery({
@@ -59,6 +63,7 @@ export function PuestoScreen() {
         body: JSON.stringify({
           paymentMethod: payment,
           lines: lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity })),
+          ...(payment === "account" && customer ? { customerId: customer.id } : {}),
         }),
       });
       if (!response.ok) {
@@ -73,6 +78,8 @@ export function PuestoScreen() {
       setDone({ totalCents: result.totalCents });
       await queryClient.invalidateQueries({ queryKey: ["supplies"] });
       await queryClient.invalidateQueries({ queryKey: ["cashCurrent"] });
+      await queryClient.invalidateQueries({ queryKey: ["customerBalance"] });
+      await queryClient.invalidateQueries({ queryKey: ["sales"] });
     },
     onError: (err) => {
       setDone(null);
@@ -176,6 +183,8 @@ export function PuestoScreen() {
           </select>
         </div>
 
+        {payment === "account" && <CustomerPicker label="Cliente" selected={customer} onSelect={setCustomer} />}
+
         {error && (
           <p role="alert" className="text-body-sm text-error">
             {error}
@@ -189,13 +198,14 @@ export function PuestoScreen() {
 
         <button
           type="button"
-          disabled={lines.length === 0 || sell.isPending}
+          disabled={lines.length === 0 || sell.isPending || (payment === "account" && !customer)}
           onClick={() => sell.mutate()}
           className="min-h-11 rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
         >
           {sell.isPending ? "Cobrando..." : "Cobrar"}
         </button>
       </section>
+      <DebtPaymentForm />
       </div>
     </div>
   );
