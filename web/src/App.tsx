@@ -17,6 +17,7 @@ import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { EmpresasScreen } from "./features/superadmin/EmpresasScreen";
 import { PuestoScreen } from "./features/sales/PuestoScreen";
+import { CajaDetail, CajaScreen } from "./features/sales/CajaScreen";
 
 export type Session =
   | { status: "loading" }
@@ -24,7 +25,7 @@ export type Session =
   | { status: "platform" }
   | { status: "signed-in"; role: "admin" | "staff" };
 
-type Section = "catalog" | "customers" | "bikes" | "stock" | "puesto";
+type Section = "catalog" | "customers" | "bikes" | "stock" | "puesto" | "caja";
 
 const NAV_LABELS: Record<Section, string> = {
   catalog: "Catálogo",
@@ -32,6 +33,7 @@ const NAV_LABELS: Record<Section, string> = {
   bikes: "Bicicletas",
   stock: "Stock",
   puesto: "Puesto",
+  caja: "Caja",
 };
 
 const NAV_ICONS: Record<Section, string> = {
@@ -40,6 +42,7 @@ const NAV_ICONS: Record<Section, string> = {
   bikes: "pedal_bike",
   stock: "inventory_2",
   puesto: "point_of_sale",
+  caja: "account_balance_wallet",
 };
 
 // Jobs are reached from a bike, so they belong to the Bicicletas tab; customer screens belong to Clientes.
@@ -49,13 +52,14 @@ function sectionFor(pathname: string): Section | null {
   if (/^\/(bikes|jobs)(\/|$)/.test(pathname)) return "bikes";
   if (pathname.startsWith("/stock")) return "stock";
   if (pathname.startsWith("/puesto")) return "puesto";
+  if (pathname.startsWith("/caja")) return "caja";
   return null;
 }
 
 // Stock and the counter are admin-only: staff never sees those tabs, and the API rejects them anyway.
 function sectionsFor(role: "admin" | "staff"): Section[] {
   return role === "admin"
-    ? ["catalog", "customers", "bikes", "stock", "puesto"]
+    ? ["catalog", "customers", "bikes", "stock", "puesto", "caja"]
     : ["catalog", "customers", "bikes"];
 }
 
@@ -318,6 +322,8 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
           path="/puesto"
           element={role === "admin" ? <PuestoScreen /> : <Navigate to="/catalog" replace />}
         />
+        <Route path="/caja" element={role === "admin" ? <CajaScreen /> : <Navigate to="/catalog" replace />} />
+        <Route path="/caja/:id" element={role === "admin" ? <CajaDetail /> : <Navigate to="/catalog" replace />} />
         <Route
           path="/perfil"
           element={onSignOut ? <ProfilePage role={role} onSignOut={onSignOut} /> : <Navigate to="/catalog" replace />}
