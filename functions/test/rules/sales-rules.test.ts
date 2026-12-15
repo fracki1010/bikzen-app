@@ -51,6 +51,17 @@ describe("counter sales", () => {
     await assertFails(staff.doc("tenants/t1/cashMovements/m1").get());
   });
 
+  it("customer payments are admin only", async () => {
+    const admin = env.authenticatedContext("admin", { tenantId: "t1", role: "admin" }).firestore();
+    const staff = env.authenticatedContext("staff", { tenantId: "t1", role: "staff" }).firestore();
+    const other = env.authenticatedContext("other", { tenantId: "t2", role: "admin" }).firestore();
+    await assertSucceeds(admin.doc("tenants/t1/customerPayments/p1").set({ amountCents: 100 }));
+    await assertSucceeds(admin.doc("tenants/t1/customerPayments/p1").get());
+    await assertFails(staff.doc("tenants/t1/customerPayments/p1").get());
+    await assertFails(staff.doc("tenants/t1/customerPayments/p2").set({ amountCents: 1 }));
+    await assertFails(other.doc("tenants/t1/customerPayments/p1").get());
+  });
+
   it("photo records are readable by the company and never writable by clients", async () => {
     const staff = env.authenticatedContext("staff", { tenantId: "t1", role: "staff" }).firestore();
     const other = env.authenticatedContext("other", { tenantId: "t2", role: "admin" }).firestore();

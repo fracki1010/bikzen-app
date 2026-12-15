@@ -215,3 +215,58 @@ describe("assigning pending expenses", () => {
   });
 });
 
+
+describe("customer payments and expense types in expected cash", () => {
+  async function customer(): Promise<string> {
+    const res = await call("POST", "/api/customers", "admin-t", { name: "Ana", phone: "3511234567" });
+    return res.body.id as string;
+  }
+
+  it("adds cash payments, ignores transfer and mercadopago ones, and subtracts only expenses", async () => {
+    const id = await customer();
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+    await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 500, method: "cash" });
+    await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 700, method: "transfer" });
+    await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 900, method: "mercadopago" });
+    // A movement of another type must not be subtracted.
+    await db.collection(`tenants/${T}/cashMovements`).add({ type: "income", amountCents: 4000, cashSessionId: (await call("GET", "/api/cash/current", "admin-t")).body.session.id, status: "assigned", createdAt: "x", tenantId: T });
+
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    expect(current.body.cashPaymentsCents).toBe(500);
+    expect(current.body.expensesCents).toBe(0);
+    expect(current.body.expectedCents).toBe(1500);
+
+    const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 1500 });
+    expect(closed.body).toMatchObject({ expectedCents: 1500, differenceCents: 0 });
+  });
+});
+
+describe("cash sessions list and detail", () => {
+  it("lists sessions newest first and returns the detail with totals by method", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 100 });
+    await call("POST", "/api/cash/close", "admin-t", { countedCents: 100 });
+    const second = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 200 });
+    await call("POST", "/api/sales", "admin-t", { paymentMethod: "cash", lines: [{ supplyId: cable, quantity: 1 }] });
+    await call("POST", "/api/sales", "admin-t", { paymentMethod: "mercadopago", lines: [{ supplyId: cable, quantity: 2 }] });
+    await call("POST", `/api/supplies/${cable}/purchases`, "admin-t", { quantity: 1, totalCostCents: 300, paidFromCash: true });
+
+    const list = await call("GET", "/api/cash/sessions", "admin-t");
+    expect(list.status).toBe(200);
+    expect(list.body.map((s: any) => s.openingCents)).toEqual([200, 100]);
+
+    const detail = await call("GET", `/api/cash/sessions/${second.body.id}`, "admin-t");
+    expect(detail.status).toBe(200);
+    expect(detail.body.session).toMatchObject({ id: second.body.id, status: "open" });
+    expect(detail.body.salesByMethod).toEqual({ cash: 900, mercadopago: 1800 });
+    expect(detail.body.sales).toHaveLength(2);
+    expect(detail.body.expenses).toHaveLength(1);
+    expect(detail.body.expenses[0].amountCents).toBe(300);
+    expect(detail.body.customerPayments).toEqual([]);
+  });
+
+  it("returns 404 for an unknown session and 403 for staff", async () => {
+    expect((await call("GET", "/api/cash/sessions/nope", "admin-t")).status).toBe(404);
+    expect((await call("GET", "/api/cash/sessions", "staff-t")).status).toBe(403);
+    expect((await call("GET", "/api/cash/sessions/x", "staff-t")).status).toBe(403);
+  });
+});

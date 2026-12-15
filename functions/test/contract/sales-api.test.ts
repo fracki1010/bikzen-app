@@ -170,3 +170,39 @@ describe("counter sales", () => {
     expect(list.body.find((s: { id: string }) => s.id === grip).salePriceCents).toBe(450);
   });
 });
+
+describe("account and mercadopago sales", () => {
+  async function customer(): Promise<string> {
+    return (await call("POST", "/api/customers", "admin-t", { name: "Ana", phone: "3511234567" })).body.id as string;
+  }
+  const line = () => [{ supplyId: cable, quantity: 1 }];
+
+  it("accepts mercadopago and stores a null customer", async () => {
+    const res = await call("POST", "/api/sales", "admin-t", { paymentMethod: "mercadopago", lines: line() });
+    expect(res.status).toBe(201);
+    expect((await db.doc(`tenants/${T}/sales/${res.body.id}`).get()).data()?.customerId).toBeNull();
+  });
+
+  it("refuses an account sale without a customer (400) or with an unknown one (404)", async () => {
+    const missing = await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", lines: line() });
+    expect(missing.status).toBe(400);
+    const unknown = await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: "nope", lines: line() });
+    expect(unknown.status).toBe(404);
+    expect(await stockOf(cable)).toBe(5);
+  });
+
+  it("stores the customer on an account sale", async () => {
+    const id = await customer();
+    const res = await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: id, lines: line() });
+    expect(res.status).toBe(201);
+    expect((await db.doc(`tenants/${T}/sales/${res.body.id}`).get()).data()).toMatchObject({ paymentMethod: "account", customerId: id });
+  });
+
+  it("still needs an open cash session", async () => {
+    const id = await customer();
+    await call("POST", "/api/cash/close", "admin-t", { countedCents: 1000 });
+    const res = await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: id, lines: line() });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CASH_CLOSED");
+  });
+});

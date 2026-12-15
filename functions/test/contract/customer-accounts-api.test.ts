@@ -1,0 +1,107 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { createApp, type AuthUser } from "../../src/app";
+import { createSupply } from "../../src/repositories/supplyRepository";
+import { fakeTenantAuth } from "../support/fakeTenantAuth";
+import { fakePhotoStorage } from "../support/fakePhotoStorage";
+
+const T = "t-accounts";
+
+const USERS: Record<string, AuthUser> = {
+  "admin-t": { uid: "u-admin", tenantId: T, role: "admin" },
+  "staff-t": { uid: "u-staff", tenantId: T, role: "staff" },
+};
+
+let db: Firestore;
+let server: Server;
+let base: string;
+let cable: string;
+let ana: string;
+
+const verifyToken = async (token: string) => USERS[token] ?? null;
+
+async function call(method: string, path: string, token?: string, body?: unknown) {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : null) as any };
+}
+
+const pay = (amountCents: unknown, method: unknown, id = ana) =>
+  call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents, method });
+
+beforeAll(async () => {
+  if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-accounts" });
+  db = getFirestore();
+  server = createApp({ db, verifyToken, auth: fakeTenantAuth(), photos: fakePhotoStorage() }).listen(0);
+  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+beforeEach(async () => {
+  await db.recursiveDelete(db.collection("tenants").doc(T));
+  cable = await createSupply(db, T, { name: "Cable", unit: "unit", unitCostCents: 300, stockQuantity: 10, salePriceCents: 900 });
+  ana = (await call("POST", "/api/customers", "admin-t", { name: "Ana", phone: "3511234567" })).body.id;
+});
+
+describe("customer account balance", () => {
+  it("rises with account sales and falls with payments", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    expect((await call("GET", `/api/customers/${ana}/balance`, "admin-t")).body.balanceCents).toBe(0);
+
+    await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: ana, lines: [{ supplyId: cable, quantity: 2 }] });
+    // A cash sale never touches the balance.
+    await call("POST", "/api/sales", "admin-t", { paymentMethod: "cash", lines: [{ supplyId: cable, quantity: 1 }] });
+    let balance = await call("GET", `/api/customers/${ana}/balance`, "admin-t");
+    expect(balance.body.balanceCents).toBe(1800);
+    expect(balance.body.recentSales).toHaveLength(1);
+
+    expect((await pay(500, "transfer")).status).toBe(201);
+    balance = await call("GET", `/api/customers/${ana}/balance`, "admin-t");
+    expect(balance.body.balanceCents).toBe(1300);
+    expect(balance.body.recentPayments).toHaveLength(1);
+
+    // The balance is never stored on the customer document.
+    expect((await db.doc(`tenants/${T}/customers/${ana}`).get()).data()).not.toHaveProperty("balanceCents");
+  });
+});
+
+describe("customer payments", () => {
+  it("refuses a cash payment while the cash session is closed, but accepts a transfer", async () => {
+    const cash = await pay(500, "cash");
+    expect(cash.status).toBe(409);
+    expect(cash.body.code).toBe("CASH_CLOSED");
+    expect((await pay(500, "transfer")).status).toBe(201);
+    const stored = (await db.collection(`tenants/${T}/customerPayments`).get()).docs[0]!.data();
+    expect(stored).toMatchObject({ customerId: ana, amountCents: 500, method: "transfer", cashSessionId: null });
+  });
+
+  it("links a cash payment to the open session", async () => {
+    const session = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    expect((await pay(500, "cash")).status).toBe(201);
+    const stored = (await db.collection(`tenants/${T}/customerPayments`).get()).docs[0]!.data();
+    expect(stored.cashSessionId).toBe(session.body.id);
+  });
+
+  it("validates the amount and the method, and 404s on an unknown customer", async () => {
+    for (const bad of [0, -5, 1.5, "10", null]) expect((await pay(bad, "transfer")).status).toBe(400);
+    expect((await pay(100, "card")).status).toBe(400);
+    expect((await pay(100, "transfer", "nope")).status).toBe(404);
+    expect((await call("GET", "/api/customers/nope/balance", "admin-t")).status).toBe(404);
+  });
+
+  it("refuses staff on both routes", async () => {
+    expect((await call("POST", `/api/customers/${ana}/payments`, "staff-t", { amountCents: 1, method: "transfer" })).status).toBe(403);
+    expect((await call("GET", `/api/customers/${ana}/balance`, "staff-t")).status).toBe(403);
+  });
+});

@@ -3,7 +3,7 @@ import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 
-export const PAYMENT_METHODS = ["cash", "transfer", "card"] as const;
+export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export interface SaleLineInput {
@@ -14,6 +14,8 @@ export interface SaleLineInput {
 export interface SaleInput {
   lines: SaleLineInput[];
   paymentMethod: PaymentMethod;
+  // Required (and validated) when paymentMethod is "account".
+  customerId?: string;
 }
 
 // Records a counter sale: every line must have a sale price and enough stock, or nothing is recorded.
@@ -30,6 +32,13 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
   const totalCents = await db.runTransaction(async (tx) => {
     // Sales belong to the open cash session, so none can happen while the drawer is closed.
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
+
+    if (input.paymentMethod === "account") {
+      const customer = await tx.get(db.doc(`tenants/${tenantId}/customers/${input.customerId}`));
+      if (!customer.exists || customer.data()?.active !== true) {
+        throw new ApiError(404, "NOT_FOUND", "Customer not found");
+      }
+    }
 
     // Read every supply first: Firestore transactions require all reads before writes.
     const reads = await Promise.all(
@@ -77,6 +86,7 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
     tx.set(saleRef, {
       paymentMethod: input.paymentMethod,
       lines: saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line),
+      customerId: input.paymentMethod === "account" ? (input.customerId ?? null) : null,
       totalCents: total,
       cashSessionId,
       createdAt,

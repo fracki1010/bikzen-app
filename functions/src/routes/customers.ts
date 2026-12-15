@@ -10,6 +10,8 @@ import {
   type CustomerInput,
   type CustomerPatch,
 } from "../repositories/customerRepository.js";
+import { getCustomerBalance, recordCustomerPayment, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
+import { requireAdmin } from "./guards.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
 import { invalid, parseText } from "./validation.js";
 
@@ -66,6 +68,20 @@ export function customerRoutes(db: Firestore): Router {
 
   router.get("/customers/:id/bikes", async (req, res) => {
     res.json(await listBikesForCustomer(db, res.locals.user.tenantId, String(req.params.id)));
+  });
+
+  router.post("/customers/:id/payments", requireAdmin, async (req, res) => {
+    const body = req.body ?? {};
+    if (!Number.isInteger(body.amountCents) || body.amountCents <= 0) {
+      invalid("amountCents must be a positive whole number of cents");
+    }
+    if (!PAYMENT_METHODS.includes(body.method)) invalid(`method must be one of: ${PAYMENT_METHODS.join(", ")}`);
+    const id = await recordCustomerPayment(db, res.locals.user.tenantId, String(req.params.id), body.amountCents, body.method);
+    res.status(201).json({ id });
+  });
+
+  router.get("/customers/:id/balance", requireAdmin, async (req, res) => {
+    res.json(await getCustomerBalance(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
   router.post("/bikes", async (req, res) => {

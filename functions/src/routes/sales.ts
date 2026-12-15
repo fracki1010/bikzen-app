@@ -23,7 +23,11 @@ function parseSale(body: Record<string, unknown>): SaleInput {
   if (!PAYMENT_METHODS.includes(body.paymentMethod as PaymentMethod)) {
     invalid(`paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}`);
   }
-  return { lines, paymentMethod: body.paymentMethod as PaymentMethod };
+  const paymentMethod = body.paymentMethod as PaymentMethod;
+  if (paymentMethod === "account") {
+    return { lines, paymentMethod, customerId: parseText(body.customerId, "customerId", true) as string };
+  }
+  return { lines, paymentMethod };
 }
 
 // Admin only: staff never handles stock or money at the counter.

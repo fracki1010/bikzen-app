@@ -4,6 +4,8 @@ import {
   assignPendingExpense,
   closeCashSession,
   currentCashSession,
+  getCashSessionDetail,
+  listCashSessions,
   listPendingExpenses,
   openCashSession,
 } from "../repositories/cashRepository.js";
@@ -24,6 +26,14 @@ export function cashRoutes(db: Firestore): Router {
   router.get("/cash/current", requireAdmin, async (_req, res) => {
     const current = await currentCashSession(db, res.locals.user.tenantId);
     res.json(current);
+  });
+
+  router.get("/cash/sessions", requireAdmin, async (_req, res) => {
+    res.json(await listCashSessions(db, res.locals.user.tenantId));
+  });
+
+  router.get("/cash/sessions/:id", requireAdmin, async (req, res) => {
+    res.json(await getCashSessionDetail(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
   router.post("/cash/sessions", requireAdmin, async (req, res) => {
