@@ -18,6 +18,8 @@ import { ProfilePage } from "./features/profile/ProfilePage";
 import { EmpresasScreen } from "./features/superadmin/EmpresasScreen";
 import { PuestoScreen } from "./features/sales/PuestoScreen";
 import { CajaDetail, CajaScreen } from "./features/sales/CajaScreen";
+import { DebtsScreen } from "./features/sales/DebtsScreen";
+import { MoreSheet, type MoreItem } from "./components/MoreSheet";
 
 export type Session =
   | { status: "loading" }
@@ -25,7 +27,7 @@ export type Session =
   | { status: "platform" }
   | { status: "signed-in"; role: "admin" | "staff" };
 
-type Section = "catalog" | "customers" | "bikes" | "stock" | "puesto" | "caja";
+type Section = "catalog" | "customers" | "bikes" | "stock" | "puesto" | "caja" | "deudas";
 
 const NAV_LABELS: Record<Section, string> = {
   catalog: "Catálogo",
@@ -34,6 +36,7 @@ const NAV_LABELS: Record<Section, string> = {
   stock: "Stock",
   puesto: "Puesto",
   caja: "Caja",
+  deudas: "Deudas",
 };
 
 const NAV_ICONS: Record<Section, string> = {
@@ -43,6 +46,7 @@ const NAV_ICONS: Record<Section, string> = {
   stock: "inventory_2",
   puesto: "point_of_sale",
   caja: "account_balance_wallet",
+  deudas: "receipt_long",
 };
 
 // Jobs are reached from a bike, so they belong to the Bicicletas tab; customer screens belong to Clientes.
@@ -53,14 +57,22 @@ function sectionFor(pathname: string): Section | null {
   if (pathname.startsWith("/stock")) return "stock";
   if (pathname.startsWith("/puesto")) return "puesto";
   if (pathname.startsWith("/caja")) return "caja";
+  if (pathname.startsWith("/deudas")) return "deudas";
   return null;
 }
 
 // Stock and the counter are admin-only: staff never sees those tabs, and the API rejects them anyway.
 function sectionsFor(role: "admin" | "staff"): Section[] {
   return role === "admin"
-    ? ["catalog", "customers", "bikes", "stock", "puesto", "caja"]
+    ? ["catalog", "customers", "bikes", "stock", "puesto", "caja", "deudas"]
     : ["catalog", "customers", "bikes"];
+}
+
+// The bottom bar keeps the most used screens; the rest open from "Más".
+const MORE_SECTIONS: Section[] = ["customers", "puesto", "caja", "deudas"];
+
+function bottomSectionsFor(role: "admin" | "staff"): Section[] {
+  return role === "admin" ? ["catalog", "bikes", "stock"] : ["catalog", "bikes"];
 }
 
 function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) => Promise<void> }) {
@@ -234,6 +246,19 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
   const location = useLocation();
   const sections = sectionsFor(role);
   const activeSection = sectionFor(location.pathname);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreItems: MoreItem[] = [
+    { to: "/customers", label: NAV_LABELS.customers, icon: NAV_ICONS.customers },
+    ...(role === "admin"
+      ? [
+          { to: "/puesto", label: NAV_LABELS.puesto, icon: NAV_ICONS.puesto },
+          { to: "/caja", label: NAV_LABELS.caja, icon: NAV_ICONS.caja },
+          { to: "/deudas", label: NAV_LABELS.deudas, icon: NAV_ICONS.deudas },
+        ]
+      : []),
+    ...(onSignOut ? [{ to: "/perfil", label: "Perfil", icon: "account_circle" }] : []),
+  ];
+  const moreActive = moreOpen || (activeSection !== null && MORE_SECTIONS.includes(activeSection));
 
   return (
     <main className="min-h-dvh pb-28 text-on-surface lg:pb-10 lg:pl-60">
@@ -324,6 +349,7 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         />
         <Route path="/caja" element={role === "admin" ? <CajaScreen /> : <Navigate to="/catalog" replace />} />
         <Route path="/caja/:id" element={role === "admin" ? <CajaDetail /> : <Navigate to="/catalog" replace />} />
+        <Route path="/deudas" element={role === "admin" ? <DebtsScreen /> : <Navigate to="/catalog" replace />} />
         <Route
           path="/perfil"
           element={onSignOut ? <ProfilePage role={role} onSignOut={onSignOut} /> : <Navigate to="/catalog" replace />}
@@ -336,7 +362,7 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         aria-label="Navegación principal"
         className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-lg items-center justify-around lg:hidden rounded-2xl bg-surface-container-lowest/85 px-2 py-1.5 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md"
       >
-        {sections.map((s) => (
+        {bottomSectionsFor(role).map((s) => (
           <NavLink
             key={s}
             to={`/${s}`}
@@ -352,7 +378,22 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
             <span className="mt-0.5 text-label-md">{NAV_LABELS[s]}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+          className={`flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl px-4 py-2 transition-transform duration-150 active:scale-95 ${
+            moreActive
+              ? "bg-primary-container font-semibold text-on-primary-container"
+              : "text-on-surface-variant hover:bg-surface-container"
+          }`}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
+          <span className="mt-0.5 text-label-md">Más</span>
+        </button>
       </nav>
+      {moreOpen && <MoreSheet items={moreItems} onClose={() => setMoreOpen(false)} />}
     </main>
   );
 }

@@ -40,34 +40,53 @@ describe("app shell", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("admin sees catalog, customers and stock", () => {
+  it("admin sees catalog, bikes, stock and Más in the bottom bar", () => {
     renderApp({ status: "signed-in", role: "admin" });
-    const nav = screen.getByRole("navigation");
+    const nav = mobileNav();
     expect(nav.textContent).toMatch(/Catálogo/);
-    expect(nav.textContent).toMatch(/Clientes/);
+    expect(nav.textContent).toMatch(/Bicicletas/);
     expect(nav.textContent).toMatch(/Stock/);
+    expect(nav.textContent).toMatch(/Más/);
+    expect(nav.textContent).not.toMatch(/Clientes/);
   });
 
-  it("staff sees catalog and customers, but not stock", () => {
+  it("staff sees catalog, bikes and Más, but not stock", () => {
     renderApp({ status: "signed-in", role: "staff" });
-    const nav = screen.getByRole("navigation");
+    const nav = mobileNav();
     expect(nav.textContent).toMatch(/Catálogo/);
-    expect(nav.textContent).toMatch(/Clientes/);
+    expect(nav.textContent).toMatch(/Bicicletas/);
+    expect(nav.textContent).toMatch(/Más/);
     expect(nav.textContent).not.toMatch(/Stock/);
   });
 
-  it("switching to customers shows the customer search", async () => {
+  it("Más opens a side menu with the screens left out of the bottom bar", () => {
+    renderApp({ status: "signed-in", role: "admin" });
+    fireEvent.click(within(mobileNav()).getByRole("button", { name: "Más" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Menú Más" }));
+    expect(sheet.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
+    expect(sheet.getByRole("link", { name: "Puesto" }).getAttribute("href")).toBe("/puesto");
+    expect(sheet.getByRole("link", { name: "Caja" }).getAttribute("href")).toBe("/caja");
+    expect(sheet.getByRole("link", { name: "Deudas" }).getAttribute("href")).toBe("/deudas");
+  });
+
+  it("switching to customers from Más shows the customer search", async () => {
     renderApp({ status: "signed-in", role: "staff" });
-    fireEvent.click(within(mobileNav()).getByRole("link", { name: "Clientes" }));
+    fireEvent.click(within(mobileNav()).getByRole("button", { name: "Más" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Menú Más" })).getByRole("link", { name: "Clientes" }));
     expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
   });
 
-  it("each tab is a link to its own route", () => {
+  it("each bottom tab is a link to its own route", () => {
     renderApp({ status: "signed-in", role: "admin" });
     const nav = within(mobileNav());
     expect(nav.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
-    expect(nav.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
+    expect(nav.getByRole("link", { name: "Bicicletas" }).getAttribute("href")).toBe("/bikes");
     expect(nav.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
+  });
+
+  it("admin can open the debts route", async () => {
+    renderApp({ status: "signed-in", role: "admin" }, "/deudas");
+    expect(await screen.findByText("Deudas de clientes")).toBeTruthy();
   });
 
   it("desktop sidebar links to the same routes and includes the profile", () => {
@@ -158,10 +177,10 @@ describe("session loading and navigation", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("highlights Bicicletas on bike and job screens, Clientes on customer screens", () => {
+  it("highlights Bicicletas on bike and job screens, and Más on the screens it holds", () => {
     renderApp({ status: "signed-in", role: "admin" }, "/bikes/b1");
     expect(within(mobileNav()).getByRole("link", { name: "Bicicletas" }).className).toMatch(/bg-primary-container/);
-    expect(within(mobileNav()).getByRole("link", { name: "Clientes" }).className).not.toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("button", { name: "Más" }).className).not.toMatch(/bg-primary-container/);
     cleanup();
 
     renderApp({ status: "signed-in", role: "admin" }, "/jobs/j1");
@@ -169,7 +188,7 @@ describe("session loading and navigation", () => {
     cleanup();
 
     renderApp({ status: "signed-in", role: "admin" }, "/customers");
-    expect(within(mobileNav()).getByRole("link", { name: "Clientes" }).className).toMatch(/bg-primary-container/);
+    expect(within(mobileNav()).getByRole("button", { name: "Más" }).className).toMatch(/bg-primary-container/);
   });
 
   it("shows a sign-out button on the profile page that calls onSignOut", async () => {

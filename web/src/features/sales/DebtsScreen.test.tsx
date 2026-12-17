@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DebtsScreen } from "./DebtsScreen";
+
+const DEBTORS = [
+  { id: "c-ana", name: "Ana Pérez", phone: "11 5555-0001", balanceCents: 5000 },
+  { id: "c-leo", name: "Leo Gómez", phone: "11 5555-0002", balanceCents: 22500 },
+];
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function debtsFetch(post: () => Response = () => jsonResponse({ id: "p1" }, 201)) {
+  return vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return post();
+    return jsonResponse(DEBTORS);
+  });
+}
+
+function renderScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <DebtsScreen />
+    </QueryClientProvider>,
+  );
+}
+
+// Opens the compact "Cobrar" card of one debtor and returns that debtor's row.
+async function openCard(name: string): Promise<HTMLElement> {
+  const card = (await screen.findByText(name)).closest("div.bg-surface-container-lowest");
+  if (!(card instanceof HTMLElement)) throw new Error(`no row for ${name}`);
+  fireEvent.click(within(card).getByRole("button", { name: "Cobrar" }));
+  return card;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("DebtsScreen", () => {
+  it("lists every debtor with the amount they owe", async () => {
+    vi.stubGlobal("fetch", debtsFetch());
+    renderScreen();
+    expect(await screen.findByText("Ana Pérez")).toBeTruthy();
+    expect(screen.getByText("Leo Gómez")).toBeTruthy();
+    expect(screen.getByText("Deudas de clientes")).toBeTruthy();
+  });
+
+  it("posts a debt payment in cents with the chosen method", async () => {
+    const fetchMock = debtsFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+
+    const row = await openCard("Ana Pérez");
+    fireEvent.change(within(row).getByLabelText("Monto"), { target: { value: "12,50" } });
+    fireEvent.change(within(row).getByLabelText("Forma de pago"), { target: { value: "transfer" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Pago registrado"));
+    const post = fetchMock.mock.calls.find(([url]) => url === "/api/customers/c-ana/payments");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer" });
+  });
+
+  it("shows the server message when the payment is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      debtsFetch(() => jsonResponse({ code: "CASH_CLOSED", message: "La caja está cerrada" }, 409)),
+    );
+    renderScreen();
+
+    const row = await openCard("Ana Pérez");
+    fireEvent.change(within(row).getByLabelText("Monto"), { target: { value: "10" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Registrar pago" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("La caja está cerrada");
+  });
+});

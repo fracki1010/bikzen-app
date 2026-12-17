@@ -5,7 +5,6 @@ import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
-import { DebtPaymentForm } from "./DebtPaymentForm";
 
 interface SupplyForSale {
   id: string;
@@ -202,8 +201,6 @@ export function PuestoScreen() {
           {sell.isPending ? "Cobrando..." : "Cobrar"}
         </button>
       </section>
-
-      <DebtPaymentForm />
     </div>
   );
 }

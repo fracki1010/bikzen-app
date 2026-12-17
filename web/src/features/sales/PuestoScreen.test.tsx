@@ -149,32 +149,4 @@ describe("PuestoScreen accounts", () => {
       customerId: "c-ana",
     });
   });
-
-  it("posts a debt payment in cents with the chosen method", async () => {
-    const fetchMock = accountFetch(() => jsonResponse({ id: "p1" }, 201));
-    vi.stubGlobal("fetch", fetchMock);
-    renderScreen();
-    const debt = await screen.findByRole("region", { name: "Cobrar deuda" });
-    fireEvent.change(within(debt).getByLabelText("Cliente de la deuda"), { target: { value: "leo" } });
-    fireEvent.click(await within(debt).findByRole("button", { name: /Leo Gómez/ }));
-    fireEvent.change(within(debt).getByLabelText("Monto a cobrar"), { target: { value: "12,50" } });
-    fireEvent.change(within(debt).getByLabelText("Forma de cobro"), { target: { value: "transfer" } });
-    fireEvent.click(within(debt).getByRole("button", { name: "Registrar pago" }));
-
-    await waitFor(() => expect(within(debt).getByRole("status").textContent).toContain("$ 12,50"));
-    const post = fetchMock.mock.calls.find(([url]) => url === "/api/customers/c-leo/payments");
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer" });
-  });
-
-  it("shows the CASH_CLOSED message when the payment is refused", async () => {
-    vi.stubGlobal("fetch", accountFetch(() => jsonResponse({ code: "CASH_CLOSED", message: "La caja está cerrada" }, 409)));
-    renderScreen();
-    const debt = await screen.findByRole("region", { name: "Cobrar deuda" });
-    fireEvent.change(within(debt).getByLabelText("Cliente de la deuda"), { target: { value: "leo" } });
-    fireEvent.click(await within(debt).findByRole("button", { name: /Leo Gómez/ }));
-    fireEvent.change(within(debt).getByLabelText("Monto a cobrar"), { target: { value: "10" } });
-    fireEvent.click(within(debt).getByRole("button", { name: "Registrar pago" }));
-
-    expect((await within(debt).findByRole("alert")).textContent).toBe("La caja está cerrada");
-  });
 });
