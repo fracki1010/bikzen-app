@@ -13,7 +13,7 @@ const DEBT_METHODS: Record<DebtMethod, string> = {
 };
 
 const INPUT =
-  "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+  "h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 // "Cobrar deuda": registers a customer payment against their account balance.
 export function DebtPaymentForm() {
@@ -48,7 +48,7 @@ export function DebtPaymentForm() {
   });
 
   return (
-    <section aria-label="Cobrar deuda" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+    <section aria-label="Cobrar deuda" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30">
       <h2 className="text-headline-sm font-semibold text-on-surface">Cobrar deuda</h2>
       <CustomerPicker
         label="Cliente de la deuda"

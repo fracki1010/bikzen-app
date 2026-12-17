@@ -93,56 +93,53 @@ export function PuestoScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <div className="flex flex-col gap-4">
-        <h1 className="text-headline-lg text-on-surface">Puesto de ventas</h1>
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-4 pt-5 pb-28">
+      <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Puesto de ventas</h1>
 
-        {supplies.isPending && <LoadingState />}
-        {supplies.isError && (
-          <p role="alert" className="text-body-sm text-error">
-            No se pudieron cargar los insumos.
-          </p>
-        )}
-        {supplies.data && supplies.data.length === 0 && (
-          <p className="text-body-md text-on-surface-variant">
-            Ningún insumo tiene precio de venta. Cargalo desde la ficha del insumo en Stock.
-          </p>
-        )}
+      {supplies.isPending && <LoadingState />}
+      {supplies.isError && (
+        <p role="alert" className="text-body-sm text-error">
+          No se pudieron cargar los insumos.
+        </p>
+      )}
+      {supplies.data && supplies.data.length === 0 && (
+        <p className="text-body-md text-on-surface-variant">
+          Ningún insumo tiene precio de venta. Cargalo desde la ficha del insumo en Stock.
+        </p>
+      )}
 
-        <ul aria-label="Insumos en venta" className="flex flex-col gap-2.5">
-          {supplies.data?.map((supply) => {
-            const outOfStock = supply.stockQuantity <= 0;
-            return (
-              <li
-                key={supply.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-body-lg font-semibold text-on-surface">{supply.name}</span>
-                  <span className="text-body-sm text-on-surface-variant">
-                    {formatMoney(supply.salePriceCents ?? 0)} por {supply.unit === "cm" ? "cm" : "unidad"} · stock {formatQuantity(supply.stockQuantity)}
-                  </span>
-                </div>
-                <label className="flex items-center gap-2 text-label-lg text-on-surface-variant">
-                  Cantidad
-                  <input
-                    inputMode="decimal"
-                    aria-label={`Cantidad de ${supply.name}`}
-                    value={quantities[supply.id] ?? ""}
-                    disabled={outOfStock}
-                    placeholder={outOfStock ? "Sin stock" : "0"}
-                    onChange={(e) => setQuantity(supply.id, e.target.value)}
-                    className={FIELD}
-                  />
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <ul aria-label="Insumos en venta" className="flex flex-col gap-3">
+        {supplies.data?.map((supply) => {
+          const outOfStock = supply.stockQuantity <= 0;
+          return (
+            <li
+              key={supply.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-sm"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-body-lg font-semibold text-on-surface">{supply.name}</span>
+                <span className="text-body-sm text-on-surface-variant">
+                  {formatMoney(supply.salePriceCents ?? 0)} por {supply.unit === "cm" ? "cm" : "unidad"} · stock {formatQuantity(supply.stockQuantity)}
+                </span>
+              </div>
+              <label className="flex shrink-0 items-center gap-2 text-label-lg text-on-surface-variant">
+                <span>Cantidad</span>
+                <input
+                  inputMode="decimal"
+                  aria-label={`Cantidad de ${supply.name}`}
+                  value={quantities[supply.id] ?? ""}
+                  disabled={outOfStock}
+                  placeholder={outOfStock ? "Sin stock" : "0"}
+                  onChange={(e) => setQuantity(supply.id, e.target.value)}
+                  className={FIELD}
+                />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
 
-      <div className="flex flex-col gap-5 lg:sticky lg:top-6">
-      <section aria-label="Cobro" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+      <section aria-label="Cobro" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30">
         <h2 className="text-headline-sm font-semibold text-on-surface">Cobro</h2>
 
         {lines.length === 0 ? (
@@ -162,7 +159,7 @@ export function PuestoScreen() {
 
         <div className="flex items-center justify-between border-t border-outline-variant/40 pt-3">
           <span className="text-label-lg text-on-surface-variant">Total</span>
-          <span className="text-headline-sm font-semibold text-on-surface">{formatMoney(totalCents)}</span>
+          <span className="text-headline-sm font-bold text-on-surface">{formatMoney(totalCents)}</span>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -173,7 +170,7 @@ export function PuestoScreen() {
             id="puesto-pago"
             value={payment}
             onChange={(e) => setPayment(e.target.value as PaymentMethod)}
-            className="h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface"
+            className="h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((method) => (
               <option key={method} value={method}>
@@ -200,13 +197,13 @@ export function PuestoScreen() {
           type="button"
           disabled={lines.length === 0 || sell.isPending || (payment === "account" && !customer)}
           onClick={() => sell.mutate()}
-          className="min-h-11 rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
+          className="min-h-11 w-full rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
         >
           {sell.isPending ? "Cobrando..." : "Cobrar"}
         </button>
       </section>
+
       <DebtPaymentForm />
-      </div>
     </div>
   );
 }
