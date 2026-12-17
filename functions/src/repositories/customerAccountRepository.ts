@@ -58,3 +58,30 @@ export async function getCustomerBalance(db: Firestore, tenantId: string, custom
     recentPayments: payments.slice(0, RECENT),
   };
 }
+
+// Every active customer who owes money, biggest debt first.
+// shortcut: reads all account sales and payments of the tenant in memory, revisit past a few thousand movements (then keep a stored per-customer balance).
+export async function listCustomerBalances(db: Firestore, tenantId: string) {
+  const [salesSnap, paymentsSnap] = await Promise.all([
+    db.collection(`tenants/${tenantId}/sales`).where("paymentMethod", "==", "account").get(),
+    db.collection(`tenants/${tenantId}/customerPayments`).get(),
+  ]);
+  const balances = new Map<string, number>();
+  const add = (customerId: unknown, cents: number) => {
+    if (typeof customerId === "string") balances.set(customerId, (balances.get(customerId) ?? 0) + cents);
+  };
+  salesSnap.docs.forEach((doc) => add(doc.data().customerId, doc.data().totalCents as number));
+  paymentsSnap.docs.forEach((doc) => add(doc.data().customerId, -(doc.data().amountCents as number)));
+  const debtors = [...balances].filter(([, cents]) => cents > 0);
+  if (debtors.length === 0) return [];
+  const customers = await db.getAll(...debtors.map(([id]) => db.doc(`tenants/${tenantId}/customers/${id}`)));
+  return customers
+    .filter((doc) => doc.exists && doc.data()?.active === true)
+    .map((doc) => ({
+      id: doc.id,
+      name: doc.data()!.name as string,
+      phone: doc.data()!.phone as string,
+      balanceCents: balances.get(doc.id)!,
+    }))
+    .sort((a, b) => b.balanceCents - a.balanceCents);
+}

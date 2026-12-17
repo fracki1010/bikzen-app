@@ -10,7 +10,7 @@ import {
   type CustomerInput,
   type CustomerPatch,
 } from "../repositories/customerRepository.js";
-import { getCustomerBalance, recordCustomerPayment, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
+import { getCustomerBalance, listCustomerBalances, recordCustomerPayment, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
 import { requireAdmin } from "./guards.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
 import { invalid, parseText } from "./validation.js";
@@ -47,6 +47,11 @@ export function customerRoutes(db: Firestore): Router {
   router.post("/customers", async (req, res) => {
     const id = await createCustomer(db, res.locals.user.tenantId, parseCustomer(req.body ?? {}));
     res.status(201).json({ id });
+  });
+
+  // Registered before /customers/:id so "balances" is not read as an id.
+  router.get("/customers/balances", requireAdmin, async (_req, res) => {
+    res.json(await listCustomerBalances(db, res.locals.user.tenantId));
   });
 
   router.get("/customers/:id", async (req, res) => {

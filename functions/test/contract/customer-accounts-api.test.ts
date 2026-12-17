@@ -105,3 +105,34 @@ describe("customer payments", () => {
     expect((await call("GET", `/api/customers/${ana}/balance`, "staff-t")).status).toBe(403);
   });
 });
+
+describe("customer balances list", () => {
+  const sell = (customerId: string, quantity: number) =>
+    call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId, lines: [{ supplyId: cable, quantity }] });
+
+  it("lists active debtors by balance descending and skips settled or inactive customers", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    const bruno = (await call("POST", "/api/customers", "admin-t", { name: "Bruno", phone: "3517654321" })).body.id;
+    const clara = (await call("POST", "/api/customers", "admin-t", { name: "Clara", phone: "3519999999" })).body.id;
+    const dario = (await call("POST", "/api/customers", "admin-t", { name: "Dario", phone: "3518888888" })).body.id;
+    await sell(ana, 1); // 900
+    await sell(bruno, 3); // 2700
+    await sell(clara, 1);
+    await call("POST", `/api/customers/${clara}/payments`, "admin-t", { amountCents: 900, method: "transfer" });
+    await sell(dario, 2);
+    await call("PATCH", `/api/customers/${dario}`, "admin-t", { active: false });
+    await pay(400, "transfer");
+
+    const res = await call("GET", "/api/customers/balances", "admin-t");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { id: bruno, name: "Bruno", phone: "3517654321", balanceCents: 2700 },
+      { id: ana, name: "Ana", phone: "3511234567", balanceCents: 500 },
+    ]);
+  });
+
+  it("returns an empty list when nobody owes and refuses staff", async () => {
+    expect((await call("GET", "/api/customers/balances", "admin-t")).body).toEqual([]);
+    expect((await call("GET", "/api/customers/balances", "staff-t")).status).toBe(403);
+  });
+});
