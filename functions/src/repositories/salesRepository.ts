@@ -2,6 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
+import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -24,6 +25,10 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
   const supplyIds = input.lines.map((line) => line.supplyId);
   if (new Set(supplyIds).size !== supplyIds.length) {
     throw new ApiError(400, "VALIDATION", "a supply can appear only once per sale");
+  }
+
+  if (input.paymentMethod === "account" && input.customerId === DEFAULT_CUSTOMER_ID) {
+    await ensureDefaultCustomer(db, tenantId);
   }
 
   const saleRef = db.collection(`tenants/${tenantId}/sales`).doc();

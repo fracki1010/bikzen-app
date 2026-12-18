@@ -76,6 +76,37 @@ describe("customer account balance", () => {
   });
 });
 
+describe("Consumidor final", () => {
+  it("appears in the customer list and takes account sales without a named client", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    const list = await call("GET", "/api/customers", "admin-t");
+    const generic = list.body.find((c: { id: string }) => c.id === "consumidor-final");
+    expect(generic?.name).toBe("Consumidor final");
+
+    const sale = await call("POST", "/api/sales", "admin-t", {
+      paymentMethod: "account",
+      customerId: "consumidor-final",
+      lines: [{ supplyId: cable, quantity: 1 }],
+    });
+    expect(sale.status).toBe(201);
+    const balance = await call("GET", "/api/customers/consumidor-final/balance", "admin-t");
+    expect(balance.body.balanceCents).toBe(900);
+  });
+
+  it("is created once even when several reads race to create it", async () => {
+    await Promise.all([call("GET", "/api/customers", "admin-t"), call("GET", "/api/customers", "admin-t")]);
+    const docs = await db.collection(`tenants/${T}/customers`).where("isDefault", "==", true).get();
+    expect(docs.size).toBe(1);
+  });
+
+  it("cannot be renamed, edited or deactivated", async () => {
+    await call("GET", "/api/customers", "admin-t");
+    const res = await call("PATCH", "/api/customers/consumidor-final", "admin-t", { active: false });
+    expect(res.status).toBe(400);
+    expect((await db.doc(`tenants/${T}/customers/consumidor-final`).get()).get("active")).toBe(true);
+  });
+});
+
 describe("customer payments", () => {
   it("refuses a cash payment while the cash session is closed, but accepts a transfer", async () => {
     const cash = await pay(500, "cash");
