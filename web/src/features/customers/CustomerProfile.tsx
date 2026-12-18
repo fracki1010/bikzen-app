@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
+import { formatMoney } from "../catalog/money";
+import type { Role } from "../catalog/CatalogScreen";
 import { formatPhone } from "./phone";
 
 interface CustomerDetail {
@@ -8,6 +10,10 @@ interface CustomerDetail {
   name: string;
   phone: string;
   active: boolean;
+}
+
+interface CustomerBalance {
+  balanceCents: number;
 }
 
 interface Bike {
@@ -23,7 +29,7 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function CustomerProfile() {
+export function CustomerProfile({ role }: { role?: Role }) {
   const { customerId = "" } = useParams();
 
   const customer = useQuery({
@@ -34,6 +40,13 @@ export function CustomerProfile() {
   const bikes = useQuery({
     queryKey: ["customerBikes", customerId],
     queryFn: () => getJson<Bike[]>(`/api/customers/${customerId}/bikes`),
+  });
+
+  // Balance is admin-only in the API; staff never request it.
+  const balance = useQuery({
+    queryKey: ["customerBalance", customerId],
+    queryFn: () => getJson<CustomerBalance>(`/api/customers/${customerId}/balance`),
+    enabled: role === "admin",
   });
 
   if (customer.isPending) return <p className="p-4">Cargando cliente…</p>;
@@ -69,6 +82,18 @@ export function CustomerProfile() {
             Editar cliente
           </Link>
         </section>
+
+        {balance.data && (
+          <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
+            <span className="text-label-md text-on-surface-variant">Deuda pendiente</span>
+            <p className="text-headline-lg font-bold tabular-nums text-on-surface">{formatMoney(balance.data.balanceCents)}</p>
+            {balance.data.balanceCents > 0 && (
+              <Link to="/deudas" className="mt-2 text-label-lg font-semibold text-primary">
+                Cobrar en Deudas
+              </Link>
+            )}
+          </section>
+        )}
 
         <Link
           to={`/customers/${customerId}/bikes/new`}

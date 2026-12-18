@@ -1,11 +1,12 @@
 import { useParams } from "react-router";
 import { CustomerPanel } from "./CustomerPanel";
 import { CustomerProfile } from "./CustomerProfile";
+import type { Role } from "../catalog/CatalogScreen";
 
 // /customers and /customers/:customerId share this screen.
 // Phone: the list or the customer's file, one at a time (as before).
 // Desktop (lg): the list stays on the left and the selected customer's file sits beside it.
-export function CustomerDesk() {
+export function CustomerDesk({ role }: { role?: Role }) {
   const { customerId } = useParams();
   const selected = Boolean(customerId);
 
@@ -16,7 +17,7 @@ export function CustomerDesk() {
       </div>
       <div>
         {selected ? (
-          <CustomerProfile />
+          <CustomerProfile role={role} />
         ) : (
           <section
             aria-label="Ficha del cliente"

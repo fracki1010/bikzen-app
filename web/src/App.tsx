@@ -302,9 +302,9 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
       <Routes>
         <Route path="/catalog" element={<CatalogScreen role={role} />} />
         <Route path="/services/:serviceId" element={<ServiceDetail role={role} />} />
-        <Route path="/customers" element={<CustomerDesk />} />
+        <Route path="/customers" element={<CustomerDesk role={role} />} />
         <Route path="/customers/new" element={<NewCustomerPage />} />
-        <Route path="/customers/:customerId" element={<CustomerDesk />} />
+        <Route path="/customers/:customerId" element={<CustomerDesk role={role} />} />
         <Route path="/customers/:customerId/edit" element={<EditCustomerPage />} />
         <Route path="/bikes" element={<BikesPanel />} />
         <Route path="/customers/:customerId/bikes/new" element={<NewBikePage />} />
