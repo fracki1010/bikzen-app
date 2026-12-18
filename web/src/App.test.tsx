@@ -40,13 +40,14 @@ describe("app shell", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("admin sees catalog, bikes, stock and Más in the bottom bar", () => {
+  it("admin sees Puesto, bikes, stock and Más in the bottom bar", () => {
     renderApp({ status: "signed-in", role: "admin" });
     const nav = mobileNav();
-    expect(nav.textContent).toMatch(/Catálogo/);
+    expect(nav.textContent).toMatch(/Puesto/);
     expect(nav.textContent).toMatch(/Bicicletas/);
     expect(nav.textContent).toMatch(/Stock/);
     expect(nav.textContent).toMatch(/Más/);
+    expect(nav.textContent).not.toMatch(/Catálogo/);
     expect(nav.textContent).not.toMatch(/Clientes/);
   });
 
@@ -63,10 +64,11 @@ describe("app shell", () => {
     renderApp({ status: "signed-in", role: "admin" });
     fireEvent.click(within(mobileNav()).getByRole("button", { name: "Más" }));
     const sheet = within(screen.getByRole("dialog", { name: "Menú Más" }));
+    expect(sheet.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
     expect(sheet.getByRole("link", { name: "Clientes" }).getAttribute("href")).toBe("/customers");
-    expect(sheet.getByRole("link", { name: "Puesto" }).getAttribute("href")).toBe("/puesto");
     expect(sheet.getByRole("link", { name: "Caja" }).getAttribute("href")).toBe("/caja");
     expect(sheet.getByRole("link", { name: "Deudas" }).getAttribute("href")).toBe("/deudas");
+    expect(sheet.queryByRole("link", { name: "Puesto" })).toBeNull();
   });
 
   it("switching to customers from Más shows the customer search", async () => {
@@ -79,7 +81,7 @@ describe("app shell", () => {
   it("each bottom tab is a link to its own route", () => {
     renderApp({ status: "signed-in", role: "admin" });
     const nav = within(mobileNav());
-    expect(nav.getByRole("link", { name: "Catálogo" }).getAttribute("href")).toBe("/catalog");
+    expect(nav.getByRole("link", { name: "Puesto" }).getAttribute("href")).toBe("/puesto");
     expect(nav.getByRole("link", { name: "Bicicletas" }).getAttribute("href")).toBe("/bikes");
     expect(nav.getByRole("link", { name: "Stock" }).getAttribute("href")).toBe("/stock");
   });

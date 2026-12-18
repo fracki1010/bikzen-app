@@ -69,10 +69,12 @@ function sectionsFor(role: "admin" | "staff"): Section[] {
 }
 
 // The bottom bar keeps the most used screens; the rest open from "Más".
-const MORE_SECTIONS: Section[] = ["customers", "puesto", "caja", "deudas"];
-
 function bottomSectionsFor(role: "admin" | "staff"): Section[] {
-  return role === "admin" ? ["catalog", "bikes", "stock"] : ["catalog", "bikes"];
+  return role === "admin" ? ["puesto", "bikes", "stock"] : ["catalog", "bikes"];
+}
+
+function moreSectionsFor(role: "admin" | "staff"): Section[] {
+  return role === "admin" ? ["catalog", "customers", "caja", "deudas"] : ["customers"];
 }
 
 function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) => Promise<void> }) {
@@ -248,17 +250,10 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
   const activeSection = sectionFor(location.pathname);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreItems: MoreItem[] = [
-    { to: "/customers", label: NAV_LABELS.customers, icon: NAV_ICONS.customers },
-    ...(role === "admin"
-      ? [
-          { to: "/puesto", label: NAV_LABELS.puesto, icon: NAV_ICONS.puesto },
-          { to: "/caja", label: NAV_LABELS.caja, icon: NAV_ICONS.caja },
-          { to: "/deudas", label: NAV_LABELS.deudas, icon: NAV_ICONS.deudas },
-        ]
-      : []),
+    ...moreSectionsFor(role).map((s) => ({ to: `/${s}`, label: NAV_LABELS[s], icon: NAV_ICONS[s] })),
     ...(onSignOut ? [{ to: "/perfil", label: "Perfil", icon: "account_circle" }] : []),
   ];
-  const moreActive = moreOpen || (activeSection !== null && MORE_SECTIONS.includes(activeSection));
+  const moreActive = moreOpen || (activeSection !== null && moreSectionsFor(role).includes(activeSection));
 
   return (
     <main className="min-h-dvh pb-28 text-on-surface lg:pb-10 lg:pl-60">

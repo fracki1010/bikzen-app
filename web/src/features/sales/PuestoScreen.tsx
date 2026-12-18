@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { roundQuantity } from "@bikzen/shared";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
-import { parseQuantity, formatQuantity } from "../../lib/quantity";
+import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
 
@@ -16,15 +17,19 @@ interface SupplyForSale {
 
 type PaymentMethod = "cash" | "transfer" | "mercadopago" | "account";
 
-const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  cash: "Efectivo",
-  transfer: "Transferencia",
-  mercadopago: "Mercado Pago",
-  account: "A cuenta",
-};
+const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; icon: string }[] = [
+  { value: "cash", label: "Efectivo", icon: "payments" },
+  { value: "transfer", label: "Transferencia", icon: "account_balance" },
+  { value: "mercadopago", label: "Mercado Pago", icon: "qr_code_2" },
+  { value: "account", label: "A cuenta", icon: "receipt_long" },
+];
 
 // shortcut: search runs over the supplies loaded in memory; past a few hundred supplies, query the server by name.
 const SEARCH_LIMIT = 20;
+
+const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30";
+const ICON_BUTTON =
+  "flex size-10 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-surface-container-high active:scale-95 disabled:opacity-40";
 
 // Admin-only counter: search a supply, add it to the sale, set the quantity, pick the customer, charge.
 // The backend checks stock and writes the sale.
@@ -53,14 +58,21 @@ export function PuestoScreen() {
     return (supplies.data ?? []).filter((s) => s.name.toLowerCase().includes(text)).slice(0, SEARCH_LIMIT);
   }, [supplies.data, term]);
 
-  const lines = useMemo(() => {
+  // Every product in the cart is shown, even with an unusable quantity; only valid lines are charged.
+  const cartLines = useMemo(() => {
     return Object.entries(cart).flatMap(([id, text]) => {
       const supply = byId.get(id);
-      const quantity = parseQuantity(text);
-      if (!supply || quantity === null || quantity <= 0) return [];
-      return [{ supply, quantity, lineTotalCents: Math.round((supply.salePriceCents ?? 0) * quantity) }];
+      return supply ? [{ supply, text, quantity: parseQuantity(text) }] : [];
     });
   }, [cart, byId]);
+
+  const lines = useMemo(() => {
+    return cartLines.flatMap(({ supply, quantity }) =>
+      quantity !== null && quantity > 0
+        ? [{ supply, quantity, lineTotalCents: Math.round((supply.salePriceCents ?? 0) * quantity) }]
+        : [],
+    );
+  }, [cartLines]);
 
   const totalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
 
@@ -97,7 +109,7 @@ export function PuestoScreen() {
 
   function addSupply(id: string) {
     setDone(null);
-    setCart((current) => ({ ...current, [id]: current[id] ?? "1" }));
+    setCart((current) => ({ ...current, [id]: current[id] || "1" }));
   }
 
   function setQuantity(id: string, text: string) {
@@ -107,7 +119,7 @@ export function PuestoScreen() {
 
   function step(id: string, delta: number) {
     const current = parseQuantity(cart[id] ?? "") ?? 0;
-    setQuantity(id, String(Math.max(1, current + delta)));
+    setQuantity(id, toInputQuantity(Math.max(1, roundQuantity(current + delta))));
   }
 
   function removeSupply(id: string) {
@@ -122,7 +134,7 @@ export function PuestoScreen() {
   const chargeDisabled = lines.length === 0 || sell.isPending || (payment === "account" && !customer);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pt-5 pb-28">
+    <div className="mx-auto min-h-dvh max-w-md px-4 pt-5 pb-32">
       <div className="flex flex-col gap-5">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Puesto de ventas</h1>
 
@@ -159,13 +171,13 @@ export function PuestoScreen() {
             <p className="text-body-md text-on-surface-variant">Sin resultados para la búsqueda.</p>
           )}
           {results.length > 0 && (
-            <ul aria-label="Resultados de búsqueda" className="flex flex-col gap-2.5">
+            <ul aria-label="Resultados de búsqueda" className="flex flex-col gap-2">
               {results.map((supply) => {
                 const outOfStock = supply.stockQuantity <= 0;
                 return (
                   <li
                     key={supply.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3.5 shadow-sm"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-surface-container-lowest p-3.5 ring-1 ring-outline-variant/40"
                   >
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-body-lg font-semibold text-on-surface">{supply.name}</span>
@@ -177,7 +189,7 @@ export function PuestoScreen() {
                       type="button"
                       disabled={outOfStock}
                       onClick={() => addSupply(supply.id)}
-                      className="min-h-11 shrink-0 rounded-xl bg-secondary-container px-4 text-label-lg font-semibold text-on-secondary-container transition-transform duration-150 active:scale-95 disabled:opacity-50"
+                      className="min-h-11 shrink-0 rounded-full bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95 disabled:bg-surface-container-high disabled:text-on-surface-variant"
                     >
                       {outOfStock ? "Sin stock" : "Agregar"}
                     </button>
@@ -188,115 +200,131 @@ export function PuestoScreen() {
           )}
         </section>
 
-        <section
-          aria-label="Venta"
-          className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30"
-        >
+        <section aria-label="Venta" className={CARD}>
           <div className="flex items-center justify-between">
             <h2 className="text-headline-sm font-semibold text-on-surface">Venta</h2>
-            <span className="rounded-full bg-secondary-container px-2.5 py-0.5 text-label-md font-medium text-on-secondary-container">
-              {lines.length === 1 ? "1 ítem" : `${lines.length} ítems`}
+            <span className="rounded-full bg-secondary-container px-3 py-1 text-label-md font-semibold text-on-secondary-container">
+              {cartLines.length === 1 ? "1 producto" : `${cartLines.length} productos`}
             </span>
           </div>
 
-          {lines.length === 0 ? (
-            <p className="text-body-md text-on-surface-variant">Buscá un producto para agregarlo.</p>
+          {cartLines.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-[40px] text-outline">
+                shopping_cart
+              </span>
+              <p className="text-body-md text-on-surface-variant">Buscá un producto para agregarlo.</p>
+            </div>
           ) : (
-            <ul className="flex flex-col divide-y divide-outline-variant/30">
-              {lines.map((line) => (
-                <li key={line.supply.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-body-lg font-semibold text-on-surface">{line.supply.name}</span>
-                      <span className="text-body-sm text-on-surface-variant">
-                        {formatMoney(line.supply.salePriceCents ?? 0)} c/u
+            <ul className="flex flex-col gap-3">
+              {cartLines.map(({ supply, text, quantity }) => {
+                const invalid = quantity === null || quantity <= 0;
+                const subtotal = invalid ? null : Math.round((supply.salePriceCents ?? 0) * quantity);
+                return (
+                  <li key={supply.id} className="flex flex-col gap-3 rounded-xl bg-surface-container p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-body-lg font-semibold text-on-surface">{supply.name}</span>
+                        <span className="text-body-sm text-on-surface-variant">
+                          {formatMoney(supply.salePriceCents ?? 0)} c/u
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-headline-sm font-bold text-on-surface">
+                        {subtotal === null ? "—" : formatMoney(subtotal)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={`Quitar ${line.supply.name}`}
-                      onClick={() => removeSupply(line.supply.id)}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container hover:text-error"
-                    >
-                      <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                        delete
-                      </span>
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center rounded-full bg-surface-container-lowest p-1 ring-1 ring-outline-variant/40">
+                        <button
+                          type="button"
+                          aria-label={`Disminuir cantidad de ${supply.name}`}
+                          onClick={() => step(supply.id, -1)}
+                          className={ICON_BUTTON}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                            remove
+                          </span>
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`Cantidad de ${supply.name}`}
+                          aria-invalid={invalid}
+                          value={text}
+                          onChange={(e) => setQuantity(supply.id, e.target.value)}
+                          className="h-10 w-16 bg-transparent text-center text-body-lg font-semibold text-on-surface focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Aumentar cantidad de ${supply.name}`}
+                          onClick={() => step(supply.id, 1)}
+                          className={ICON_BUTTON}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                            add
+                          </span>
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        aria-label={`Disminuir cantidad de ${line.supply.name}`}
-                        onClick={() => step(line.supply.id, -1)}
-                        className="flex size-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors active:bg-surface-container"
+                        aria-label={`Quitar ${supply.name}`}
+                        onClick={() => removeSupply(supply.id)}
+                        className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-label-lg font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-error"
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                          remove
+                          delete
                         </span>
-                      </button>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        aria-label={`Cantidad de ${line.supply.name}`}
-                        value={cart[line.supply.id] ?? ""}
-                        onChange={(e) => setQuantity(line.supply.id, e.target.value)}
-                        className="h-11 w-14 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-center text-body-lg font-semibold text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Aumentar cantidad de ${line.supply.name}`}
-                        onClick={() => step(line.supply.id, 1)}
-                        className="flex size-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors active:bg-surface-container"
-                      >
-                        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                          add
-                        </span>
+                        Quitar
                       </button>
                     </div>
-                    <span className="text-body-lg font-bold text-on-surface">{formatMoney(line.lineTotalCents)}</span>
-                  </div>
-                </li>
-              ))}
+                    {invalid && <p className="text-body-sm text-error">Ingresá una cantidad mayor a cero.</p>}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
 
-        <section
-          aria-label="Cliente"
-          className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30"
-        >
+        <section aria-label="Cliente" className={CARD}>
           <h2 className="text-headline-sm font-semibold text-on-surface">Cliente</h2>
           <CustomerPicker label="Cliente" selected={customer} onSelect={setCustomer} />
         </section>
 
-        <section
-          aria-label="Cobro"
-          className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30"
-        >
+        <section aria-label="Cobro" className={CARD}>
           <h2 className="text-headline-sm font-semibold text-on-surface">Cobro</h2>
-          <div className="flex items-center justify-between border-b border-outline-variant/40 pb-3">
-            <span className="text-headline-sm font-semibold text-on-surface">Total</span>
+          <div className="flex items-end justify-between">
+            <span className="text-label-lg text-on-surface-variant">Total</span>
             <span className="text-headline-md font-bold text-on-surface">{formatMoney(totalCents)}</span>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="puesto-pago" className="text-label-lg text-on-surface">
-              Forma de pago
-            </label>
-            <select
-              id="puesto-pago"
-              value={payment}
-              onChange={(e) => setPayment(e.target.value as PaymentMethod)}
-              className="h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((method) => (
-                <option key={method} value={method}>
-                  {PAYMENT_LABELS[method]}
-                </option>
-              ))}
-            </select>
-            <p className="text-body-sm text-on-surface-variant">Requiere un cliente seleccionado.</p>
+
+          <div role="radiogroup" aria-label="Forma de pago" className="grid grid-cols-2 gap-2">
+            {PAYMENT_OPTIONS.map((option) => {
+              const checked = payment === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  aria-label={option.label}
+                  onClick={() => setPayment(option.value)}
+                  className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-label-lg transition-colors ${
+                    checked
+                      ? "bg-primary-container font-semibold text-on-primary-container ring-2 ring-primary"
+                      : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                  }`}
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    {option.icon}
+                  </span>
+                  {option.label}
+                </button>
+              );
+            })}
           </div>
+          {payment === "account" && !customer && (
+            <p className="text-body-sm text-on-surface-variant">Elegí un cliente para cobrar a cuenta.</p>
+          )}
 
           {error && (
             <p role="alert" className="text-body-sm text-error">
@@ -313,9 +341,9 @@ export function PuestoScreen() {
             type="button"
             disabled={chargeDisabled}
             onClick={() => sell.mutate()}
-            className="min-h-11 w-full rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
+            className="min-h-14 w-full rounded-2xl bg-primary-container px-4 text-headline-sm font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
           >
-            {sell.isPending ? "Cobrando..." : "Cobrar"}
+            {sell.isPending ? "Cobrando..." : `Cobrar ${formatMoney(totalCents)}`}
           </button>
         </section>
       </div>

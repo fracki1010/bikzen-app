@@ -20,6 +20,7 @@ const OPEN_CASH = {
 const CUSTOMERS = [
   { id: "c-ana", name: "Ana Pérez", phone: "1155550001", active: true },
   { id: "c-leo", name: "Leo Gómez", phone: "1155550002", active: true },
+  { id: "consumidor-final", name: "Consumidor final", phone: "", active: true },
 ];
 
 function jsonResponse(body: unknown, status = 200) {
@@ -43,11 +44,16 @@ function addSupply(search: string) {
   fireEvent.click(within(screen.getByRole("list", { name: "Resultados de búsqueda" })).getByRole("button", { name: "Agregar" }));
 }
 
+function choosePayment(label: string) {
+  fireEvent.click(screen.getByRole("radio", { name: label }));
+}
+
+const chargeButton = () => screen.getByRole("button", { name: /^Cobrar/ }) as HTMLButtonElement;
+
 function accountFetch(onPost?: (url: string, body: unknown) => Response) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
-      if (url === "/api/customers") return onPost ? onPost(url, JSON.parse(String(init.body))) : jsonResponse({ id: "x" }, 201);
-      return onPost ? onPost(url, JSON.parse(String(init.body))) : jsonResponse({ id: "x", totalCents: 900 }, 201);
+      return onPost ? onPost(url, JSON.parse(String(init.body))) : jsonResponse({ id: "sale-1", totalCents: 900 }, 201);
     }
     if (url.includes("/balance")) return jsonResponse({ balanceCents: 5000, recentSales: [], recentPayments: [] });
     if (url.includes("/api/customers")) return jsonResponse(CUSTOMERS);
@@ -87,16 +93,16 @@ describe("PuestoScreen", () => {
     addSupply("Cable");
     fireEvent.change(screen.getByLabelText("Cantidad de Cable de freno"), { target: { value: "2" } });
     addSupply("Puño");
-    fireEvent.change(screen.getByLabelText("Cantidad de Puño"), { target: { value: "1.5" } });
+    fireEvent.change(screen.getByLabelText("Cantidad de Puño"), { target: { value: "1,5" } });
 
     const sale = screen.getByRole("region", { name: "Venta" });
-    expect(within(sale).getByText("2 ítems")).toBeTruthy();
+    expect(within(sale).getByText("2 productos")).toBeTruthy();
     expect(within(sale).getByText("$ 18,00")).toBeTruthy();
     expect(within(sale).getByText("$ 6,75")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Cobro" })).getByText("$ 24,75")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Forma de pago"), { target: { value: "transfer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    choosePayment("Transferencia");
+    fireEvent.click(chargeButton());
 
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("$ 24,75"));
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
@@ -107,6 +113,23 @@ describe("PuestoScreen", () => {
         { supplyId: "grip", quantity: 1.5 },
       ],
     });
+  });
+
+  it("keeps a line with an empty quantity visible, flags it and charges nothing for it", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+
+    addSupply("Cable");
+    fireEvent.change(screen.getByLabelText("Cantidad de Cable de freno"), { target: { value: "" } });
+    expect(screen.getByText("Ingresá una cantidad mayor a cero.")).toBeTruthy();
+    expect(chargeButton().disabled).toBe(true);
+
+    // Adding the product again restores the quantity to 1.
+    addSupply("Cable");
+    expect((screen.getByLabelText("Cantidad de Cable de freno") as HTMLInputElement).value).toBe("1");
+    expect(screen.queryByText("Ingresá una cantidad mayor a cero.")).toBeNull();
+    expect(chargeButton().disabled).toBe(false);
   });
 
   it("shows the server message when the sale is refused", async () => {
@@ -123,19 +146,27 @@ describe("PuestoScreen", () => {
 
     addSupply("Puño");
     fireEvent.change(screen.getByLabelText("Cantidad de Puño"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    fireEvent.click(chargeButton());
 
     expect((await screen.findByRole("alert")).textContent).toBe("Not enough stock of Puño");
   });
 });
 
 describe("PuestoScreen accounts", () => {
-  it("offers the four payment methods", async () => {
+  it("offers the four payment methods as choices", async () => {
     vi.stubGlobal("fetch", accountFetch());
     renderScreen();
     await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
-    const options = within(screen.getByLabelText("Forma de pago")).getAllByRole("option").map((o) => o.textContent);
+    const options = screen.getAllByRole("radio").map((option) => option.getAttribute("aria-label"));
     expect(options).toEqual(["Efectivo", "Transferencia", "Mercado Pago", "A cuenta"]);
+  });
+
+  it("lists Consumidor final first when no name is typed", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    const options = await screen.findAllByRole("button", { name: /Consumidor final|Ana Pérez/ });
+    expect(options[0]?.textContent).toContain("Consumidor final");
   });
 
   it("requires a customer for an account sale and sends customerId", async () => {
@@ -144,17 +175,16 @@ describe("PuestoScreen accounts", () => {
     renderScreen();
     await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
     addSupply("Puño");
-    fireEvent.change(screen.getByLabelText("Forma de pago"), { target: { value: "account" } });
+    choosePayment("A cuenta");
 
-    const cobrar = screen.getByRole("button", { name: "Cobrar" }) as HTMLButtonElement;
-    expect(cobrar.disabled).toBe(true);
+    expect(chargeButton().disabled).toBe(true);
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" }), { target: { value: "ana" } });
     fireEvent.click(await screen.findByRole("button", { name: /Ana Pérez/ }));
     expect(await screen.findByText("Saldo: $ 50,00")).toBeTruthy();
-    expect(cobrar.disabled).toBe(false);
+    expect(chargeButton().disabled).toBe(false);
 
-    fireEvent.click(cobrar);
+    fireEvent.click(chargeButton());
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Venta registrada"));
     const post = fetchMock.mock.calls.find(([url, init]) => init?.method === "POST" && url === "/api/sales");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
@@ -164,32 +194,44 @@ describe("PuestoScreen accounts", () => {
     });
   });
 
-  it("creates a customer from the counter and charges the account to them", async () => {
-    const fetchMock = accountFetch((url) =>
-      url === "/api/customers" ? jsonResponse({ id: "c-zoe" }, 201) : jsonResponse({ id: "sale-2", totalCents: 450 }, 201),
-    );
+  it("charges an account sale to Consumidor final without naming a client", async () => {
+    const fetchMock = accountFetch();
     vi.stubGlobal("fetch", fetchMock);
     renderScreen();
     await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
     addSupply("Puño");
-    fireEvent.change(screen.getByLabelText("Forma de pago"), { target: { value: "account" } });
+    choosePayment("A cuenta");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Consumidor final/ }));
+    fireEvent.click(chargeButton());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Venta registrada"));
+    const post = fetchMock.mock.calls.find(([url, init]) => init?.method === "POST" && url === "/api/sales");
+    expect(JSON.parse(String(post?.[1]?.body)).customerId).toBe("consumidor-final");
+  });
+
+  it("does not create customers at the counter; it points to the customer page", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" }), { target: { value: "Zoe" } });
-    expect(await screen.findByText("No encontramos a ese cliente.")).toBeTruthy();
+    expect(await screen.findByText(/No encontramos a ese cliente/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Guardar cliente" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Crealo en Clientes" }).getAttribute("href")).toBe("/customers/new");
+  });
 
-    const create = screen.getByRole("button", { name: "Guardar cliente" }) as HTMLButtonElement;
-    expect(create.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Nombre/), { target: { value: "Zoe Ruiz" } });
-    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "1155550003" } });
-    fireEvent.click(create);
+  it("changes the selected customer through the Cambiar button", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
 
-    expect(await screen.findByText("Zoe Ruiz")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Venta registrada"));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" }), { target: { value: "ana" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Pérez/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar" }));
 
-    const newCustomer = fetchMock.mock.calls.find(([url, init]) => init?.method === "POST" && url === "/api/customers");
-    expect(JSON.parse(String(newCustomer?.[1]?.body))).toEqual({ name: "Zoe Ruiz", phone: "1155550003" });
-    const sale = fetchMock.mock.calls.find(([url, init]) => init?.method === "POST" && url === "/api/sales");
-    expect(JSON.parse(String(sale?.[1]?.body)).customerId).toBe("c-zoe");
+    expect(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" }), { target: { value: "leo" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Leo Gómez/ }));
+    expect(await screen.findByText("Leo Gómez")).toBeTruthy();
   });
 });
