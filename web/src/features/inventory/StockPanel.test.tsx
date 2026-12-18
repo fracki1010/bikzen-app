@@ -67,7 +67,7 @@ describe("stock list", () => {
     renderWithClient(<StockPanel />);
 
     await screen.findByRole("list");
-    fireEvent.change(screen.getByLabelText("Estado de stock"), { target: { value: "out" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Estado de stock" })).getByRole("button", { name: "Sin stock" }));
     expect(screen.queryByText("Pastilla")).toBeNull();
     expect(screen.getByText("Cable de freno")).toBeTruthy();
   });

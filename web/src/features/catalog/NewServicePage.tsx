@@ -18,6 +18,8 @@ interface SupplyOption {
 interface RecipeRow {
   supplyId: string;
   quantity: string;
+  // UI helper only: bikes one unit of the supply serves. Fills quantity as 1 / bikes; not stored.
+  bikesPerUnit: string;
 }
 
 interface ServiceFields {
@@ -106,7 +108,7 @@ function ServiceForm({
   }
 
   function addRow() {
-    setFields((current) => ({ ...current, recipe: [...current.recipe, { supplyId: "", quantity: "1" }] }));
+    setFields((current) => ({ ...current, recipe: [...current.recipe, { supplyId: "", quantity: "1", bikesPerUnit: "" }] }));
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -208,7 +210,7 @@ function ServiceForm({
           <div className="flex flex-col gap-3">
             <h2 className="text-label-lg text-on-surface">Insumos</h2>
             <p className="text-body-sm text-on-surface-variant">
-              Cantidad por servicio, en la unidad del insumo. Si 1 unidad rinde para 20 servicios, escribí 0,05. Hasta tres decimales.
+              Cantidad por servicio, en la unidad del insumo. Ejemplo: si 1 bidón de aceite rinde para 20 bicicletas, escribí 20 en la pregunta y la cantidad se completa sola (0,05).
             </p>
             {supplies.isPending && <LoadingState rows={1} />}
             {supplies.isSuccess && fields.recipe.length === 0 && (
@@ -232,8 +234,26 @@ function ServiceForm({
                     </option>
                   ))}
                 </select>
+                <label htmlFor={`rinde-${index}`} className="text-body-sm text-on-surface-variant">
+                  ¿Cuántas bicicletas rinde este insumo?
+                </label>
+                <input
+                  id={`rinde-${index}`}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Ej: 20"
+                  value={row.bikesPerUnit}
+                  onChange={(e) => {
+                    const bikes = Number(e.target.value.trim());
+                    const patch: Partial<RecipeRow> = { bikesPerUnit: e.target.value };
+                    // One unit serves N bikes, so each bike uses 1 / N of it (three decimals at most).
+                    if (Number.isInteger(bikes) && bikes > 0) patch.quantity = toInputQuantity(Math.round((1000 / bikes)) / 1000);
+                    updateRow(index, patch);
+                  }}
+                  className={FIELD}
+                />
                 <label htmlFor={`cantidad-${index}`} className="text-body-sm text-on-surface-variant">
-                  Cantidad
+                  Cantidad por bicicleta
                 </label>
                 <input
                   id={`cantidad-${index}`}
@@ -381,7 +401,7 @@ export function EditServicePage() {
         labor: toInputMoney(data.laborCents),
         margin: String(data.marginPercent),
         active: data.active,
-        recipe: data.recipe.map((line) => ({ supplyId: line.supplyId, quantity: toInputQuantity(line.quantity) })),
+        recipe: data.recipe.map((line) => ({ supplyId: line.supplyId, quantity: toInputQuantity(line.quantity), bikesPerUnit: "" })),
       }}
       showActive
       onSave={async (fields) => {

@@ -1,3 +1,4 @@
+import { ChipFilter } from "../../components/ChipFilter";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -94,21 +95,16 @@ export function StockPanel() {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="filtro-stock" className="text-label-lg text-on-surface-variant">
-                  Estado de stock
-                </label>
-                <select
-                  id="filtro-stock"
-                  className={FIELD}
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as StockStatus)}
-                >
-                  <option value="all">Todos</option>
-                  <option value="in">Con stock</option>
-                  <option value="out">Sin stock</option>
-                </select>
-              </div>
+              <ChipFilter
+                label="Estado de stock"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: "all", label: "Todos" },
+                  { value: "in", label: "Con stock" },
+                  { value: "out", label: "Sin stock" },
+                ]}
+              />
             </div>
 
             {supplies.data.length === 0 && (

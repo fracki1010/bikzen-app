@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { BikesPanel } from "./BikesPanel";
@@ -46,7 +46,7 @@ describe("bicicletas list", () => {
   it("filters by brand", async () => {
     renderPanel();
     await screen.findByRole("link", { name: /Oxford Rutero/ });
-    fireEvent.change(screen.getByLabelText("Filtrar por marca"), { target: { value: "Canyon" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Marca" })).getByRole("button", { name: "Canyon" }));
     expect(screen.queryByRole("link", { name: /Oxford Rutero/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Canyon Grail/ })).toBeTruthy();
   });

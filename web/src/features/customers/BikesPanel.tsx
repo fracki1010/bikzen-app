@@ -1,3 +1,4 @@
+import { ChipFilter } from "../../components/ChipFilter";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -107,52 +108,18 @@ export function BikesPanel() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="relative">
-                  <select
-                    id="brand-filter"
-                    aria-label="Filtrar por marca"
-                    className={SELECT}
-                    value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                  >
-                    <option value="">Marca</option>
-                    {brands.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  <span
-                    className="material-symbols-outlined pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[20px] text-on-surface-variant"
-                    aria-hidden="true"
-                  >
-                    expand_more
-                  </span>
-                </div>
-                <div className="relative">
-                  <select
-                    id="owner-filter"
-                    aria-label="Filtrar por dueño"
-                    className={SELECT}
-                    value={owner}
-                    onChange={(e) => setOwner(e.target.value)}
-                  >
-                    <option value="">Dueño</option>
-                    {owners.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  <span
-                    className="material-symbols-outlined pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[20px] text-on-surface-variant"
-                    aria-hidden="true"
-                  >
-                    expand_more
-                  </span>
-                </div>
-              </div>
+              <ChipFilter
+                label="Marca"
+                value={brand}
+                onChange={setBrand}
+                options={[{ value: "", label: "Todas las marcas" }, ...brands.map((name) => ({ value: name, label: name }))]}
+              />
+              <ChipFilter
+                label="Dueño"
+                value={owner}
+                onChange={setOwner}
+                options={[{ value: "", label: "Todos los dueños" }, ...owners.map((name) => ({ value: name, label: name }))]}
+              />
             </section>
 
             {bikes.data.length === 0 && (

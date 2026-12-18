@@ -79,4 +79,20 @@ describe("new service", () => {
     expect(screen.getByText("Ingresá un monto válido, por ejemplo 25,00.")).toBeTruthy();
     expect(postCall()).toBeUndefined();
   });
+
+  it("fills the quantity per bike from how many bikes one unit serves", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/supplies"
+        ? json([{ id: "aceite", name: "Aceite", unit: "unit", unitCostCents: 4000, stockQuantity: 3, salePriceCents: 0 }])
+        : json([]),
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar insumo" }));
+    await screen.findByRole("option", { name: "Aceite" });
+    fireEvent.change(screen.getByLabelText("Insumo"), { target: { value: "aceite" } });
+    fireEvent.change(screen.getByLabelText("¿Cuántas bicicletas rinde este insumo?"), { target: { value: "20" } });
+    expect((screen.getByLabelText("Cantidad por bicicleta") as HTMLInputElement).value).toBe("0,05");
+    fireEvent.change(screen.getByLabelText("¿Cuántas bicicletas rinde este insumo?"), { target: { value: "3" } });
+    expect((screen.getByLabelText("Cantidad por bicicleta") as HTMLInputElement).value).toBe("0,333");
+  });
 });

@@ -63,7 +63,7 @@ describe("edit service", () => {
     renderEdit();
     expect(await screen.findByDisplayValue("Tune-up")).toBeTruthy();
     expect((screen.getByLabelText("Mano de obra") as HTMLInputElement).value).toBe("25,00");
-    expect((screen.getByLabelText("Cantidad") as HTMLInputElement).value).toBe("2");
+    expect((screen.getByLabelText("Cantidad por bicicleta") as HTMLInputElement).value).toBe("2");
   });
 
   it("saves the whole recipe and returns to the service", async () => {
@@ -86,7 +86,7 @@ describe("edit service", () => {
   it("saves a fraction of a unit per service, typed with a comma", async () => {
     renderEdit();
     await screen.findByDisplayValue("Tune-up");
-    fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "0,05" } });
+    fireEvent.change(screen.getByLabelText("Cantidad por bicicleta"), { target: { value: "0,05" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar servicio" }));
 
     await screen.findByText("SERVICE PAGE");
