@@ -290,7 +290,7 @@ export function PuestoScreen() {
           <CustomerPicker label="Cliente" selected={customer} onSelect={setCustomer} />
         </section>
 
-        <section aria-label="Cobro" className={CARD}>
+        <section id="cobro" aria-label="Cobro" className={CARD}>
           <h2 className="text-headline-sm font-semibold text-on-surface">Cobro</h2>
           <div className="flex items-end justify-between">
             <span className="text-label-lg text-on-surface-variant">Total</span>
@@ -347,6 +347,28 @@ export function PuestoScreen() {
           </button>
         </section>
       </div>
+
+      {cartLines.length > 0 && (
+        <div
+          aria-label="Total del carrito"
+          role="region"
+          className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest/95 px-4 py-3 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md lg:hidden"
+        >
+          <div className="flex min-w-0 flex-col">
+            <span className="text-label-md text-on-surface-variant">
+              {lines.length === 1 ? "1 producto" : `${lines.length} productos`}
+            </span>
+            <span className="text-headline-sm font-bold text-on-surface">{formatMoney(totalCents)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => document.getElementById("cobro")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="min-h-11 shrink-0 rounded-xl bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95"
+          >
+            Ir a cobrar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

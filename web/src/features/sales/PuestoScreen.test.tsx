@@ -115,6 +115,20 @@ describe("PuestoScreen", () => {
     });
   });
 
+  it("shows the cart total in a bar that scrolls to the charge section", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    expect(screen.queryByRole("region", { name: "Total del carrito" })).toBeNull();
+
+    addSupply("Cable");
+    fireEvent.change(screen.getByLabelText("Cantidad de Cable de freno"), { target: { value: "2" } });
+    const bar = within(screen.getByRole("region", { name: "Total del carrito" }));
+    expect(bar.getByText("1 producto")).toBeTruthy();
+    expect(bar.getByText("$ 18,00")).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Ir a cobrar" })).toBeTruthy();
+  });
+
   it("keeps a line with an empty quantity visible, flags it and charges nothing for it", async () => {
     vi.stubGlobal("fetch", accountFetch());
     renderScreen();
