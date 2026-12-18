@@ -10,6 +10,7 @@ import {
   type PaymentMethod,
   type SaleInput,
 } from "../repositories/salesRepository.js";
+import type { PaymentPart } from "../repositories/paymentParts.js";
 import { invalid, parseText } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -28,6 +29,12 @@ function parseSale(body: Record<string, unknown>): SaleInput {
     return { supplyId, quantity: roundQuantity(line.quantity as number) };
   });
 
+  // Split payment: the parts are checked by the repository, inside the sale transaction, against the real total.
+  if (body.payments !== undefined) {
+    const customerId = parseText(body.customerId, "customerId", false);
+    return { lines, payments: parseParts(body.payments), customerId };
+  }
+
   if (!PAYMENT_METHODS.includes(body.paymentMethod as PaymentMethod)) {
     invalid(`paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")}`);
   }
@@ -38,17 +45,32 @@ function parseSale(body: Record<string, unknown>): SaleInput {
   return { lines, paymentMethod };
 }
 
+function parseParts(raw: unknown): PaymentPart[] {
+  if (!Array.isArray(raw) || raw.length === 0) invalid("payments must be a non-empty list");
+  return raw.map((part) => {
+    const row = (part ?? {}) as Record<string, unknown>;
+    return { method: String(row.method ?? ""), amountCents: row.amountCents as number };
+  });
+}
+
 // Admin only: staff never handles stock or money at the counter.
 export function salesRoutes(db: Firestore): Router {
   const router = Router();
 
-  // Charges a registered job at its total. Admin only, like counter sales.
+  // Charges a registered job at its total, in one method or split in parts. Admin only, like counter sales.
   router.post("/jobs/:id/charge", requireAdmin, async (req, res) => {
-    const method = (req.body ?? {}).paymentMethod;
+    const body = req.body ?? {};
+    if (body.payments !== undefined) {
+      const input = { payments: parseParts(body.payments) };
+      res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input));
+      return;
+    }
+    const method = body.paymentMethod;
     if (!JOB_CHARGE_METHODS.includes(method as JobChargeMethod)) {
       invalid(`paymentMethod must be one of: ${JOB_CHARGE_METHODS.join(", ")}`);
     }
-    res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), method as JobChargeMethod));
+    const input = { paymentMethod: method as JobChargeMethod };
+    res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input));
   });
 
   router.post("/sales", requireAdmin, async (req, res) => {

@@ -41,6 +41,7 @@ const METHODS: Record<string, string> = {
   mercadopago: "Mercado Pago",
   account: "A cuenta",
   card: "Tarjeta",
+  mixed: "Pago dividido",
 };
 const methodLabel = (m: string) => METHODS[m] ?? m;
 

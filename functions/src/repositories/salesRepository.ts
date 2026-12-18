@@ -3,6 +3,7 @@ import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
+import { type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -14,8 +15,10 @@ export interface SaleLineInput {
 
 export interface SaleInput {
   lines: SaleLineInput[];
-  paymentMethod: PaymentMethod;
-  // Required (and validated) when paymentMethod is "account".
+  // Either one method for the whole sale, or parts that add up to the total.
+  paymentMethod?: string;
+  payments?: PaymentPart[];
+  // Required (and validated) when any part is "account".
   customerId?: string;
 }
 
@@ -27,7 +30,10 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
     throw new ApiError(400, "VALIDATION", "a supply can appear only once per sale");
   }
 
-  if (input.paymentMethod === "account" && input.customerId === DEFAULT_CUSTOMER_ID) {
+  const usesAccount = input.payments
+    ? input.payments.some((part) => part.method === "account")
+    : input.paymentMethod === "account";
+  if (usesAccount && input.customerId === DEFAULT_CUSTOMER_ID) {
     await ensureDefaultCustomer(db, tenantId);
   }
 
@@ -37,13 +43,6 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
   const totalCents = await db.runTransaction(async (tx) => {
     // Sales belong to the open cash session, so none can happen while the drawer is closed.
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
-
-    if (input.paymentMethod === "account") {
-      const customer = await tx.get(db.doc(`tenants/${tenantId}/customers/${input.customerId}`));
-      if (!customer.exists || customer.data()?.active !== true) {
-        throw new ApiError(404, "NOT_FOUND", "Customer not found");
-      }
-    }
 
     // Read every supply first: Firestore transactions require all reads before writes.
     const reads = await Promise.all(
@@ -75,6 +74,17 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       };
     });
 
+    const total = saleLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const fields = paymentFields(resolvePaymentParts(PAYMENT_METHODS, total, input.paymentMethod, input.payments));
+
+    if (fields.accountCents > 0) {
+      if (!input.customerId) throw new ApiError(400, "VALIDATION", "customerId is required when part of the payment is account");
+      const customer = await tx.get(db.doc(`tenants/${tenantId}/customers/${input.customerId}`));
+      if (!customer.exists || customer.data()?.active !== true) {
+        throw new ApiError(404, "NOT_FOUND", "Customer not found");
+      }
+    }
+
     saleLines.forEach((line) => {
       tx.update(line.ref, { stockQuantity: line.newStock });
       tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
@@ -87,11 +97,10 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       });
     });
 
-    const total = saleLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
     tx.set(saleRef, {
-      paymentMethod: input.paymentMethod,
+      ...fields,
       lines: saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line),
-      customerId: input.paymentMethod === "account" ? (input.customerId ?? null) : null,
+      customerId: fields.accountCents > 0 ? (input.customerId ?? null) : null,
       totalCents: total,
       cashSessionId,
       createdAt,
@@ -106,14 +115,19 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
 export const JOB_CHARGE_METHODS = ["cash", "transfer", "mercadopago", "account"] as const;
 export type JobChargeMethod = (typeof JOB_CHARGE_METHODS)[number];
 
+export interface JobChargeInput {
+  paymentMethod?: string;
+  payments?: PaymentPart[];
+}
+
 // Charges a whole job at its total, once. It is stored as a sale with no lines (the stock went down when the job
 // was registered), so cash, payment-method totals and customer balances count it like any other sale.
-// "account" adds the total to the bike owner's balance.
+// Any "account" part adds to the bike owner's balance.
 export async function chargeJob(
   db: Firestore,
   tenantId: string,
   jobId: string,
-  paymentMethod: JobChargeMethod,
+  input: JobChargeInput,
 ): Promise<{ id: string; totalCents: number }> {
   const jobRef = db.doc(`tenants/${tenantId}/jobs/${jobId}`);
   const saleRef = db.collection(`tenants/${tenantId}/sales`).doc();
@@ -125,21 +139,23 @@ export async function chargeJob(
     if (!job.exists) throw new ApiError(404, "NOT_FOUND", "Job not found");
     if (job.data()?.chargedSaleId) throw new ApiError(409, "DUPLICATE", "This job is already charged");
 
+    const total = job.data()?.totalSaleCents as number;
+    const fields = paymentFields(resolvePaymentParts(JOB_CHARGE_METHODS, total, input.paymentMethod, input.payments));
+
     const bike = await tx.get(db.doc(`tenants/${tenantId}/bikes/${job.data()?.bikeId as string}`));
     const customerId = (bike.data()?.customerId as string | undefined) ?? null;
-    if (paymentMethod === "account") {
+    if (fields.accountCents > 0) {
       const customer = customerId ? await tx.get(db.doc(`tenants/${tenantId}/customers/${customerId}`)) : null;
       if (!customer?.exists || customer.data()?.active !== true) {
         throw new ApiError(404, "NOT_FOUND", "Customer not found");
       }
     }
 
-    const total = job.data()?.totalSaleCents as number;
     tx.set(saleRef, {
-      paymentMethod,
+      ...fields,
       lines: [],
       jobId,
-      customerId: paymentMethod === "account" ? customerId : null,
+      customerId: fields.accountCents > 0 ? customerId : null,
       totalCents: total,
       cashSessionId,
       createdAt,
@@ -151,4 +167,3 @@ export async function chargeJob(
 
   return { id: saleRef.id, totalCents };
 }
-

@@ -9,6 +9,8 @@ import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quanti
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
 import { JobChargePanel } from "./JobChargePanel";
+import { SplitPaymentEditor } from "./SplitPaymentEditor";
+import { splitState, type PaymentRow } from "./splitPayments";
 
 interface SupplyForSale {
   id: string;
@@ -68,6 +70,9 @@ export function PuestoScreen() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ totalCents: number } | null>(null);
   const [mode, setMode] = useState<"sale" | "job">("sale");
+  // Split payment: the same total paid in several methods. Off by default; one method covers the sale.
+  const [splitting, setSplitting] = useState(false);
+  const [rows, setRows] = useState<PaymentRow[]>([]);
 
   const supplies = useQuery({
     queryKey: ["supplies"],
@@ -110,14 +115,20 @@ export function PuestoScreen() {
 
   const totalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
 
+  const split = splitting ? splitState(rows, totalCents) : null;
+  // Any "account" part (single or split) needs a customer before charging.
+  const needsCustomer = splitting ? rows.some((row) => row.method === "account") : payment === "account";
+
   const sell = useMutation({
     mutationFn: async () => {
+      const lineBody = lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity }));
+      const payBody = split?.parts ? { payments: split.parts } : { paymentMethod: payment };
       const response = await apiFetch("/api/sales", {
         method: "POST",
         body: JSON.stringify({
-          paymentMethod: payment,
-          lines: lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity })),
-          ...(payment === "account" && customer ? { customerId: customer.id } : {}),
+          ...payBody,
+          lines: lineBody,
+          ...(needsCustomer && customer ? { customerId: customer.id } : {}),
         }),
       });
       if (!response.ok) {
@@ -129,6 +140,8 @@ export function PuestoScreen() {
     onSuccess: async (result) => {
       setError(null);
       setCart({});
+      setSplitting(false);
+      setRows([]);
       setDone({ totalCents: result.totalCents });
       await queryClient.invalidateQueries({ queryKey: ["supplies"] });
       await queryClient.invalidateQueries({ queryKey: ["cashCurrent"] });
@@ -165,7 +178,21 @@ export function PuestoScreen() {
     });
   }
 
-  const chargeDisabled = cashClosed || lines.length === 0 || sell.isPending || (payment === "account" && !customer);
+  const chargeDisabled =
+    cashClosed || lines.length === 0 || sell.isPending || (splitting ? split?.parts == null : false) || (needsCustomer && !customer);
+
+  function toggleSplitting() {
+    if (splitting) {
+      setSplitting(false);
+      return;
+    }
+    const other = PAYMENT_OPTIONS.find((option) => option.value !== payment)?.value ?? "cash";
+    setRows([
+      { method: payment, amount: "" },
+      { method: other, amount: "" },
+    ]);
+    setSplitting(true);
+  }
 
   // Sales of supplies and charges of jobs share the counter; the switch chooses which one is on screen.
   const switcher = (
@@ -368,6 +395,9 @@ export function PuestoScreen() {
             <span className="text-headline-md font-bold text-on-surface">{formatMoney(totalCents)}</span>
           </div>
 
+          {splitting ? (
+            <SplitPaymentEditor totalCents={totalCents} options={PAYMENT_OPTIONS} rows={rows} onChange={setRows} />
+          ) : (
           <div role="radiogroup" aria-label="Forma de pago" className="grid grid-cols-2 gap-2">
             {PAYMENT_OPTIONS.map((option) => {
               const checked = payment === option.value;
@@ -393,12 +423,21 @@ export function PuestoScreen() {
               );
             })}
           </div>
+          )}
+          <button
+            type="button"
+            aria-pressed={splitting}
+            onClick={toggleSplitting}
+            className="min-h-11 self-start rounded-full px-3 text-label-lg font-semibold text-primary"
+          >
+            {splitting ? "Cobrar en una sola forma" : "Dividir pago"}
+          </button>
           {cashClosed && (
             <p role="alert" className="rounded-xl bg-error-container p-3 text-body-sm text-on-error-container">
               La caja está cerrada. <Link to="/caja" className="font-semibold underline">Abrila en Caja</Link> para cobrar.
             </p>
           )}
-          {payment === "account" && !customer && (
+          {needsCustomer && !customer && (
             <p className="text-body-sm text-on-surface-variant">Elegí un cliente para cobrar a cuenta.</p>
           )}
 

@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
+import { accountCentsOf, MIXED } from "./paymentParts.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago"] as const;
 export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -35,13 +36,13 @@ export async function getCustomerBalance(db: Firestore, tenantId: string, custom
     db
       .collection(`tenants/${tenantId}/sales`)
       .where("customerId", "==", customerId)
-      .where("paymentMethod", "==", "account")
+      .where("paymentMethod", "in", ["account", MIXED])
       .get(),
     db.collection(`tenants/${tenantId}/customerPayments`).where("customerId", "==", customerId).get(),
   ]);
   const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
   const sales = salesSnap.docs
-    .map((doc) => ({ id: doc.id, totalCents: doc.data().totalCents as number, createdAt: doc.data().createdAt as string }))
+    .map((doc) => ({ id: doc.id, totalCents: accountCentsOf(doc.data()), createdAt: doc.data().createdAt as string }))
     .sort(newestFirst);
   const payments = paymentsSnap.docs
     .map((doc) => ({
@@ -64,14 +65,14 @@ export async function getCustomerBalance(db: Firestore, tenantId: string, custom
 // shortcut: reads all account sales and payments of the tenant in memory, revisit past a few thousand movements (then keep a stored per-customer balance).
 export async function listCustomerBalances(db: Firestore, tenantId: string) {
   const [salesSnap, paymentsSnap] = await Promise.all([
-    db.collection(`tenants/${tenantId}/sales`).where("paymentMethod", "==", "account").get(),
+    db.collection(`tenants/${tenantId}/sales`).where("paymentMethod", "in", ["account", MIXED]).get(),
     db.collection(`tenants/${tenantId}/customerPayments`).get(),
   ]);
   const balances = new Map<string, number>();
   const add = (customerId: unknown, cents: number) => {
     if (typeof customerId === "string") balances.set(customerId, (balances.get(customerId) ?? 0) + cents);
   };
-  salesSnap.docs.forEach((doc) => add(doc.data().customerId, doc.data().totalCents as number));
+  salesSnap.docs.forEach((doc) => add(doc.data().customerId, accountCentsOf(doc.data())));
   paymentsSnap.docs.forEach((doc) => add(doc.data().customerId, -(doc.data().amountCents as number)));
   const debtors = [...balances].filter(([, cents]) => cents > 0);
   if (debtors.length === 0) return [];

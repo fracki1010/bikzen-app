@@ -1,5 +1,6 @@
 import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
+import { cashCentsOf, MIXED, partsOf } from "./paymentParts.js";
 
 export interface CashSession {
   id: string;
@@ -46,14 +47,14 @@ export async function openCashSession(db: Firestore, tenantId: string, openingCe
   return { id: ref.id };
 }
 
-// Cash sales recorded against a session. Only "cash" counts toward the drawer.
+// Cash received from sales in a session. Only the cash part of a sale counts toward the drawer.
 async function cashSalesFor(db: Firestore, tenantId: string, sessionId: string, tx?: FirebaseTx): Promise<number> {
   const query = db
     .collection(`tenants/${tenantId}/sales`)
     .where("cashSessionId", "==", sessionId)
-    .where("paymentMethod", "==", "cash");
+    .where("paymentMethod", "in", ["cash", MIXED]);
   const snap = tx ? await tx.get(query) : await query.get();
-  return snap.docs.reduce((sum, doc) => sum + (doc.data().totalCents as number), 0);
+  return snap.docs.reduce((sum, doc) => sum + cashCentsOf(doc.data()), 0);
 }
 
 type FirebaseTx = Parameters<Parameters<Firestore["runTransaction"]>[0]>[0];
@@ -312,12 +313,16 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
       id: doc.id,
       paymentMethod: doc.data().paymentMethod as string,
       totalCents: doc.data().totalCents as number,
+      parts: partsOf(doc.data()),
       customerId: (doc.data().customerId as string | undefined) ?? null,
       createdAt: doc.data().createdAt as string,
     }))
     .sort(byCreatedAt);
+  // Each part counts toward its own method, so a split sale appears under every method it used.
   const salesByMethod: Record<string, number> = {};
-  for (const sale of sales) salesByMethod[sale.paymentMethod] = (salesByMethod[sale.paymentMethod] ?? 0) + sale.totalCents;
+  for (const sale of sales) {
+    for (const part of sale.parts) salesByMethod[part.method] = (salesByMethod[part.method] ?? 0) + part.amountCents;
+  }
 
   const expenses = expensesSnap.docs
     .map((doc) => ({
