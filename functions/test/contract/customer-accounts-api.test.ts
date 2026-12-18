@@ -108,13 +108,23 @@ describe("Consumidor final", () => {
 });
 
 describe("customer payments", () => {
-  it("refuses a cash payment while the cash session is closed, but accepts a transfer", async () => {
+  it("refuses every payment method while the cash session is closed", async () => {
     const cash = await pay(500, "cash");
     expect(cash.status).toBe(409);
     expect(cash.body.code).toBe("CASH_CLOSED");
+    const transfer = await pay(500, "transfer");
+    expect(transfer.status).toBe(409);
+    expect(transfer.body.code).toBe("CASH_CLOSED");
+    expect((await db.collection(`tenants/${T}/customerPayments`).get()).empty).toBe(true);
+  });
+
+  it("links a transfer to the open session without counting it as cash", async () => {
+    const session = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
     expect((await pay(500, "transfer")).status).toBe(201);
     const stored = (await db.collection(`tenants/${T}/customerPayments`).get()).docs[0]!.data();
-    expect(stored).toMatchObject({ customerId: ana, amountCents: 500, method: "transfer", cashSessionId: null });
+    expect(stored).toMatchObject({ customerId: ana, amountCents: 500, method: "transfer", cashSessionId: session.body.id });
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    expect(current.body.cashPaymentsCents).toBe(0);
   });
 
   it("links a cash payment to the open session", async () => {

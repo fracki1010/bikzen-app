@@ -166,6 +166,23 @@ describe("PuestoScreen", () => {
   });
 });
 
+describe("PuestoScreen cash gate", () => {
+  it("does not charge while the cash drawer is closed", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/api/cash")) return jsonResponse(null);
+        return jsonResponse(SUPPLIES);
+      }),
+    );
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    addSupply("Puño");
+    expect(await screen.findByText(/La caja está cerrada/)).toBeTruthy();
+    expect(chargeButton().disabled).toBe(true);
+  });
+});
+
 describe("PuestoScreen accounts", () => {
   it("offers the four payment methods as choices", async () => {
     vi.stubGlobal("fetch", accountFetch());

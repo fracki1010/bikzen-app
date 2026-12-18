@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { CajaDetail, CajaScreen } from "./CajaScreen";
@@ -15,6 +15,7 @@ const DETAIL = {
   sales: [{ id: "a", paymentMethod: "cash", totalCents: 3000, createdAt: "2026-03-05T13:00:00.000Z" }],
   expenses: [{ id: "e", amountCents: 250, createdAt: "2026-03-05T14:00:00.000Z" }],
   customerPayments: [{ id: "p", amountCents: 900, method: "transfer", createdAt: "2026-03-05T15:00:00.000Z" }],
+  adjustments: [],
 };
 
 function json(body: unknown) {
@@ -25,7 +26,7 @@ function stub(sessions: unknown[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url.endsWith("/api/cash/sessions")) return json(sessions);
+      if (url.includes("/api/cash/sessions?") || url.endsWith("/api/cash/sessions")) return json({ items: sessions, nextCursor: null });
       if (url.includes("/api/cash/sessions/")) return json(DETAIL);
       if (url.includes("/api/cash")) return json(null);
       return json([]);
@@ -100,7 +101,7 @@ describe("Caja", () => {
       "fetch",
       vi.fn(async (url: string) => {
         if (url.endsWith("/api/cash/current")) return json(current);
-        if (url.endsWith("/api/cash/sessions")) return json([open]);
+        if (url.endsWith("/api/cash/sessions")) return json({ items: [open], nextCursor: null });
         return json([]);
       }),
     );
@@ -116,5 +117,38 @@ describe("Caja", () => {
     expect(screen.getByText("Faltan $ 9,00")).toBeTruthy();
     fireEvent.change(input, { target: { value: "56,50" } });
     expect(screen.getByText("Cuadra con lo esperado.")).toBeTruthy();
+  });
+
+  it("filters the session list by status and asks the API for that status", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/api/cash/sessions")) return json({ items: url.includes("status=closed") ? [closed] : [open, closed], nextCursor: null });
+      return json(null);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderAt("/caja");
+    await screen.findAllByRole("link");
+    fireEvent.click(screen.getByRole("button", { name: "Cerradas" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("status=closed"))).toBe(true));
+    expect((await screen.findAllByRole("link")).map((l) => l.getAttribute("href"))).toEqual(["/caja/s1"]);
+  });
+
+  it("registers an adjustment with its direction, amount and reason", async () => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 2000 };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return json({ id: "adj" });
+      if (url.endsWith("/api/cash/current")) return json(current);
+      if (url.includes("/api/cash/sessions")) return json({ items: [open], nextCursor: null });
+      return json([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderAt("/caja");
+    const form = await screen.findByRole("form", { name: "Registrar ajuste" });
+    fireEvent.click(within(form).getByRole("radio", { name: "Egreso" }));
+    fireEvent.change(within(form).getByLabelText("Monto"), { target: { value: "15" } });
+    fireEvent.change(within(form).getByLabelText("Motivo"), { target: { value: "Propina" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Registrar ajuste" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/cash/adjustments" && init?.method === "POST")).toBe(true));
+    const post = fetchMock.mock.calls.find(([url, init]) => url === "/api/cash/adjustments" && init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ direction: "out", amountCents: 1500, reason: "Propina" });
   });
 });

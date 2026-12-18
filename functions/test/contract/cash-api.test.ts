@@ -252,7 +252,8 @@ describe("cash sessions list and detail", () => {
 
     const list = await call("GET", "/api/cash/sessions", "admin-t");
     expect(list.status).toBe(200);
-    expect(list.body.map((s: any) => s.openingCents)).toEqual([200, 100]);
+    expect(list.body.items.map((s: any) => s.openingCents)).toEqual([200, 100]);
+    expect(list.body.nextCursor).toBeNull();
 
     const detail = await call("GET", `/api/cash/sessions/${second.body.id}`, "admin-t");
     expect(detail.status).toBe(200);
@@ -268,5 +269,86 @@ describe("cash sessions list and detail", () => {
     expect((await call("GET", "/api/cash/sessions/nope", "admin-t")).status).toBe(404);
     expect((await call("GET", "/api/cash/sessions", "staff-t")).status).toBe(403);
     expect((await call("GET", "/api/cash/sessions/x", "staff-t")).status).toBe(403);
+  });
+});
+
+describe("cash adjustments", () => {
+  it("adds ingresos and egresos to the expected cash and keeps the reason", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+    expect((await call("POST", "/api/cash/adjustments", "admin-t", { direction: "in", amountCents: 500, reason: "Cambio extra" })).status).toBe(201);
+    expect((await call("POST", "/api/cash/adjustments", "admin-t", { direction: "out", amountCents: 200, reason: "Propina" })).status).toBe(201);
+
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    expect(current.body.adjustmentsCents).toBe(300);
+    expect(current.body.expectedCents).toBe(1300);
+
+    const detail = await call("GET", `/api/cash/sessions/${current.body.session.id}`, "admin-t");
+    expect(detail.body.adjustments.map((a: any) => [a.direction, a.amountCents, a.reason])).toEqual([
+      ["in", 500, "Cambio extra"],
+      ["out", 200, "Propina"],
+    ]);
+  });
+
+  it("refuses adjustments without a reason, with a bad amount, or while the drawer is closed", async () => {
+    expect((await call("POST", "/api/cash/adjustments", "admin-t", { direction: "in", amountCents: 500, reason: "  " })).status).toBe(400);
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    for (const bad of [{ direction: "in", amountCents: 0, reason: "x" }, { direction: "up", amountCents: 5, reason: "x" }, { direction: "in", amountCents: 5, reason: "" }]) {
+      expect((await call("POST", "/api/cash/adjustments", "admin-t", bad)).status).toBe(400);
+    }
+    await call("POST", "/api/cash/close", "admin-t", { countedCents: 0 });
+    const closed = await call("POST", "/api/cash/adjustments", "admin-t", { direction: "in", amountCents: 5, reason: "x" });
+    expect(closed.status).toBe(409);
+    expect(closed.body.code).toBe("CASH_CLOSED");
+  });
+
+  it("counts adjustments in the difference at close", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+    await call("POST", "/api/cash/adjustments", "admin-t", { direction: "out", amountCents: 400, reason: "Retiro" });
+    const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 600 });
+    expect(closed.body).toMatchObject({ expectedCents: 600, differenceCents: 0 });
+  });
+
+  it("refuses amounts that are not safe, bounded whole cents", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    for (const bad of [1e300, 9007199254740993, 1_000_000_000_001]) {
+      expect((await call("POST", "/api/cash/adjustments", "admin-t", { direction: "in", amountCents: bad, reason: "x" })).status).toBe(400);
+    }
+  });
+
+  it("refuses staff", async () => {
+    expect((await call("POST", "/api/cash/adjustments", "staff-t", { direction: "in", amountCents: 5, reason: "x" })).status).toBe(403);
+  });
+});
+
+describe("cash sessions filters", () => {
+  it("filters by status and pages with the cursor", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1 });
+    await call("POST", "/api/cash/close", "admin-t", { countedCents: 1 });
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 2 });
+    await call("POST", "/api/cash/close", "admin-t", { countedCents: 2 });
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 3 });
+
+    const closed = await call("GET", "/api/cash/sessions?status=closed", "admin-t");
+    expect(closed.body.items.map((s: any) => s.status)).toEqual(["closed", "closed"]);
+
+    const first = await call("GET", "/api/cash/sessions?limit=2", "admin-t");
+    expect(first.body.items).toHaveLength(2);
+    expect(first.body.nextCursor).not.toBeNull();
+    const second = await call("GET", `/api/cash/sessions?limit=2&cursor=${encodeURIComponent(first.body.nextCursor)}`, "admin-t");
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.nextCursor).toBeNull();
+  });
+
+  it("filters by calendar dates in Argentina time and rejects bad parameters", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1 });
+    const today = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+    const inRange = await call("GET", `/api/cash/sessions?from=${today}&to=${today}`, "admin-t");
+    expect(inRange.body.items).toHaveLength(1);
+    const outOfRange = await call("GET", "/api/cash/sessions?from=2001-01-01&to=2001-01-31", "admin-t");
+    expect(outOfRange.body.items).toHaveLength(0);
+
+    for (const bad of ["status=all", "from=2026-13-40", "from=2026-02-31", "limit=0", "limit=51", "cursor=nope"]) {
+      expect((await call("GET", `/api/cash/sessions?${bad}`, "admin-t")).status).toBe(400);
+    }
   });
 });

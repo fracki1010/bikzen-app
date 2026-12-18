@@ -27,6 +27,13 @@ export function DebtsScreen() {
     queryFn: () => apiJson<DebtorRow[]>("/api/customers/balances"),
   });
 
+  // Collections go through the cash drawer: they are refused while it is closed, so the screen says so first.
+  const cash = useQuery({
+    queryKey: ["cashCurrent"],
+    queryFn: () => apiJson<{ session: { id: string } } | null>("/api/cash/current"),
+  });
+  const cashClosed = cash.isSuccess && cash.data === null;
+
   const [openId, setOpenId] = useState<string | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [methods, setMethods] = useState<Record<string, DebtMethod>>({});
@@ -146,9 +153,14 @@ export function DebtsScreen() {
                         ))}
                       </select>
                     </div>
+                    {cashClosed && (
+                      <p role="alert" className="text-body-sm text-error">
+                        La caja está cerrada. Abrila en Caja para registrar cobros.
+                      </p>
+                    )}
                     <button
                       type="button"
-                      disabled={pay.isPending}
+                      disabled={pay.isPending || cashClosed}
                       onClick={() => pay.mutate(customer)}
                       className="w-full min-h-[44px] rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg active:scale-95 transition-transform duration-150 disabled:opacity-50"
                     >

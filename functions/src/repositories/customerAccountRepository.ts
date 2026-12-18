@@ -7,7 +7,8 @@ export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 const RECENT = 20;
 
-// Records a payment against a customer's account. Cash enters the drawer, so it needs an open session.
+// Every collection goes through the drawer: a debt payment, whatever its method, belongs to the open session.
+// Only cash among them changes the expected cash.
 export async function recordCustomerPayment(
   db: Firestore,
   tenantId: string,
@@ -19,7 +20,7 @@ export async function recordCustomerPayment(
   await db.runTransaction(async (tx) => {
     const customer = await tx.get(db.doc(`tenants/${tenantId}/customers/${customerId}`));
     if (!customer.exists || customer.data()?.active !== true) throw new ApiError(404, "NOT_FOUND", "Customer not found");
-    const cashSessionId = method === "cash" ? await requireOpenCashSession(tx, db, tenantId) : null;
+    const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
     tx.set(ref, { customerId, amountCents, method, cashSessionId, createdAt: new Date().toISOString(), tenantId });
   });
   return ref.id;

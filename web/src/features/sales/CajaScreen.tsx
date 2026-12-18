@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiJson } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
@@ -17,12 +18,20 @@ interface Session {
   differenceCents: number | null;
 }
 
+interface SessionPage {
+  items: Session[];
+  nextCursor: string | null;
+}
+
+type StatusFilter = "all" | "open" | "closed";
+
 interface Detail {
   session: Session;
   salesByMethod: Record<string, number>;
   sales: { id: string; paymentMethod: string; totalCents: number; createdAt: string }[];
   expenses: { id: string; amountCents: number; createdAt: string }[];
   customerPayments: { id: string; amountCents: number; method: string; createdAt: string }[];
+  adjustments: { id: string; direction: "in" | "out"; amountCents: number; reason: string; createdAt: string }[];
 }
 
 const METHODS: Record<string, string> = {
@@ -42,26 +51,101 @@ const ERR = "text-body-sm text-error";
 const LIST = "flex flex-col divide-y divide-outline-variant/30";
 const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
 
+const FILTER_CHIP = "min-h-11 rounded-full px-4 text-label-lg font-semibold transition-colors";
+const DATE_INPUT =
+  "h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+const STATUS_LABELS: Record<StatusFilter, string> = { all: "Todas", open: "Abiertas", closed: "Cerradas" };
+
+// Query string for one page. Empty filters are left out, so the bare endpoint is requested by default.
+function sessionsUrl(status: StatusFilter, from: string, to: string, cursor?: string): string {
+  const params = new URLSearchParams();
+  if (status !== "all") params.set("status", status);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  if (cursor) params.set("cursor", cursor);
+  const qs = params.toString();
+  return `/api/cash/sessions${qs ? `?${qs}` : ""}`;
+}
+
 export function CajaScreen() {
-  const sessions = useQuery({
-    queryKey: ["cashSessions"],
-    queryFn: () => apiJson<Session[]>("/api/cash/sessions"),
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const sessions = useInfiniteQuery({
+    queryKey: ["cashSessions", status, from, to],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => apiJson<SessionPage>(sessionsUrl(status, from, to, pageParam)),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  const items = sessions.data?.pages.flatMap((page) => page.items) ?? [];
+  const filtersActive = status !== "all" || from !== "" || to !== "";
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
       <CashPanel />
       <section aria-label="Sesiones de caja" className={CARD}>
-        <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
+          {filtersActive && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("all");
+                setFrom("");
+                setTo("");
+              }}
+              className="min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+
+        <div role="group" aria-label="Estado" className="flex flex-wrap gap-2">
+          {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((value) => {
+            const selected = status === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setStatus(value)}
+                className={`${FILTER_CHIP} ${
+                  selected ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                }`}
+              >
+                {STATUS_LABELS[value]}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
+            Desde
+            <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={DATE_INPUT} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
+            Hasta
+            <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={DATE_INPUT} />
+          </label>
+        </div>
+
         {sessions.isPending && <p className="text-body-sm text-on-surface-variant">Cargando sesiones...</p>}
         {sessions.isError && (
           <p role="alert" className={ERR}>
             No se pudieron cargar las sesiones.
           </p>
         )}
-        {sessions.data?.length === 0 && <p className="text-body-md text-on-surface-variant">Todavía no hay sesiones de caja.</p>}
+        {sessions.isSuccess && items.length === 0 && (
+          <p className="text-body-md text-on-surface-variant">
+            {filtersActive ? "Ninguna sesión coincide con el filtro." : "Todavía no hay sesiones de caja."}
+          </p>
+        )}
         <ul className="flex flex-col gap-3">
-          {sessions.data?.map((s) => (
+          {items.map((s) => (
             <li key={s.id}>
               <Link
                 to={`/caja/${s.id}`}
@@ -79,6 +163,16 @@ export function CajaScreen() {
             </li>
           ))}
         </ul>
+        {sessions.hasNextPage && (
+          <button
+            type="button"
+            disabled={sessions.isFetchingNextPage}
+            onClick={() => sessions.fetchNextPage()}
+            className="min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
+          >
+            {sessions.isFetchingNextPage ? "Cargando..." : "Ver más sesiones"}
+          </button>
+        )}
       </section>
     </div>
   );
@@ -202,6 +296,26 @@ export function CajaDetail() {
                 <li key={x.id} className={ROW}>
                   <span className="text-on-surface-variant">{time(x.createdAt)}</span>
                   <span className="font-semibold tabular-nums text-error">{formatMoney(x.amountCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-label="Ajustes" className={CARD}>
+            <h3 className="text-label-lg text-on-surface">Ajustes</h3>
+            {d.adjustments.length === 0 && <p className="text-body-md text-on-surface-variant">Sin ajustes.</p>}
+            <ul aria-label="Lista de ajustes" className={LIST}>
+              {d.adjustments.map((x) => (
+                <li key={x.id} className={ROW}>
+                  <span className="flex flex-col">
+                    <span className="text-on-surface">{x.reason}</span>
+                    <span className="text-body-sm text-on-surface-variant">
+                      {time(x.createdAt)} · {x.direction === "in" ? "Ingreso" : "Egreso"}
+                    </span>
+                  </span>
+                  <span className={`font-semibold tabular-nums ${x.direction === "out" ? "text-error" : ""}`}>
+                    {x.direction === "out" ? "−" : "+"} {formatMoney(x.amountCents)}
+                  </span>
                 </li>
               ))}
             </ul>

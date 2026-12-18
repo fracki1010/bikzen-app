@@ -24,6 +24,7 @@ interface CurrentCash {
   cashSalesCents: number;
   cashPaymentsCents: number;
   expensesCents: number;
+  adjustmentsCents: number;
   expectedCents: number;
 }
 
@@ -32,6 +33,8 @@ const FIELD =
 
 const PRIMARY_BUTTON =
   "min-h-12 w-full rounded-2xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
+
+const SEGMENT = "min-h-11 flex-1 rounded-xl px-3 text-label-lg font-semibold transition-colors";
 
 const QUIET_BUTTON =
   "min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
@@ -72,6 +75,10 @@ export function CashPanel() {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<CashSession | null>(null);
+  const [adjustDirection, setAdjustDirection] = useState<"in" | "out">("in");
+  const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjustError, setAdjustError] = useState<string | null>(null);
 
   const current = useQuery({
     queryKey: ["cashCurrent"],
@@ -83,10 +90,13 @@ export function CashPanel() {
     queryFn: () => apiJson<PendingExpense[]>("/api/cash/expenses/pending"),
   });
 
+  // Also refreshes the session list and any open session detail, which share the same movements.
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["cashCurrent"] }),
       queryClient.invalidateQueries({ queryKey: ["cashPending"] }),
+      queryClient.invalidateQueries({ queryKey: ["cashSessions"] }),
+      queryClient.invalidateQueries({ queryKey: ["cashSession"] }),
     ]);
 
   const assign = useMutation({
@@ -129,6 +139,35 @@ export function CashPanel() {
     },
     onError: (err) => setError(err instanceof ApiRequestError ? err.message : "No se pudo cerrar la caja."),
   });
+
+  const adjust = useMutation({
+    mutationFn: async (input: { direction: "in" | "out"; amountCents: number; reason: string }) => {
+      const response = await apiFetch("/api/cash/adjustments", { method: "POST", body: JSON.stringify(input) });
+      if (!response.ok) await failureMessage(response, "No se pudo registrar el ajuste.");
+    },
+    onSuccess: async () => {
+      setAdjustError(null);
+      setAdjustAmount("");
+      setAdjustReason("");
+      await refresh();
+    },
+    onError: (err) => setAdjustError(err instanceof ApiRequestError ? err.message : "No se pudo registrar el ajuste."),
+  });
+
+  function submitAdjustment(event: React.FormEvent) {
+    event.preventDefault();
+    const cents = parseMoneyToCents(adjustAmount);
+    const reason = adjustReason.trim();
+    if (cents === null || cents <= 0) {
+      setAdjustError("Ingresá un monto mayor a cero.");
+      return;
+    }
+    if (reason === "") {
+      setAdjustError("Escribí el motivo del ajuste.");
+      return;
+    }
+    adjust.mutate({ direction: adjustDirection, amountCents: cents, reason });
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -180,6 +219,15 @@ export function CashPanel() {
           <BreakdownLine label="Ventas en efectivo" value={signed(current.data.cashSalesCents, "+")} tone="in" />
           <BreakdownLine label="Cobros de deuda en efectivo" value={signed(current.data.cashPaymentsCents, "+")} tone="in" />
           <BreakdownLine label="Egresos (compras)" value={signed(current.data.expensesCents, "−")} tone="out" />
+          <BreakdownLine
+            label="Ajustes"
+            value={
+              current.data.adjustmentsCents < 0
+                ? signed(current.data.adjustmentsCents, "−")
+                : signed(current.data.adjustmentsCents, "+")
+            }
+            tone={current.data.adjustmentsCents < 0 ? "out" : "in"}
+          />
         </ul>
       )}
 
@@ -222,6 +270,64 @@ export function CashPanel() {
           Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}.
           Diferencia {formatMoney(closed.differenceCents ?? 0)}.
         </p>
+      )}
+
+      {session && (
+        <form
+          onSubmit={submitAdjustment}
+          noValidate
+          aria-label="Registrar ajuste"
+          className="flex flex-col gap-3 rounded-xl bg-surface-container p-4"
+        >
+          <h3 className="text-label-lg text-on-surface">Ajuste de caja</h3>
+          <div role="radiogroup" aria-label="Tipo de ajuste" className="flex gap-2">
+            {(["in", "out"] as const).map((direction) => {
+              const checked = adjustDirection === direction;
+              return (
+                <button
+                  key={direction}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() => setAdjustDirection(direction)}
+                  className={`${SEGMENT} ${
+                    checked ? "bg-primary-container text-on-primary-container" : "bg-surface-container-lowest text-on-surface"
+                  }`}
+                >
+                  {direction === "in" ? "Ingreso" : "Egreso"}
+                </button>
+              );
+            })}
+          </div>
+          <label className="flex flex-col gap-1.5 text-label-lg text-on-surface">
+            Monto
+            <input
+              inputMode="decimal"
+              value={adjustAmount}
+              onChange={(e) => setAdjustAmount(e.target.value)}
+              placeholder="0,00"
+              className={FIELD}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-label-lg text-on-surface">
+            Motivo
+            <input
+              maxLength={120}
+              value={adjustReason}
+              onChange={(e) => setAdjustReason(e.target.value)}
+              placeholder="Ej. Cambio para el cajón"
+              className={FIELD}
+            />
+          </label>
+          {adjustError && (
+            <p role="alert" className="text-body-sm text-error">
+              {adjustError}
+            </p>
+          )}
+          <button type="submit" disabled={adjust.isPending} className={QUIET_BUTTON}>
+            {adjust.isPending ? "Registrando..." : "Registrar ajuste"}
+          </button>
+        </form>
       )}
 
       {!current.isPending && !current.isError && (

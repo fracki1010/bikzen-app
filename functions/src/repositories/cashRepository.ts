@@ -1,4 +1,4 @@
-import type { DocumentData, Firestore } from "firebase-admin/firestore";
+import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 
 export interface CashSession {
@@ -12,14 +12,16 @@ export interface CashSession {
   differenceCents: number | null;
 }
 
-// Cash that should be in the drawer: opening + cash sales + cash customer payments − expenses paid from it.
+// Cash that should be in the drawer: opening + cash sales + cash customer payments − expenses paid from it
+// + the net of manual adjustments (ingresos menos egresos de ajuste).
 export function expectedCashCents(
   openingCents: number,
   cashSalesCents: number,
   cashPaymentsCents: number,
   expensesCents: number,
+  adjustmentsNetCents: number,
 ): number {
-  return openingCents + cashSalesCents + cashPaymentsCents - expensesCents;
+  return openingCents + cashSalesCents + cashPaymentsCents - expensesCents + adjustmentsNetCents;
 }
 
 // Only one cash session may be open per company. Checked inside the transaction so two
@@ -76,6 +78,19 @@ async function cashExpensesFor(db: Firestore, tenantId: string, sessionId: strin
   return snap.docs.reduce((sum, doc) => sum + (doc.data().amountCents as number), 0);
 }
 
+// Manual adjustments of a session, signed: "in" adds to the drawer, "out" takes from it.
+async function cashAdjustmentsNetFor(db: Firestore, tenantId: string, sessionId: string, tx?: FirebaseTx): Promise<number> {
+  const query = db
+    .collection(`tenants/${tenantId}/cashMovements`)
+    .where("cashSessionId", "==", sessionId)
+    .where("type", "==", "adjustment");
+  const snap = tx ? await tx.get(query) : await query.get();
+  return snap.docs.reduce((sum, doc) => {
+    const cents = doc.data().amountCents as number;
+    return sum + (doc.data().direction === "in" ? cents : -cents);
+  }, 0);
+}
+
 // The open session id, or null. Used inside purchase transactions, where a missing session is not an error.
 export async function findOpenCashSessionId(tx: FirebaseTx, db: Firestore, tenantId: string): Promise<string | null> {
   const open = await tx.get(db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1));
@@ -90,6 +105,7 @@ export async function currentCashSession(
   cashSalesCents: number;
   cashPaymentsCents: number;
   expensesCents: number;
+  adjustmentsCents: number;
   expectedCents: number;
 } | null> {
   const open = await db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1).get();
@@ -100,12 +116,20 @@ export async function currentCashSession(
   const cashSalesCents = await cashSalesFor(db, tenantId, doc.id);
   const cashPaymentsCents = await cashPaymentsFor(db, tenantId, doc.id);
   const expensesCents = await cashExpensesFor(db, tenantId, doc.id);
+  const adjustmentsCents = await cashAdjustmentsNetFor(db, tenantId, doc.id);
   return {
     session: toSession(doc.id, data),
     cashSalesCents,
     cashPaymentsCents,
     expensesCents,
-    expectedCents: expectedCashCents(data.openingCents as number, cashSalesCents, cashPaymentsCents, expensesCents),
+    adjustmentsCents,
+    expectedCents: expectedCashCents(
+      data.openingCents as number,
+      cashSalesCents,
+      cashPaymentsCents,
+      expensesCents,
+      adjustmentsCents,
+    ),
   };
 }
 
@@ -121,7 +145,14 @@ export async function closeCashSession(db: Firestore, tenantId: string, countedC
     const cashSalesCents = await cashSalesFor(db, tenantId, doc.id, tx);
     const cashPaymentsCents = await cashPaymentsFor(db, tenantId, doc.id, tx);
     const expensesCents = await cashExpensesFor(db, tenantId, doc.id, tx);
-    const expectedCents = expectedCashCents(data.openingCents as number, cashSalesCents, cashPaymentsCents, expensesCents);
+    const adjustmentsCents = await cashAdjustmentsNetFor(db, tenantId, doc.id, tx);
+    const expectedCents = expectedCashCents(
+      data.openingCents as number,
+      cashSalesCents,
+      cashPaymentsCents,
+      expensesCents,
+      adjustmentsCents,
+    );
     const closedAt = new Date().toISOString();
     const patch = {
       status: "closed" as const,
@@ -189,16 +220,58 @@ export async function assignPendingExpense(db: Firestore, tenantId: string, expe
   });
 }
 
-const MAX_SESSIONS = 60;
+export interface CashSessionFilter {
+  status?: "open" | "closed";
+  // ISO instants (UTC), inclusive. The route converts the calendar dates in Argentina time.
+  fromIso?: string;
+  toIso?: string;
+  // openedAt of the last session of the previous page.
+  cursor?: string;
+  limit: number;
+}
 
-// Newest sessions first, bounded so the list stays cheap.
-export async function listCashSessions(db: Firestore, tenantId: string): Promise<CashSession[]> {
-  const snap = await db
-    .collection(`tenants/${tenantId}/cashSessions`)
-    .orderBy("openedAt", "desc")
-    .limit(MAX_SESSIONS)
-    .get();
-  return snap.docs.map((doc) => toSession(doc.id, doc.data()));
+// Newest sessions first, one page at a time. Ask for limit + 1 to know whether another page exists.
+export async function listCashSessions(
+  db: Firestore,
+  tenantId: string,
+  filter: CashSessionFilter,
+): Promise<{ items: CashSession[]; nextCursor: string | null }> {
+  let query: Query = db.collection(`tenants/${tenantId}/cashSessions`);
+  if (filter.status) query = query.where("status", "==", filter.status);
+  if (filter.fromIso) query = query.where("openedAt", ">=", filter.fromIso);
+  if (filter.toIso) query = query.where("openedAt", "<=", filter.toIso);
+  query = query.orderBy("openedAt", "desc");
+  if (filter.cursor) query = query.startAfter(filter.cursor);
+
+  const snap = await query.limit(filter.limit + 1).get();
+  const docs = snap.docs.slice(0, filter.limit);
+  const items = docs.map((doc) => toSession(doc.id, doc.data()));
+  const last = items[items.length - 1];
+  const hasMore = snap.docs.length > filter.limit;
+  return { items, nextCursor: hasMore && last ? last.openedAt : null };
+}
+
+// Manual movement of the drawer, admin only, in the open session. The reason is kept with the movement.
+export async function recordCashAdjustment(
+  db: Firestore,
+  tenantId: string,
+  input: { direction: "in" | "out"; amountCents: number; reason: string },
+): Promise<string> {
+  const ref = db.collection(`tenants/${tenantId}/cashMovements`).doc();
+  await db.runTransaction(async (tx) => {
+    const sessionId = await requireOpenCashSession(tx, db, tenantId);
+    tx.set(ref, {
+      type: "adjustment",
+      direction: input.direction,
+      amountCents: input.amountCents,
+      reason: input.reason,
+      cashSessionId: sessionId,
+      status: "assigned",
+      createdAt: new Date().toISOString(),
+      tenantId,
+    });
+  });
+  return ref.id;
 }
 
 const byCreatedAt = (a: { createdAt: string }, b: { createdAt: string }) => a.createdAt.localeCompare(b.createdAt);
@@ -210,7 +283,7 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
   if (!sessionSnap.exists) throw new ApiError(404, "NOT_FOUND", "Cash session not found");
   const forSession = (collection: string) =>
     db.collection(`tenants/${tenantId}/${collection}`).where("cashSessionId", "==", sessionId).get();
-  const [salesSnap, expensesSnap, paymentsSnap] = await Promise.all([
+  const [salesSnap, expensesSnap, paymentsSnap, adjustmentsSnap] = await Promise.all([
     forSession("sales"),
     db
       .collection(`tenants/${tenantId}/cashMovements`)
@@ -218,7 +291,21 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
       .where("type", "==", "expense")
       .get(),
     forSession("customerPayments"),
+    db
+      .collection(`tenants/${tenantId}/cashMovements`)
+      .where("cashSessionId", "==", sessionId)
+      .where("type", "==", "adjustment")
+      .get(),
   ]);
+  const adjustments = adjustmentsSnap.docs
+    .map((doc) => ({
+      id: doc.id,
+      direction: doc.data().direction as "in" | "out",
+      amountCents: doc.data().amountCents as number,
+      reason: doc.data().reason as string,
+      createdAt: doc.data().createdAt as string,
+    }))
+    .sort(byCreatedAt);
 
   const sales = salesSnap.docs
     .map((doc) => ({
@@ -249,5 +336,12 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
     }))
     .sort(byCreatedAt);
 
-  return { session: toSession(sessionSnap.id, sessionSnap.data() ?? {}), salesByMethod, sales, expenses, customerPayments };
+  return {
+    session: toSession(sessionSnap.id, sessionSnap.data() ?? {}),
+    salesByMethod,
+    sales,
+    expenses,
+    customerPayments,
+    adjustments,
+  };
 }

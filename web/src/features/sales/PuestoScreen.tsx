@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { roundQuantity } from "@bikzen/shared";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
@@ -73,6 +74,13 @@ export function PuestoScreen() {
       return list.filter((s) => s.salePriceCents !== null);
     },
   });
+
+  // Nothing is charged without an open cash session: the API refuses it, and the counter says so first.
+  const cash = useQuery({
+    queryKey: ["cashCurrent"],
+    queryFn: () => apiJson<{ session: { id: string } } | null>("/api/cash/current"),
+  });
+  const cashClosed = cash.isSuccess && cash.data === null;
 
   const byId = useMemo(() => new Map((supplies.data ?? []).map((s) => [s.id, s])), [supplies.data]);
 
@@ -155,7 +163,7 @@ export function PuestoScreen() {
     });
   }
 
-  const chargeDisabled = lines.length === 0 || sell.isPending || (payment === "account" && !customer);
+  const chargeDisabled = cashClosed || lines.length === 0 || sell.isPending || (payment === "account" && !customer);
 
   return (
     <div className="mx-auto min-h-dvh max-w-md px-4 pt-5 pb-32">
@@ -346,6 +354,11 @@ export function PuestoScreen() {
               );
             })}
           </div>
+          {cashClosed && (
+            <p role="alert" className="rounded-xl bg-error-container p-3 text-body-sm text-on-error-container">
+              La caja está cerrada. <Link to="/caja" className="font-semibold underline">Abrila en Caja</Link> para cobrar.
+            </p>
+          )}
           {payment === "account" && !customer && (
             <p className="text-body-sm text-on-surface-variant">Elegí un cliente para cobrar a cuenta.</p>
           )}
