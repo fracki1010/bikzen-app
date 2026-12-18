@@ -98,6 +98,7 @@ type StoredJob = {
   detail?: string | null;
   lines: { name: string; salePriceCents: number }[];
   totalSaleCents: number;
+  chargedSaleId?: string | null;
 };
 
 // Staff view of a job: names and sale prices only. Costs never leave through this shape.
@@ -110,6 +111,7 @@ function toStaffJob(id: string, data: StoredJob) {
     detail: data.detail ?? null,
     lines: data.lines.map(({ name, salePriceCents }) => ({ name, salePriceCents })),
     totalSaleCents: data.totalSaleCents,
+    chargedSaleId: data.chargedSaleId ?? null,
   };
 }
 

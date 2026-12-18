@@ -102,3 +102,53 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
 
   return { id: saleRef.id, totalCents };
 }
+
+export const JOB_CHARGE_METHODS = ["cash", "transfer", "mercadopago", "account"] as const;
+export type JobChargeMethod = (typeof JOB_CHARGE_METHODS)[number];
+
+// Charges a whole job at its total, once. It is stored as a sale with no lines (the stock went down when the job
+// was registered), so cash, payment-method totals and customer balances count it like any other sale.
+// "account" adds the total to the bike owner's balance.
+export async function chargeJob(
+  db: Firestore,
+  tenantId: string,
+  jobId: string,
+  paymentMethod: JobChargeMethod,
+): Promise<{ id: string; totalCents: number }> {
+  const jobRef = db.doc(`tenants/${tenantId}/jobs/${jobId}`);
+  const saleRef = db.collection(`tenants/${tenantId}/sales`).doc();
+  const createdAt = new Date().toISOString();
+
+  const totalCents = await db.runTransaction(async (tx) => {
+    const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
+    const job = await tx.get(jobRef);
+    if (!job.exists) throw new ApiError(404, "NOT_FOUND", "Job not found");
+    if (job.data()?.chargedSaleId) throw new ApiError(409, "DUPLICATE", "This job is already charged");
+
+    const bike = await tx.get(db.doc(`tenants/${tenantId}/bikes/${job.data()?.bikeId as string}`));
+    const customerId = (bike.data()?.customerId as string | undefined) ?? null;
+    if (paymentMethod === "account") {
+      const customer = customerId ? await tx.get(db.doc(`tenants/${tenantId}/customers/${customerId}`)) : null;
+      if (!customer?.exists || customer.data()?.active !== true) {
+        throw new ApiError(404, "NOT_FOUND", "Customer not found");
+      }
+    }
+
+    const total = job.data()?.totalSaleCents as number;
+    tx.set(saleRef, {
+      paymentMethod,
+      lines: [],
+      jobId,
+      customerId: paymentMethod === "account" ? customerId : null,
+      totalCents: total,
+      cashSessionId,
+      createdAt,
+      tenantId,
+    });
+    tx.update(jobRef, { chargedSaleId: saleRef.id });
+    return total;
+  });
+
+  return { id: saleRef.id, totalCents };
+}
+

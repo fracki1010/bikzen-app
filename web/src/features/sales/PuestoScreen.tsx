@@ -8,6 +8,7 @@ import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
+import { JobChargePanel } from "./JobChargePanel";
 
 interface SupplyForSale {
   id: string;
@@ -66,6 +67,7 @@ export function PuestoScreen() {
   const [customer, setCustomer] = useState<PickerCustomer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ totalCents: number } | null>(null);
+  const [mode, setMode] = useState<"sale" | "job">("sale");
 
   const supplies = useQuery({
     queryKey: ["supplies"],
@@ -165,10 +167,47 @@ export function PuestoScreen() {
 
   const chargeDisabled = cashClosed || lines.length === 0 || sell.isPending || (payment === "account" && !customer);
 
+  // Sales of supplies and charges of jobs share the counter; the switch chooses which one is on screen.
+  const switcher = (
+    <div role="group" aria-label="Tipo de cobro" className="grid grid-cols-2 gap-2">
+      {(
+        [
+          { value: "sale", label: "Venta de insumos" },
+          { value: "job", label: "Trabajos" },
+        ] as const
+      ).map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={mode === option.value}
+          onClick={() => setMode(option.value)}
+          className={`min-h-11 rounded-xl px-3 text-label-lg font-semibold transition-colors ${
+            mode === option.value ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === "job") {
+    return (
+      <div className="mx-auto min-h-dvh max-w-md px-4 pt-5 pb-32">
+        <div className="flex flex-col gap-5">
+          <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Puesto de ventas</h1>
+          {switcher}
+          <JobChargePanel />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto min-h-dvh max-w-md px-4 pt-5 pb-32">
       <div className="flex flex-col gap-5">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Puesto de ventas</h1>
+        {switcher}
 
         {supplies.isPending && <LoadingState />}
         {supplies.isError && (

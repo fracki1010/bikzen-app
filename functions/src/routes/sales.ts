@@ -1,7 +1,15 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { isQuantity, roundQuantity } from "@bikzen/shared";
-import { recordSale, PAYMENT_METHODS, type PaymentMethod, type SaleInput } from "../repositories/salesRepository.js";
+import {
+  chargeJob,
+  JOB_CHARGE_METHODS,
+  recordSale,
+  PAYMENT_METHODS,
+  type JobChargeMethod,
+  type PaymentMethod,
+  type SaleInput,
+} from "../repositories/salesRepository.js";
 import { invalid, parseText } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
@@ -33,6 +41,15 @@ function parseSale(body: Record<string, unknown>): SaleInput {
 // Admin only: staff never handles stock or money at the counter.
 export function salesRoutes(db: Firestore): Router {
   const router = Router();
+
+  // Charges a registered job at its total. Admin only, like counter sales.
+  router.post("/jobs/:id/charge", requireAdmin, async (req, res) => {
+    const method = (req.body ?? {}).paymentMethod;
+    if (!JOB_CHARGE_METHODS.includes(method as JobChargeMethod)) {
+      invalid(`paymentMethod must be one of: ${JOB_CHARGE_METHODS.join(", ")}`);
+    }
+    res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), method as JobChargeMethod));
+  });
 
   router.post("/sales", requireAdmin, async (req, res) => {
     const sale = await recordSale(db, res.locals.user.tenantId, parseSale(req.body ?? {}));
