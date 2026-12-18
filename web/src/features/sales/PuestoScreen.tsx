@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { roundQuantity } from "@bikzen/shared";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
@@ -30,6 +31,29 @@ const SEARCH_LIMIT = 20;
 const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30";
 const ICON_BUTTON =
   "flex size-10 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-surface-container-high active:scale-95 disabled:opacity-40";
+
+// Fixed above the bottom navigation on phones: the cart total is visible while searching.
+function CartTotalBar({ count, totalCents }: { count: number; totalCents: number }) {
+  return (
+    <div
+      aria-label="Total del carrito"
+      role="region"
+      className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest/95 px-4 py-3 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md lg:hidden"
+    >
+      <div className="flex min-w-0 flex-col">
+        <span className="text-label-md text-on-surface-variant">{count === 1 ? "1 producto" : `${count} productos`}</span>
+        <span className="text-headline-sm font-bold text-on-surface">{formatMoney(totalCents)}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => document.getElementById("cobro")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        className="min-h-11 shrink-0 rounded-xl bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95"
+      >
+        Ir a cobrar
+      </button>
+    </div>
+  );
+}
 
 // Admin-only counter: search a supply, add it to the sale, set the quantity, pick the customer, charge.
 // The backend checks stock and writes the sale.
@@ -348,27 +372,12 @@ export function PuestoScreen() {
         </section>
       </div>
 
-      {cartLines.length > 0 && (
-        <div
-          aria-label="Total del carrito"
-          role="region"
-          className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest/95 px-4 py-3 shadow-float ring-1 ring-outline-variant/30 backdrop-blur-md lg:hidden"
-        >
-          <div className="flex min-w-0 flex-col">
-            <span className="text-label-md text-on-surface-variant">
-              {lines.length === 1 ? "1 producto" : `${lines.length} productos`}
-            </span>
-            <span className="text-headline-sm font-bold text-on-surface">{formatMoney(totalCents)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => document.getElementById("cobro")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="min-h-11 shrink-0 rounded-xl bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95"
-          >
-            Ir a cobrar
-          </button>
-        </div>
-      )}
+      {/* Portal: the page wrapper has a transform (enter animation), which would make "fixed" relative to it. */}
+      {cartLines.length > 0 &&
+        createPortal(
+          <CartTotalBar count={lines.length} totalCents={totalCents} />,
+          document.body,
+        )}
     </div>
   );
 }
