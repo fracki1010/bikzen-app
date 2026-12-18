@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { BikeDetail } from "./BikeDetail";
+import { todayArg } from "../../lib/dateRanges";
 
 const bike = {
   id: "b1",
@@ -82,5 +83,33 @@ describe("bike detail", () => {
     renderBike();
     const register = await screen.findByRole("link", { name: "Registrar trabajo" });
     expect(register.getAttribute("href")).toBe("/bikes/b1/jobs/new");
+  });
+
+  it("filters the history with quick periods and shows the range inputs only for Rango", async () => {
+    const today = todayArg();
+    const oldJob = { ...jobs[0], id: "old", date: "2020-01-15" };
+    const todayJob = { ...jobs[0], id: "today", date: today, lines: [{ name: "Frenos", salePriceCents: 1000 }] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/bikes/b1") return json(bike);
+        if (url === "/api/bikes/b1/jobs") return json([oldJob, todayJob]);
+        return json([]);
+      }),
+    );
+
+    renderBike();
+    const history = await screen.findByRole("list", { name: "Historial de trabajos" });
+    expect(within(history).getAllByRole("link")).toHaveLength(2);
+    expect(screen.queryByLabelText("Desde")).toBeNull();
+
+    const period = screen.getByRole("group", { name: "Período" });
+    fireEvent.click(within(period).getByRole("button", { name: "Hoy" }));
+    expect(within(history).getAllByRole("link")).toHaveLength(1);
+    expect(within(history).getByText("Frenos")).toBeTruthy();
+
+    fireEvent.click(within(period).getByRole("button", { name: "Rango" }));
+    expect(screen.getByLabelText("Desde")).toBeTruthy();
+    expect(screen.getByLabelText("Hasta")).toBeTruthy();
   });
 });

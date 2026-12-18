@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiJson } from "../../lib/api";
 import { formatDate } from "../../lib/format";
+import { lastOfPreviousMonth, firstOfMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatMoney } from "../catalog/money";
 import { CashPanel } from "./CashPanel";
 import { CashStatusPill, DifferenceChip } from "./cashUi";
@@ -56,25 +57,6 @@ const DATE_INPUT =
   "h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 const STATUS_LABELS: Record<StatusFilter, string> = { all: "Todas", open: "Abiertas", closed: "Cerradas" };
-
-// Calendar dates (YYYY-MM-DD) in Argentina time, where the cash sessions are opened.
-const ARG_TIME_ZONE = "America/Argentina/Buenos_Aires";
-function todayArg(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ARG_TIME_ZONE }).format(new Date());
-}
-function shiftDays(ymd: string, days: number): string {
-  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-function firstOfMonth(ymd: string): string {
-  return `${ymd.slice(0, 7)}-01`;
-}
-function lastOfPreviousMonth(ymd: string): string {
-  return shiftDays(firstOfMonth(ymd), -1);
-}
-function previousMonthStart(ymd: string): string {
-  return firstOfMonth(lastOfPreviousMonth(ymd));
-}
 
 interface DatePreset {
   label: string;

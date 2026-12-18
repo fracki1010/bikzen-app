@@ -6,6 +6,8 @@ import { apiFetch } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
 import { formatDate } from "../../lib/format";
 import { BikeSharePanel } from "./BikeSharePanel";
+import { ChipFilter, type ChipOption } from "../../components/ChipFilter";
+import { firstOfMonth, lastOfPreviousMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 
 interface BikeDetailData {
   id: string;
@@ -26,6 +28,25 @@ interface Job {
 
 const FIELD =
   "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+type PeriodKey = "all" | "today" | "month" | "previousMonth" | "last90" | "custom";
+
+// Date ranges are inclusive, in Argentina time. "all" and "custom" have no fixed range.
+const PERIOD_RANGES: Partial<Record<PeriodKey, () => { from: string; to: string }>> = {
+  today: () => ({ from: todayArg(), to: todayArg() }),
+  month: () => ({ from: firstOfMonth(todayArg()), to: todayArg() }),
+  previousMonth: () => ({ from: previousMonthStart(todayArg()), to: lastOfPreviousMonth(todayArg()) }),
+  last90: () => ({ from: shiftDays(todayArg(), -90), to: todayArg() }),
+};
+
+const PERIOD_OPTIONS: ChipOption<PeriodKey>[] = [
+  { value: "all", label: "Todas" },
+  { value: "today", label: "Hoy" },
+  { value: "month", label: "Este mes" },
+  { value: "previousMonth", label: "Mes pasado" },
+  { value: "last90", label: "Últimos 90 días" },
+  { value: "custom", label: "Rango" },
+];
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
@@ -48,8 +69,19 @@ export function BikeDetail() {
   });
 
   const [service, setService] = useState("");
+  const [period, setPeriod] = useState<PeriodKey>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+
+  // Quick chips fill the range; "Rango" keeps the last range so the dates can be edited from it.
+  function choosePeriod(next: PeriodKey) {
+    setPeriod(next);
+    const range = PERIOD_RANGES[next]?.();
+    if (range) {
+      setFrom(range.from);
+      setTo(range.to);
+    }
+  }
   const visibleJobs = useMemo(() => {
     const term = service.trim().toLowerCase();
     return (jobs.data ?? []).filter(
@@ -153,18 +185,25 @@ export function BikeDetail() {
                   className={FIELD}
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="filtro-desde" className="text-label-lg text-on-surface-variant">
-                  Desde
-                </label>
-                <input id="filtro-desde" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={FIELD} />
+              <div className="col-span-2">
+                <ChipFilter label="Período" options={PERIOD_OPTIONS} value={period} onChange={choosePeriod} />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="filtro-hasta" className="text-label-lg text-on-surface-variant">
-                  Hasta
-                </label>
-                <input id="filtro-hasta" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={FIELD} />
-              </div>
+              {period === "custom" && (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="filtro-desde" className="text-label-lg text-on-surface-variant">
+                      Desde
+                    </label>
+                    <input id="filtro-desde" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={FIELD} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="filtro-hasta" className="text-label-lg text-on-surface-variant">
+                      Hasta
+                    </label>
+                    <input id="filtro-hasta" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={FIELD} />
+                  </div>
+                </>
+              )}
             </div>
           )}
           {jobs.data && jobs.data.length > 0 && visibleJobs.length === 0 && (
