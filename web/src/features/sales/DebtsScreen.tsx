@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { LoadingState } from "../../components/LoadingState";
+import { Drawer } from "../../components/Drawer";
 
 interface DebtorRow {
   id: string;
@@ -19,7 +20,7 @@ const METHOD_LABELS: Record<DebtMethod, string> = {
   mercadopago: "Mercado Pago",
 };
 
-// Customers who owe money on their account. Each row opens a compact card to register a payment.
+// Customers who owe money on their account. "Cobrar" opens a drawer to register the payment.
 export function DebtsScreen() {
   const queryClient = useQueryClient();
   const debtors = useQuery({
@@ -35,6 +36,8 @@ export function DebtsScreen() {
   const cashClosed = cash.isSuccess && cash.data === null;
 
   const [openId, setOpenId] = useState<string | null>(null);
+  const closeDrawer = useCallback(() => setOpenId(null), []);
+  const selected = debtors.data?.find((customer) => customer.id === openId) ?? null;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [methods, setMethods] = useState<Record<string, DebtMethod>>({});
   const [error, setError] = useState<string | null>(null);
@@ -89,15 +92,8 @@ export function DebtsScreen() {
 
       <div className="space-y-3" id="debts-list">
         {debtors.data?.map((customer) => {
-          const open = openId === customer.id;
-          const method = methods[customer.id] ?? "cash";
           return (
-            <div
-              key={customer.id}
-              className={`bg-surface-container-lowest rounded-lg p-4 outline outline-1 ${
-                open ? "outline-primary/30" : "outline-outline-variant/40"
-              }`}
-            >
+            <div key={customer.id} className="bg-surface-container-lowest rounded-lg p-4 outline outline-1 outline-outline-variant/40">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-body-lg text-body-lg font-semibold text-on-surface truncate">{customer.name}</p>
@@ -106,73 +102,73 @@ export function DebtsScreen() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setOpenId(open ? null : customer.id)}
-                  className={
-                    open
-                      ? "shrink-0 min-h-[44px] px-4 rounded-lg bg-surface-container-high text-on-surface font-label-lg text-label-lg active:scale-95 transition-transform duration-150"
-                      : "shrink-0 min-h-[44px] px-4 rounded-lg bg-secondary-container text-on-secondary-container font-label-lg text-label-lg hover:bg-surface-container-high active:scale-95 transition-transform duration-150"
-                  }
+                  onClick={() => setOpenId(customer.id)}
+                  className="shrink-0 min-h-[44px] px-4 rounded-lg bg-primary-container text-on-primary-container font-label-lg text-label-lg active:scale-95 transition-transform duration-150"
                 >
-                  {open ? "Cerrar" : "Cobrar"}
+                  Cobrar
                 </button>
               </div>
 
-              {open && (
-                <div className="mt-4 pt-4 bg-surface-container-low -mx-4 -mb-4 px-4 pb-4 rounded-b-lg">
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor={`monto-${customer.id}`}>
-                        Monto
-                      </label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-md text-body-md text-on-surface-variant">$</span>
-                        <input
-                          id={`monto-${customer.id}`}
-                          inputMode="decimal"
-                          placeholder="0,00"
-                          value={amounts[customer.id] ?? ""}
-                          onChange={(e) => setAmounts((current) => ({ ...current, [customer.id]: e.target.value }))}
-                          className="w-full min-h-[44px] pl-7 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor={`forma-${customer.id}`}>
-                        Forma de pago
-                      </label>
-                      <select
-                        id={`forma-${customer.id}`}
-                        value={method}
-                        onChange={(e) => setMethods((current) => ({ ...current, [customer.id]: e.target.value as DebtMethod }))}
-                        className="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                      >
-                        {(Object.keys(METHOD_LABELS) as DebtMethod[]).map((m) => (
-                          <option key={m} value={m}>
-                            {METHOD_LABELS[m]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {cashClosed && (
-                      <p role="alert" className="text-body-sm text-error">
-                        La caja está cerrada. Abrila en Caja para registrar cobros.
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      disabled={pay.isPending || cashClosed}
-                      onClick={() => pay.mutate(customer)}
-                      className="w-full min-h-[44px] rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg active:scale-95 transition-transform duration-150 disabled:opacity-50"
-                    >
-                      Registrar pago
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+
+      <Drawer open={selected !== null} title={selected ? `Cobrar a ${selected.name}` : ""} onClose={closeDrawer}>
+        {selected && (
+          <div className="space-y-3">
+            <p className="font-body-md text-body-md text-on-surface-variant">
+              Saldo pendiente: <span className="font-semibold text-on-surface">{formatMoney(selected.balanceCents)}</span>
+            </p>
+            <div>
+              <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-amount">
+                Monto
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-md text-body-md text-on-surface-variant">$</span>
+                <input
+                  id="debt-amount"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={amounts[selected.id] ?? ""}
+                  onChange={(e) => setAmounts((current) => ({ ...current, [selected.id]: e.target.value }))}
+                  className="w-full min-h-[44px] pl-7 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-method">
+                Forma de pago
+              </label>
+              <select
+                id="debt-method"
+                value={methods[selected.id] ?? "cash"}
+                onChange={(e) => setMethods((current) => ({ ...current, [selected.id]: e.target.value as DebtMethod }))}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                {(Object.keys(METHOD_LABELS) as DebtMethod[]).map((m) => (
+                  <option key={m} value={m}>
+                    {METHOD_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {cashClosed && (
+              <p role="alert" className="text-body-sm text-error">
+                La caja está cerrada. Abrila en Caja para registrar cobros.
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={pay.isPending || cashClosed}
+              onClick={() => pay.mutate(selected)}
+              className="w-full min-h-[44px] rounded-lg bg-primary-container text-on-primary-container font-label-lg text-label-lg active:scale-95 transition-transform duration-150 disabled:opacity-50"
+            >
+              Registrar pago
+            </button>
+          </div>
+        )}
+      </Drawer>
 
       <p className="mt-6 text-center font-body-sm text-body-sm text-on-surface-variant">
         Los pagos registrados se descuentan automáticamente del saldo pendiente.

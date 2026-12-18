@@ -57,6 +57,38 @@ const DATE_INPUT =
 
 const STATUS_LABELS: Record<StatusFilter, string> = { all: "Todas", open: "Abiertas", closed: "Cerradas" };
 
+// Calendar dates (YYYY-MM-DD) in Argentina time, where the cash sessions are opened.
+const ARG_TIME_ZONE = "America/Argentina/Buenos_Aires";
+function todayArg(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ARG_TIME_ZONE }).format(new Date());
+}
+function shiftDays(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+function firstOfMonth(ymd: string): string {
+  return `${ymd.slice(0, 7)}-01`;
+}
+function lastOfPreviousMonth(ymd: string): string {
+  return shiftDays(firstOfMonth(ymd), -1);
+}
+function previousMonthStart(ymd: string): string {
+  return firstOfMonth(lastOfPreviousMonth(ymd));
+}
+
+interface DatePreset {
+  label: string;
+  range: () => { from: string; to: string };
+}
+
+const DATE_PRESETS: DatePreset[] = [
+  { label: "Hoy", range: () => ({ from: todayArg(), to: todayArg() }) },
+  { label: "Ayer", range: () => ({ from: shiftDays(todayArg(), -1), to: shiftDays(todayArg(), -1) }) },
+  { label: "Este mes", range: () => ({ from: firstOfMonth(todayArg()), to: todayArg() }) },
+  { label: "Mes pasado", range: () => ({ from: previousMonthStart(todayArg()), to: lastOfPreviousMonth(todayArg()) }) },
+  { label: "Últimos 90 días", range: () => ({ from: shiftDays(todayArg(), -90), to: todayArg() }) },
+];
+
 // Query string for one page. Empty filters are left out, so the bare endpoint is requested by default.
 function sessionsUrl(status: StatusFilter, from: string, to: string, cursor?: string): string {
   const params = new URLSearchParams();
@@ -72,6 +104,7 @@ export function CajaScreen() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [presetLabel, setPresetLabel] = useState<string | null>(null);
 
   const sessions = useInfiniteQuery({
     queryKey: ["cashSessions", status, from, to],
@@ -95,6 +128,7 @@ export function CajaScreen() {
                 setStatus("all");
                 setFrom("");
                 setTo("");
+                setPresetLabel(null);
               }}
               className="min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
             >
@@ -122,14 +156,39 @@ export function CajaScreen() {
           })}
         </div>
 
+        <div role="group" aria-label="Rangos rápidos" className="flex flex-wrap gap-2">
+          {DATE_PRESETS.map((preset) => {
+            const selected = presetLabel === preset.label;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => {
+                  const range = preset.range();
+                  setFrom(range.from);
+                  setTo(range.to);
+                  setPresetLabel(preset.label);
+                }}
+                className={`${FILTER_CHIP} ${
+                  selected ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-label-md text-on-surface-variant">Rango personalizado</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
             Desde
-            <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={DATE_INPUT} />
+            <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPresetLabel(null); }} className={DATE_INPUT} />
           </label>
           <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
             Hasta
-            <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={DATE_INPUT} />
+            <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPresetLabel(null); }} className={DATE_INPUT} />
           </label>
         </div>
 

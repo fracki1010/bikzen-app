@@ -142,13 +142,44 @@ describe("Caja", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     renderAt("/caja");
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar ajuste" }));
     const form = await screen.findByRole("form", { name: "Registrar ajuste" });
     fireEvent.click(within(form).getByRole("radio", { name: "Egreso" }));
     fireEvent.change(within(form).getByLabelText("Monto"), { target: { value: "15" } });
-    fireEvent.change(within(form).getByLabelText("Motivo"), { target: { value: "Propina" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Propina" }));
     fireEvent.click(within(form).getByRole("button", { name: "Registrar ajuste" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/cash/adjustments" && init?.method === "POST")).toBe(true));
     const post = fetchMock.mock.calls.find(([url, init]) => url === "/api/cash/adjustments" && init?.method === "POST");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ direction: "out", amountCents: 1500, reason: "Propina" });
+  });
+
+  it("fills the date range from the quick presets in Argentina time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-03-15T15:00:00Z"));
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(String(url));
+        if (url.includes("/api/cash/sessions")) return json({ items: [], nextCursor: null });
+        return json(null);
+      }),
+    );
+    try {
+      renderAt("/caja");
+      await screen.findByRole("group", { name: "Rangos rápidos" });
+      const range = async (label: string) => {
+        fireEvent.click(screen.getByRole("button", { name: label }));
+        await waitFor(() => expect(urls.at(-1)).toContain("from="));
+        return urls.at(-1) ?? "";
+      };
+      expect(await range("Hoy")).toContain("from=2026-03-15&to=2026-03-15");
+      expect(await range("Ayer")).toContain("from=2026-03-14&to=2026-03-14");
+      expect(await range("Este mes")).toContain("from=2026-03-01&to=2026-03-15");
+      expect(await range("Mes pasado")).toContain("from=2026-02-01&to=2026-02-28");
+      expect(await range("Últimos 90 días")).toContain("from=2025-12-15&to=2026-03-15");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

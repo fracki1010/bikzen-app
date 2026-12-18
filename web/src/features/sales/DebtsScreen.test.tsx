@@ -29,12 +29,12 @@ function renderScreen() {
   );
 }
 
-// Opens the compact "Cobrar" card of one debtor and returns that debtor's row.
+// Opens the "Cobrar" drawer of one debtor and returns the drawer.
 async function openCard(name: string): Promise<HTMLElement> {
   const card = (await screen.findByText(name)).closest("div.bg-surface-container-lowest");
   if (!(card instanceof HTMLElement)) throw new Error(`no row for ${name}`);
   fireEvent.click(within(card).getByRole("button", { name: "Cobrar" }));
-  return card;
+  return screen.findByRole("dialog");
 }
 
 afterEach(() => {
