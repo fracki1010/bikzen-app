@@ -4,6 +4,7 @@ import { apiJson } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
 import { CashPanel } from "./CashPanel";
+import { CashStatusPill, DifferenceChip } from "./cashUi";
 
 interface Session {
   id: string;
@@ -36,8 +37,10 @@ const methodLabel = (m: string) => METHODS[m] ?? m;
 const date = (iso: string) => formatDate(iso.slice(0, 10));
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 
-const CARD = "flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card";
+const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-card";
 const ERR = "text-body-sm text-error";
+const LIST = "flex flex-col divide-y divide-outline-variant/30";
+const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
 
 export function CajaScreen() {
   const sessions = useQuery({
@@ -46,7 +49,7 @@ export function CajaScreen() {
   });
 
   return (
-    <div className="flex flex-col gap-5 px-4 pt-4">
+    <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
       <CashPanel />
       <section aria-label="Sesiones de caja" className={CARD}>
         <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
@@ -57,17 +60,21 @@ export function CajaScreen() {
           </p>
         )}
         {sessions.data?.length === 0 && <p className="text-body-md text-on-surface-variant">Todavía no hay sesiones de caja.</p>}
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3">
           {sessions.data?.map((s) => (
             <li key={s.id}>
               <Link
                 to={`/caja/${s.id}`}
-                className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant/40 px-4 py-3 text-body-md text-on-surface"
+                className="flex flex-col gap-3 rounded-xl bg-surface-container p-4 transition-transform duration-150 active:scale-[0.98]"
               >
-                <span className="font-semibold">{date(s.openedAt)}</span>
-                <span className="text-on-surface-variant">{s.status === "open" ? "Abierta" : "Cerrada"}</span>
-                <span>Inicial {formatMoney(s.openingCents)}</span>
-                {s.status === "closed" && <span>Diferencia {formatMoney(s.differenceCents ?? 0)}</span>}
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-body-lg font-semibold text-on-surface">{date(s.openedAt)}</span>
+                  <CashStatusPill open={s.status === "open"} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-body-md text-on-surface-variant">
+                  <span>Inicial {formatMoney(s.openingCents)}</span>
+                  {s.status === "closed" && <DifferenceChip cents={s.differenceCents ?? 0} />}
+                </div>
               </Link>
             </li>
           ))}
@@ -77,12 +84,14 @@ export function CajaScreen() {
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "error" }) {
   return (
-    <>
-      <dt className="text-on-surface-variant">{label}</dt>
-      <dd className={`text-right text-on-surface ${strong ? "font-semibold" : ""}`}>{value}</dd>
-    </>
+    <div className="flex flex-col gap-1">
+      <span className="text-label-md text-on-surface-variant">{label}</span>
+      <span className={`text-headline-sm font-semibold tabular-nums ${tone === "error" ? "text-error" : "text-on-surface"}`}>
+        {value}
+      </span>
+    </div>
   );
 }
 
@@ -94,9 +103,10 @@ export function CajaDetail() {
   });
   const d = detail.data;
   const s = d?.session;
+  const salesTotal = d ? Object.values(d.salesByMethod).reduce((sum, cents) => sum + cents, 0) : 0;
 
   return (
-    <div className="flex flex-col gap-5 px-4 pt-4">
+    <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
       <Link to="/caja" className="flex min-h-11 w-fit items-center gap-2 rounded-xl px-2 text-on-surface hover:bg-surface-container">
         <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
         <span className="text-headline-sm font-bold tracking-tight">Caja</span>
@@ -112,21 +122,34 @@ export function CajaDetail() {
       {d && s && (
         <>
           <section aria-label="Resumen de la sesión" className={CARD}>
-            <h2 className="text-headline-sm font-semibold text-on-surface">
-              {date(s.openedAt)} · {s.status === "open" ? "Abierta" : "Cerrada"}
-            </h2>
-            <dl className="grid grid-cols-2 gap-2 text-body-md">
-              <Row label="Apertura" value={`${date(s.openedAt)} ${time(s.openedAt)}`} />
-              {s.closedAt && <Row label="Cierre" value={`${date(s.closedAt)} ${time(s.closedAt)}`} />}
-              <Row label="Inicial" value={formatMoney(s.openingCents)} />
-              {s.status === "closed" && (
-                <>
-                  <Row label="Contado" value={formatMoney(s.countedCents ?? 0)} />
-                  <Row label="Esperado" value={formatMoney(s.expectedCents ?? 0)} />
-                  <Row label="Diferencia" value={formatMoney(s.differenceCents ?? 0)} strong />
-                </>
-              )}
-            </dl>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-headline-sm font-semibold text-on-surface">{date(s.openedAt)}</h2>
+              <CashStatusPill open={s.status === "open"} />
+            </div>
+            <p className="text-body-sm text-on-surface-variant">
+              Apertura {time(s.openedAt)}
+              {s.closedAt && ` · Cierre ${time(s.closedAt)}`}
+            </p>
+            {s.status === "closed" ? (
+              <div className="grid grid-cols-3 gap-3 rounded-xl bg-surface-container p-4">
+                <Stat label="Contado" value={formatMoney(s.countedCents ?? 0)} />
+                <Stat label="Esperado" value={formatMoney(s.expectedCents ?? 0)} />
+                <div className="flex flex-col gap-1">
+                  <span className="text-label-md text-on-surface-variant">Diferencia</span>
+                  <span
+                    className={`text-headline-sm font-semibold tabular-nums ${
+                      (s.differenceCents ?? 0) === 0 ? "text-on-surface" : "text-error"
+                    }`}
+                  >
+                    {formatMoney(s.differenceCents ?? 0)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-surface-container p-4">
+                <Stat label="Inicial" value={formatMoney(s.openingCents)} />
+              </div>
+            )}
           </section>
 
           <section aria-label="Ventas por forma de pago" className={CARD}>
@@ -134,24 +157,38 @@ export function CajaDetail() {
             {Object.keys(d.salesByMethod).length === 0 ? (
               <p className="text-body-md text-on-surface-variant">Sin ventas.</p>
             ) : (
-              <dl className="grid grid-cols-2 gap-2 text-body-md">
-                {Object.entries(d.salesByMethod).map(([m, cents]) => (
-                  <Row key={m} label={methodLabel(m)} value={formatMoney(cents)} />
-                ))}
-              </dl>
+              <ul className="flex flex-col gap-3">
+                {Object.entries(d.salesByMethod).map(([m, cents]) => {
+                  const share = salesTotal > 0 ? Math.round((cents / salesTotal) * 100) : 0;
+                  return (
+                    <li key={m} className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+                        <span>{methodLabel(m)}</span>
+                        <span className="font-semibold tabular-nums">{formatMoney(cents)}</span>
+                      </div>
+                      <div
+                        role="presentation"
+                        className="h-2 w-full overflow-hidden rounded-full bg-surface-container-high"
+                      >
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </section>
 
           <section aria-label="Ventas" className={CARD}>
             <h3 className="text-label-lg text-on-surface">Ventas</h3>
             {d.sales.length === 0 && <p className="text-body-md text-on-surface-variant">Sin ventas.</p>}
-            <ul aria-label="Lista de ventas" className="flex flex-col gap-2">
+            <ul aria-label="Lista de ventas" className={LIST}>
               {d.sales.map((x) => (
-                <li key={x.id} className="flex justify-between gap-2 text-body-md text-on-surface">
-                  <span>
+                <li key={x.id} className={ROW}>
+                  <span className="text-on-surface-variant">
                     {time(x.createdAt)} · {methodLabel(x.paymentMethod)}
                   </span>
-                  <span>{formatMoney(x.totalCents)}</span>
+                  <span className="font-semibold tabular-nums">{formatMoney(x.totalCents)}</span>
                 </li>
               ))}
             </ul>
@@ -160,11 +197,11 @@ export function CajaDetail() {
           <section aria-label="Egresos" className={CARD}>
             <h3 className="text-label-lg text-on-surface">Egresos</h3>
             {d.expenses.length === 0 && <p className="text-body-md text-on-surface-variant">Sin egresos.</p>}
-            <ul aria-label="Lista de egresos" className="flex flex-col gap-2">
+            <ul aria-label="Lista de egresos" className={LIST}>
               {d.expenses.map((x) => (
-                <li key={x.id} className="flex justify-between gap-2 text-body-md text-on-surface">
-                  <span>{time(x.createdAt)}</span>
-                  <span>{formatMoney(x.amountCents)}</span>
+                <li key={x.id} className={ROW}>
+                  <span className="text-on-surface-variant">{time(x.createdAt)}</span>
+                  <span className="font-semibold tabular-nums text-error">{formatMoney(x.amountCents)}</span>
                 </li>
               ))}
             </ul>
@@ -173,13 +210,13 @@ export function CajaDetail() {
           <section aria-label="Cobros de deuda" className={CARD}>
             <h3 className="text-label-lg text-on-surface">Cobros de deuda</h3>
             {d.customerPayments.length === 0 && <p className="text-body-md text-on-surface-variant">Sin cobros.</p>}
-            <ul aria-label="Lista de cobros" className="flex flex-col gap-2">
+            <ul aria-label="Lista de cobros" className={LIST}>
               {d.customerPayments.map((x) => (
-                <li key={x.id} className="flex justify-between gap-2 text-body-md text-on-surface">
-                  <span>
+                <li key={x.id} className={ROW}>
+                  <span className="text-on-surface-variant">
                     {time(x.createdAt)} · {methodLabel(x.method)}
                   </span>
-                  <span>{formatMoney(x.amountCents)}</span>
+                  <span className="font-semibold tabular-nums">{formatMoney(x.amountCents)}</span>
                 </li>
               ))}
             </ul>

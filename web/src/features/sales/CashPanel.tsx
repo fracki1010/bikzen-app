@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
+import { CashStatusPill } from "./cashUi";
 
 interface CashSession {
   id: string;
@@ -21,19 +22,48 @@ interface PendingExpense {
 interface CurrentCash {
   session: CashSession;
   cashSalesCents: number;
+  cashPaymentsCents: number;
   expensesCents: number;
   expectedCents: number;
 }
 
 const FIELD =
-  "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+  "h-12 min-h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-headline-sm font-semibold text-on-surface tabular-nums transition-colors placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
-const BUTTON =
-  "min-h-11 w-full rounded-xl px-4 text-label-lg font-semibold transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
+const PRIMARY_BUTTON =
+  "min-h-12 w-full rounded-2xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
+
+const QUIET_BUTTON =
+  "min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
 
 async function failureMessage(response: Response, fallback: string): Promise<never> {
   const body = (await response.json().catch(() => null)) as { message?: string } | null;
   throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? fallback);
+}
+
+// Signed amount for a breakdown line: "+ $ 5.000,00" or "− $ 400,00".
+const signed = (cents: number, sign: "+" | "−") => `${sign} ${formatMoney(Math.abs(cents))}`;
+
+function BreakdownLine({ label, value, tone }: { label: string; value: string; tone: "in" | "out" }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-2.5">
+      <span className="text-body-md text-on-surface-variant">{label}</span>
+      <span className={`text-body-md font-semibold tabular-nums ${tone === "out" ? "text-error" : "text-on-surface"}`}>{value}</span>
+    </li>
+  );
+}
+
+// Live difference while counting: what the drawer holds versus what the system expects.
+function CountPreview({ countedCents, expectedCents }: { countedCents: number; expectedCents: number }) {
+  const diff = countedCents - expectedCents;
+  if (diff === 0) {
+    return <p className="text-body-sm font-semibold text-on-surface">Cuadra con lo esperado.</p>;
+  }
+  return (
+    <p className={`text-body-sm font-semibold ${diff > 0 ? "text-on-surface" : "text-error"}`}>
+      {diff > 0 ? `Sobran ${formatMoney(diff)}` : `Faltan ${formatMoney(-diff)}`}
+    </p>
+  );
 }
 
 // Admin cash drawer: opens a session with the starting cash, and closes it with the counted amount.
@@ -113,10 +143,15 @@ export function CashPanel() {
 
   const busy = open.isPending || close.isPending;
   const session = current.data?.session ?? null;
+  const typedCents = amount.trim() === "" ? null : parseMoneyToCents(amount);
+  const expected = current.data?.expectedCents ?? null;
 
   return (
-    <section aria-label="Caja" className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-card">
-      <h2 className="text-headline-sm font-semibold text-on-surface">Caja</h2>
+    <section aria-label="Caja" className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 shadow-card">
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="text-headline-sm font-semibold text-on-surface">Caja</h2>
+        {!current.isPending && !current.isError && <CashStatusPill open={session !== null} />}
+      </header>
 
       {current.isPending && <p className="text-body-sm text-on-surface-variant">Cargando caja...</p>}
       {current.isError && (
@@ -126,16 +161,26 @@ export function CashPanel() {
       )}
 
       {current.data && (
-        <dl className="grid grid-cols-2 gap-2 text-body-md">
-          <dt className="text-on-surface-variant">Inicial</dt>
-          <dd className="text-right text-on-surface">{formatMoney(current.data.session.openingCents)}</dd>
-          <dt className="text-on-surface-variant">Ventas en efectivo</dt>
-          <dd className="text-right text-on-surface">{formatMoney(current.data.cashSalesCents)}</dd>
-          <dt className="text-on-surface-variant">Egresos (compras)</dt>
-          <dd className="text-right text-on-surface">{formatMoney(current.data.expensesCents)}</dd>
-          <dt className="text-on-surface-variant">Debería haber</dt>
-          <dd className="text-right font-semibold text-on-surface">{formatMoney(current.data.expectedCents)}</dd>
-        </dl>
+        <div className="flex flex-col gap-1 rounded-xl bg-surface-container p-4">
+          <span className="text-label-md text-on-surface-variant">Debería haber en el cajón</span>
+          <span
+            className={`text-headline-lg font-bold tabular-nums ${current.data.expectedCents < 0 ? "text-error" : "text-on-surface"}`}
+          >
+            {formatMoney(current.data.expectedCents)}
+          </span>
+          {current.data.expectedCents < 0 && (
+            <span className="text-body-sm text-error">Los egresos superan el efectivo de esta sesión.</span>
+          )}
+        </div>
+      )}
+
+      {current.data && (
+        <ul aria-label="Desglose de caja" className="flex flex-col divide-y divide-outline-variant/30">
+          <BreakdownLine label="Inicial" value={formatMoney(current.data.session.openingCents)} tone="in" />
+          <BreakdownLine label="Ventas en efectivo" value={signed(current.data.cashSalesCents, "+")} tone="in" />
+          <BreakdownLine label="Cobros de deuda en efectivo" value={signed(current.data.cashPaymentsCents, "+")} tone="in" />
+          <BreakdownLine label="Egresos (compras)" value={signed(current.data.expensesCents, "−")} tone="out" />
+        </ul>
       )}
 
       {current.data === null && (
@@ -143,21 +188,27 @@ export function CashPanel() {
       )}
 
       {pending.data && pending.data.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <h3 className="text-label-lg text-on-surface">Egresos pendientes ({pending.data.length})</h3>
           <ul aria-label="Egresos pendientes" className="flex flex-col gap-2">
             {pending.data.map((expense) => (
-              <li key={expense.id} className="flex flex-wrap items-center justify-between gap-2 text-body-md text-on-surface">
-                <span>
-                  {formatMoney(expense.amountCents)} · {new Date(expense.createdAt).toLocaleDateString("es-AR")}
+              <li
+                key={expense.id}
+                className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3.5 text-body-md text-on-surface"
+              >
+                <span className="flex flex-col">
+                  <span className="font-semibold tabular-nums">{formatMoney(expense.amountCents)}</span>
+                  <span className="text-body-sm text-on-surface-variant">
+                    {new Date(expense.createdAt).toLocaleDateString("es-AR")}
+                  </span>
                 </span>
                 <button
                   type="button"
                   disabled={!session || assign.isPending}
                   onClick={() => assign.mutate(expense.id)}
-                  className="min-h-11 rounded-lg px-3 text-label-lg text-primary disabled:opacity-50"
+                  className="min-h-11 shrink-0 rounded-full bg-surface-container-high px-4 text-label-lg font-semibold text-on-surface disabled:opacity-50"
                 >
-                  Asignar a esta caja
+                  Asignar
                 </button>
               </li>
             ))}
@@ -167,17 +218,17 @@ export function CashPanel() {
       )}
 
       {closed && (
-        <p role="status" className="text-body-sm text-on-surface">
-          Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}. Diferencia{" "}
-          {formatMoney(closed.differenceCents ?? 0)}.
+        <p role="status" className="rounded-xl bg-surface-container p-4 text-body-sm text-on-surface">
+          Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}.
+          Diferencia {formatMoney(closed.differenceCents ?? 0)}.
         </p>
       )}
 
       {!current.isPending && !current.isError && (
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <label htmlFor="caja-monto" className="text-label-lg text-on-surface">
-              {session ? "Efectivo contado" : "Efectivo inicial"}
+              {session ? "Contar el efectivo" : "Efectivo inicial"}
             </label>
             <input
               id="caja-monto"
@@ -187,17 +238,16 @@ export function CashPanel() {
               placeholder="0,00"
               className={FIELD}
             />
+            {session && typedCents !== null && expected !== null && (
+              <CountPreview countedCents={typedCents} expectedCents={expected} />
+            )}
           </div>
           {error && (
             <p role="alert" className="text-body-sm text-error">
               {error}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={busy}
-            className={`${BUTTON} ${session ? "text-on-surface-variant hover:bg-surface-container" : "bg-primary-container text-on-primary-container"}`}
-          >
+          <button type="submit" disabled={busy} className={session ? QUIET_BUTTON : PRIMARY_BUTTON}>
             {session ? "Cerrar caja" : "Abrir caja"}
           </button>
         </form>

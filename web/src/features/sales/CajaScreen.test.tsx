@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { CajaDetail, CajaScreen } from "./CajaScreen";
@@ -92,5 +92,29 @@ describe("Caja", () => {
     renderAt("/puesto");
     await screen.findByRole("region", { name: "Cobro" });
     expect(screen.queryByRole("region", { name: "Caja" })).toBeNull();
+  });
+
+  it("shows every line of the expected cash and previews the difference while counting", async () => {
+    const current = { session: open, cashSalesCents: 3000, cashPaymentsCents: 900, expensesCents: 250, expectedCents: 5650 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/cash/current")) return json(current);
+        if (url.endsWith("/api/cash/sessions")) return json([open]);
+        return json([]);
+      }),
+    );
+    renderAt("/caja");
+
+    const breakdown = await screen.findByRole("list", { name: "Desglose de caja" });
+    expect(within(breakdown).getByText("Cobros de deuda en efectivo")).toBeTruthy();
+    expect(within(breakdown).getByText("+ $ 9,00")).toBeTruthy();
+    expect(within(breakdown).getByText("− $ 2,50")).toBeTruthy();
+
+    const input = screen.getByLabelText("Contar el efectivo");
+    fireEvent.change(input, { target: { value: "47,50" } });
+    expect(screen.getByText("Faltan $ 9,00")).toBeTruthy();
+    fireEvent.change(input, { target: { value: "56,50" } });
+    expect(screen.getByText("Cuadra con lo esperado.")).toBeTruthy();
   });
 });
