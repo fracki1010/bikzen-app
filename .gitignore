@@ -58,3 +58,8 @@ functions/vendor/
 
 # Firebase Functions params per project (deploy config, never committed)
 functions/.env.*
+
+# Local E2E credentials (production test user)
+web/e2e/.env
+test-results/
+playwright-report/
