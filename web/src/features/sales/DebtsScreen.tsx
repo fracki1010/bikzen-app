@@ -4,6 +4,8 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
+import { SplitPaymentEditor } from "./SplitPaymentEditor";
+import { splitState, type PaymentRow } from "./splitPayments";
 
 interface DebtorRow {
   id: string;
@@ -36,22 +38,39 @@ export function DebtsScreen() {
   const cashClosed = cash.isSuccess && cash.data === null;
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const closeDrawer = useCallback(() => setOpenId(null), []);
   const selected = debtors.data?.find((customer) => customer.id === openId) ?? null;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [methods, setMethods] = useState<Record<string, DebtMethod>>({});
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [splitRows, setSplitRows] = useState<PaymentRow[]>([{ method: "cash", amount: "" }]);
+  const closeDrawer = useCallback(() => {
+    setOpenId(null);
+    setSplitting(false);
+    setSplitRows([{ method: "cash", amount: "" }]);
+  }, []);
+
+  // In split mode the total is the sum of the parts, so the parts alone decide the payment.
+  const splitTotalCents = splitRows.reduce((sum, row) => sum + (parseMoneyToCents(row.amount) ?? 0), 0);
+  const splitParts = splitState(splitRows, splitTotalCents).parts;
 
   const pay = useMutation({
     mutationFn: async (customer: DebtorRow) => {
-      const amountCents = parseMoneyToCents(amounts[customer.id] ?? "");
-      if (amountCents === null || amountCents <= 0) {
-        throw new ApiRequestError(400, "UNKNOWN", "Ingresá un monto válido.");
+      let body: { amountCents: number; method: DebtMethod } | { payments: { method: string; amountCents: number }[] };
+      if (splitting) {
+        if (splitParts === null) throw new ApiRequestError(400, "UNKNOWN", "Revisá las partes del pago.");
+        body = { payments: splitParts };
+      } else {
+        const amountCents = parseMoneyToCents(amounts[customer.id] ?? "");
+        if (amountCents === null || amountCents <= 0) {
+          throw new ApiRequestError(400, "UNKNOWN", "Ingresá un monto válido.");
+        }
+        body = { amountCents, method: methods[customer.id] ?? "cash" };
       }
       const response = await apiFetch(`/api/customers/${customer.id}/payments`, {
         method: "POST",
-        body: JSON.stringify({ amountCents, method: methods[customer.id] ?? "cash" }),
+        body: JSON.stringify(body),
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { message?: string } | null;
@@ -61,6 +80,8 @@ export function DebtsScreen() {
     onSuccess: async (_result, customer) => {
       setError(null);
       setAmounts((current) => ({ ...current, [customer.id]: "" }));
+      setSplitting(false);
+      setSplitRows([{ method: "cash", amount: "" }]);
       setOpenId(null);
       setToast(true);
       setTimeout(() => setToast(false), 2500);
@@ -120,39 +141,58 @@ export function DebtsScreen() {
             <p className="font-body-md text-body-md text-on-surface-variant">
               Saldo pendiente: <span className="font-semibold text-on-surface">{formatMoney(selected.balanceCents)}</span>
             </p>
-            <div>
-              <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-amount">
-                Monto
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-md text-body-md text-on-surface-variant">$</span>
-                <input
-                  id="debt-amount"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={amounts[selected.id] ?? ""}
-                  onChange={(e) => setAmounts((current) => ({ ...current, [selected.id]: e.target.value }))}
-                  className="w-full min-h-[44px] pl-7 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-method">
-                Forma de pago
-              </label>
-              <select
-                id="debt-method"
-                value={methods[selected.id] ?? "cash"}
-                onChange={(e) => setMethods((current) => ({ ...current, [selected.id]: e.target.value as DebtMethod }))}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-              >
-                {(Object.keys(METHOD_LABELS) as DebtMethod[]).map((m) => (
-                  <option key={m} value={m}>
-                    {METHOD_LABELS[m]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {splitting ? (
+              <SplitPaymentEditor
+                totalCents={splitTotalCents}
+                options={(Object.keys(METHOD_LABELS) as DebtMethod[]).map((m) => ({ value: m, label: METHOD_LABELS[m] }))}
+                rows={splitRows}
+                onChange={setSplitRows}
+              />
+            ) : (
+              <>
+                <div>
+                  <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-amount">
+                    Monto
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-md text-body-md text-on-surface-variant">$</span>
+                    <input
+                      id="debt-amount"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={amounts[selected.id] ?? ""}
+                      onChange={(e) => setAmounts((current) => ({ ...current, [selected.id]: e.target.value }))}
+                      className="w-full min-h-[44px] pl-7 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-label-md text-label-md text-on-surface-variant mb-1" htmlFor="debt-method">
+                    Forma de pago
+                  </label>
+                  <select
+                    id="debt-method"
+                    value={methods[selected.id] ?? "cash"}
+                    onChange={(e) => setMethods((current) => ({ ...current, [selected.id]: e.target.value as DebtMethod }))}
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  >
+                    {(Object.keys(METHOD_LABELS) as DebtMethod[]).map((m) => (
+                      <option key={m} value={m}>
+                        {METHOD_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setSplitting((on) => !on)}
+              aria-pressed={splitting}
+              className="min-h-11 self-start rounded-full px-3 text-label-lg font-semibold text-primary"
+            >
+              {splitting ? "Cobrar en una sola forma" : "Dividir pago"}
+            </button>
             {cashClosed && (
               <p role="alert" className="text-body-sm text-error">
                 La caja está cerrada. Abrila en Caja para registrar cobros.
@@ -160,7 +200,7 @@ export function DebtsScreen() {
             )}
             <button
               type="button"
-              disabled={pay.isPending || cashClosed}
+              disabled={pay.isPending || cashClosed || (splitting && splitParts === null)}
               onClick={() => pay.mutate(selected)}
               className="w-full min-h-[44px] rounded-lg bg-primary-container text-on-primary-container font-label-lg text-label-lg active:scale-95 transition-transform duration-150 disabled:opacity-50"
             >

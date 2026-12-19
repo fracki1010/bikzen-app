@@ -20,6 +20,9 @@ interface CustomerFormProps {
   initial: CustomerFields;
   showActive: boolean;
   onSave: (fields: CustomerFields) => Promise<string>;
+  // Embedded forms live inside a drawer: no page header, inline submit, and the caller decides what happens after saving.
+  embedded?: boolean;
+  onDone?: (id: string) => void;
 }
 
 const REQUIRED = "Este campo es obligatorio";
@@ -37,7 +40,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }: CustomerFormProps) {
+function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave, embedded = false, onDone }: CustomerFormProps) {
   const navigate = useNavigate();
   const [name, setName] = useState(initial.name);
   const [phone, setPhone] = useState(initial.phone);
@@ -58,7 +61,8 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
     setSaving(true);
     try {
       const id = await onSave({ name: name.trim(), phone: phone.trim(), active });
-      navigate(`/customers/${id}`);
+      if (onDone) onDone(id);
+      else navigate(`/customers/${id}`);
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === "DUPLICATE") {
         setFieldErrors({ phone: "Ya existe un cliente activo con este teléfono." });
@@ -74,18 +78,20 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to={backTo}
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
-        </Link>
-      </header>
+      {!embedded && (
+        <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
+          <Link
+            to={backTo}
+            className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[24px]">arrow_back</span>
+            <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
+          </Link>
+        </header>
+      )}
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
-        <h1 className="text-headline-lg text-on-surface">{title}</h1>
+      <form onSubmit={onSubmit} noValidate className={`flex flex-col gap-5 ${embedded ? "pb-2" : "px-4 pt-4 pb-36"}`}>
+        {!embedded && <h1 className="text-headline-lg text-on-surface">{title}</h1>}
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <div className="flex flex-col gap-1.5">
@@ -144,7 +150,13 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
+        <div
+          className={
+            embedded
+              ? "pt-2"
+              : "fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60"
+          }
+        >
           <button
             type="submit"
             disabled={saving}
@@ -158,9 +170,20 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave }:
   );
 }
 
-export function NewCustomerPage() {
+function useCreateCustomer() {
   const queryClient = useQueryClient();
+  return async ({ name, phone }: CustomerFields) => {
+    const { id } = await apiJson<{ id: string }>("/api/customers", {
+      method: "POST",
+      body: JSON.stringify({ name, phone }),
+    });
+    await queryClient.invalidateQueries({ queryKey: ["customers"] });
+    return id;
+  };
+}
 
+export function NewCustomerPage() {
+  const onSave = useCreateCustomer();
   return (
     <CustomerForm
       title="Nuevo cliente"
@@ -168,14 +191,24 @@ export function NewCustomerPage() {
       backLabel="Clientes"
       initial={{ name: "", phone: "", active: true }}
       showActive={false}
-      onSave={async ({ name, phone }) => {
-        const { id } = await apiJson<{ id: string }>("/api/customers", {
-          method: "POST",
-          body: JSON.stringify({ name, phone }),
-        });
-        await queryClient.invalidateQueries({ queryKey: ["customers"] });
-        return id;
-      }}
+      onSave={onSave}
+    />
+  );
+}
+
+// The same form inside a drawer: the caller receives the new customer's id.
+export function NewCustomerDrawerForm({ onDone }: { onDone: (id: string) => void }) {
+  const onSave = useCreateCustomer();
+  return (
+    <CustomerForm
+      title="Nuevo cliente"
+      backTo="/customers"
+      backLabel="Clientes"
+      initial={{ name: "", phone: "", active: true }}
+      showActive={false}
+      onSave={onSave}
+      embedded
+      onDone={onDone}
     />
   );
 }

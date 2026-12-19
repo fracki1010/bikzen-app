@@ -79,10 +79,11 @@ describe("bike detail", () => {
     expect(within(history).getByText("Tune-up")).toBeTruthy();
   });
 
-  it("links to registering a new job for this bike", async () => {
+  it("opens a drawer to register a new job for this bike", async () => {
     renderBike();
-    const register = await screen.findByRole("link", { name: "Registrar trabajo" });
-    expect(register.getAttribute("href")).toBe("/bikes/b1/jobs/new");
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar trabajo" }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByRole("heading", { name: "Registrar trabajo" })).toBeTruthy();
   });
 
   it("filters the history with quick periods and shows the range inputs only for Rango", async () => {

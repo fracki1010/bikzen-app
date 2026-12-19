@@ -147,6 +147,39 @@ describe("customer payments", () => {
   });
 });
 
+describe("split debt payment", () => {
+  it("stores one payment per method and lowers the balance by the total", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    const sold = await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: ana, lines: [{ supplyId: cable, quantity: 2 }] });
+    expect(sold.status).toBe(201); // balance 1800
+
+    const res = await call("POST", `/api/customers/${ana}/payments`, "admin-t", {
+      payments: [
+        { method: "cash", amountCents: 1000 },
+        { method: "transfer", amountCents: 500 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.ids).toHaveLength(2);
+    expect((await call("GET", `/api/customers/${ana}/balance`, "admin-t")).body.balanceCents).toBe(300);
+  });
+
+  it("refuses a method repeated in the split and a part without a positive amount", async () => {
+    await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    const repeated = await call("POST", `/api/customers/${ana}/payments`, "admin-t", {
+      payments: [
+        { method: "cash", amountCents: 100 },
+        { method: "cash", amountCents: 200 },
+      ],
+    });
+    expect(repeated.status).toBe(400);
+    const zero = await call("POST", `/api/customers/${ana}/payments`, "admin-t", {
+      payments: [{ method: "cash", amountCents: 0 }],
+    });
+    expect(zero.status).toBe(400);
+  });
+});
+
 describe("customer balances list", () => {
   const sell = (customerId: string, quantity: number) =>
     call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId, lines: [{ supplyId: cable, quantity }] });

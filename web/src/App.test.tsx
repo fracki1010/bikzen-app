@@ -110,7 +110,7 @@ describe("app shell", () => {
     renderApp({ status: "signed-in", role: "admin" }, "/customers");
     expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
     expect(screen.getByText(/Elegí un cliente de la lista/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Agregar bicicleta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agregar bicicleta" })).toBeNull();
     cleanup();
 
     vi.stubGlobal(
@@ -124,7 +124,7 @@ describe("app shell", () => {
     );
     renderApp({ status: "signed-in", role: "admin" }, "/customers/c1");
     expect(await screen.findByLabelText("Buscar cliente")).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Agregar bicicleta" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Agregar bicicleta" })).toBeTruthy();
     expect(screen.queryByText(/Elegí un cliente de la lista/)).toBeNull();
   });
 

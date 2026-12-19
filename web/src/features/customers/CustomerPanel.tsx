@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { BrandHeader } from "../../components/BrandHeader";
+import { Drawer } from "../../components/Drawer";
 import { LoadingState } from "../../components/LoadingState";
 import { formatPhone } from "./phone";
+import { NewCustomerDrawerForm } from "./CustomerForms";
 
 interface CustomerSummary {
   id: string;
@@ -39,6 +41,8 @@ function EmptyNotice({ icon, message }: { icon: string; message: string }) {
 // Every customer loads at once; the search field only filters what is already on screen.
 export function CustomerPanel() {
   const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
   // The customer open in the file beside the list (desktop), if any.
   const { customerId } = useParams();
 
@@ -64,12 +68,24 @@ export function CustomerPanel() {
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
         <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Clientes</h1>
 
-        <Link
-          to="/customers/new"
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
           className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
         >
           Nuevo cliente
-        </Link>
+        </button>
+
+        <Drawer open={creating} title="Nuevo cliente" onClose={() => setCreating(false)}>
+          {creating && (
+            <NewCustomerDrawerForm
+              onDone={(id) => {
+                setCreating(false);
+                navigate(`/customers/${id}`);
+              }}
+            />
+          )}
+        </Drawer>
 
         {customers.isPending && <LoadingState rows={4} />}
         {customers.isError && (

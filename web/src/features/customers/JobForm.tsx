@@ -40,7 +40,8 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function JobForm({ bikeId }: { bikeId: string }) {
+// Embedded in the bike's drawer: no page header, inline submit, and onSaved runs once the job is stored.
+export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string; embedded?: boolean; onSaved?: () => void }) {
   const queryClient = useQueryClient();
   const services = useQuery({
     queryKey: ["services"],
@@ -164,6 +165,7 @@ export function JobForm({ bikeId }: { bikeId: string }) {
     setShowAdjustment(false);
     setServiceSearch("");
     setSaved(true);
+    if (embedded && failedPhotos === 0) onSaved?.();
     if (failedPhotos > 0) {
       setError(`El trabajo se guardó, pero ${failedPhotos} foto(s) no se pudieron subir. Podés agregarlas desde la ficha del trabajo.`);
     }
@@ -208,18 +210,28 @@ export function JobForm({ bikeId }: { bikeId: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to={`/bikes/${bikeId}`}
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Bici</span>
-        </Link>
-      </header>
+      {!embedded && (
+        <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
+          <Link
+            to={`/bikes/${bikeId}`}
+            className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+            <span className="text-headline-sm font-bold tracking-tight">Bici</span>
+          </Link>
+        </header>
+      )}
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36 lg:mx-auto lg:max-w-2xl lg:pb-32">
-        <h1 className="text-headline-lg text-on-surface">Registrar trabajo</h1>
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className={
+          embedded
+            ? "flex flex-col gap-5 pb-2"
+            : "flex flex-col gap-5 px-4 pt-4 pb-36 lg:mx-auto lg:max-w-2xl lg:pb-32"
+        }
+      >
+        {!embedded && <h1 className="text-headline-lg text-on-surface">Registrar trabajo</h1>}
 
         {saved && (
           <div
@@ -449,7 +461,11 @@ export function JobForm({ bikeId }: { bikeId: string }) {
 
         <FieldError id="trabajo-error" message={error ?? undefined} />
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
+        <div
+          className={
+            embedded ? "pt-2" : "fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60"
+          }
+        >
           <button
             type="submit"
             className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98]"

@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PhotoGallery } from "../photos/PhotoGallery";
 import { Link, useParams } from "react-router";
+import { Drawer } from "../../components/Drawer";
+import { JobForm } from "./JobForm";
 import { apiFetch } from "../../lib/api";
 import { formatMoney } from "../catalog/money";
 import { formatDate } from "../../lib/format";
@@ -57,6 +59,7 @@ async function getJson<T>(path: string): Promise<T> {
 // Markup follows the Stitch screen "Bikzen - Ficha de bicicleta".
 export function BikeDetail() {
   const { bikeId = "" } = useParams();
+  const [registering, setRegistering] = useState(false);
 
   const bike = useQuery({
     queryKey: ["bike", bikeId],
@@ -140,13 +143,14 @@ export function BikeDetail() {
         </section>
 
         <section className="grid grid-cols-2 gap-3">
-          <Link
-            to={`/bikes/${bikeId}/jobs/new`}
+          <button
+            type="button"
+            onClick={() => setRegistering(true)}
             className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-container px-4 py-2.5 text-label-lg text-on-primary transition-all duration-150 hover:bg-primary active:scale-95"
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
             <span>Registrar trabajo</span>
-          </Link>
+          </button>
           <Link
             to={`/bikes/${bikeId}/edit`}
             className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-surface-container-lowest px-4 py-2.5 text-label-lg text-on-surface ring-1 ring-outline-variant transition-all duration-150 hover:bg-surface-container active:scale-95"
@@ -230,6 +234,10 @@ export function BikeDetail() {
           </ul>
         </section>
       </div>
+
+      <Drawer open={registering} title="Registrar trabajo" onClose={() => setRegistering(false)}>
+        {registering && <JobForm bikeId={bikeId} embedded onSaved={() => setRegistering(false)} />}
+      </Drawer>
     </>
   );
 }

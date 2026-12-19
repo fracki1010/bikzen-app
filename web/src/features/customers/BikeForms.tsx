@@ -23,12 +23,15 @@ interface BikeFormProps {
   backLabel: string;
   initial: BikeFields;
   onSave: (fields: { brand: string; model: string; identifier: string | null }) => Promise<string>;
+  // Embedded forms live inside a drawer: no page header, inline submit, and the caller decides what happens after saving.
+  embedded?: boolean;
+  onDone?: (id: string) => void;
 }
 
 const FIELD =
   "h-12 min-h-11 w-full rounded-lg border bg-surface-container-lowest px-3.5 text-body-lg text-on-surface placeholder:text-outline/70 transition-colors focus:outline-none focus:ring-2";
 
-function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) {
+function BikeForm({ title, backTo, backLabel, initial, onSave, embedded = false, onDone }: BikeFormProps) {
   const navigate = useNavigate();
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
@@ -53,7 +56,8 @@ function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) 
         model: model.trim(),
         identifier: identifier.trim() === "" ? null : identifier.trim(),
       });
-      navigate(`/bikes/${id}`);
+      if (onDone) onDone(id);
+      else navigate(`/bikes/${id}`);
     } catch (err) {
       setServerError(err instanceof ApiRequestError ? err.message : "No se pudo guardar la bici.");
       setSaving(false);
@@ -65,18 +69,20 @@ function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) 
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to={backTo}
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
-        </Link>
-      </header>
+      {!embedded && (
+        <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
+          <Link
+            to={backTo}
+            className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+            <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
+          </Link>
+        </header>
+      )}
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
-        <h1 className="text-headline-lg text-on-surface">{title}</h1>
+      <form onSubmit={onSubmit} noValidate className={`flex flex-col gap-5 ${embedded ? "pb-2" : "px-4 pt-4 pb-36"}`}>
+        {!embedded && <h1 className="text-headline-lg text-on-surface">{title}</h1>}
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
           <div className="flex flex-col gap-1.5">
@@ -137,7 +143,13 @@ function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) 
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
+        <div
+          className={
+            embedded
+              ? "pt-2"
+              : "fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60"
+          }
+        >
           <button
             type="submit"
             disabled={saving}
@@ -151,9 +163,21 @@ function BikeForm({ title, backTo, backLabel, initial, onSave }: BikeFormProps) 
   );
 }
 
+function useCreateBike(customerId: string) {
+  const queryClient = useQueryClient();
+  return async (fields: { brand: string; model: string; identifier: string | null }) => {
+    const { id } = await apiJson<{ id: string }>("/api/bikes", {
+      method: "POST",
+      body: JSON.stringify({ customerId, ...fields }),
+    });
+    await queryClient.invalidateQueries({ queryKey: ["customerBikes", customerId] });
+    return id;
+  };
+}
+
 export function NewBikePage() {
   const { customerId = "" } = useParams();
-  const queryClient = useQueryClient();
+  const onSave = useCreateBike(customerId);
 
   return (
     <BikeForm
@@ -161,14 +185,23 @@ export function NewBikePage() {
       backTo={`/customers/${customerId}`}
       backLabel="Cliente"
       initial={{ brand: "", model: "", identifier: "" }}
-      onSave={async (fields) => {
-        const { id } = await apiJson<{ id: string }>("/api/bikes", {
-          method: "POST",
-          body: JSON.stringify({ customerId, ...fields }),
-        });
-        await queryClient.invalidateQueries({ queryKey: ["customerBikes", customerId] });
-        return id;
-      }}
+      onSave={onSave}
+    />
+  );
+}
+
+// The same form inside a drawer of the customer's profile: the caller receives the new bike's id.
+export function NewBikeDrawerForm({ customerId, onDone }: { customerId: string; onDone: (id: string) => void }) {
+  const onSave = useCreateBike(customerId);
+  return (
+    <BikeForm
+      title="Nueva bici"
+      backTo={`/customers/${customerId}`}
+      backLabel="Cliente"
+      initial={{ brand: "", model: "", identifier: "" }}
+      onSave={onSave}
+      embedded
+      onDone={onDone}
     />
   );
 }

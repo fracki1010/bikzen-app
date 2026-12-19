@@ -10,7 +10,8 @@ import {
   type CustomerInput,
   type CustomerPatch,
 } from "../repositories/customerRepository.js";
-import { getCustomerBalance, listCustomerBalances, recordCustomerPayment, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
+import { getCustomerBalance, listCustomerBalances, recordCustomerPayments, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
+import { resolvePaymentParts, type PaymentPart } from "../repositories/paymentParts.js";
 import { requireAdmin } from "./guards.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
 import { invalid, parseText } from "./validation.js";
@@ -75,14 +76,22 @@ export function customerRoutes(db: Firestore): Router {
     res.json(await listBikesForCustomer(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
+  // Either one method and amountCents, or payments: [{method, amountCents}] for a payment split in several methods.
   router.post("/customers/:id/payments", requireAdmin, async (req, res) => {
     const body = req.body ?? {};
-    if (!Number.isInteger(body.amountCents) || body.amountCents <= 0) {
-      invalid("amountCents must be a positive whole number of cents");
+    const parts: PaymentPart[] = Array.isArray(body.payments)
+      ? body.payments
+      : [{ method: body.method, amountCents: body.amountCents }];
+    if (parts.length === 0) invalid("payments must be a non-empty list");
+    for (const part of parts) {
+      if (!Number.isSafeInteger(part.amountCents) || part.amountCents <= 0) {
+        invalid("amountCents must be a positive whole number of cents");
+      }
     }
-    if (!PAYMENT_METHODS.includes(body.method)) invalid(`method must be one of: ${PAYMENT_METHODS.join(", ")}`);
-    const id = await recordCustomerPayment(db, res.locals.user.tenantId, String(req.params.id), body.amountCents, body.method);
-    res.status(201).json({ id });
+    const total = parts.reduce((sum, part) => sum + part.amountCents, 0);
+    const valid = resolvePaymentParts(PAYMENT_METHODS, total, undefined, parts);
+    const ids = await recordCustomerPayments(db, res.locals.user.tenantId, String(req.params.id), valid);
+    res.status(201).json({ id: ids[0], ids });
   });
 
   router.get("/customers/:id/balance", requireAdmin, async (req, res) => {

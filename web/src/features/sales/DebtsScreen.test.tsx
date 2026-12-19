@@ -66,6 +66,29 @@ describe("DebtsScreen", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer" });
   });
 
+  it("posts a split debt payment as one part per method", async () => {
+    const fetchMock = debtsFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+
+    const row = await openCard("Ana Pérez");
+    fireEvent.click(within(row).getByRole("button", { name: "Dividir pago" }));
+    fireEvent.change(within(row).getByLabelText("Monto de la parte 1"), { target: { value: "30" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Agregar parte" }));
+    fireEvent.change(within(row).getByLabelText("Forma de pago de la parte 2"), { target: { value: "transfer" } });
+    fireEvent.change(within(row).getByLabelText("Monto de la parte 2"), { target: { value: "20" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Pago registrado"));
+    const post = fetchMock.mock.calls.find(([url]) => url === "/api/customers/c-ana/payments");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      payments: [
+        { method: "cash", amountCents: 3000 },
+        { method: "transfer", amountCents: 2000 },
+      ],
+    });
+  });
+
   it("shows the server message when the payment is refused", async () => {
     vi.stubGlobal(
       "fetch",

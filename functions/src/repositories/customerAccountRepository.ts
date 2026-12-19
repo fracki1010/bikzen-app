@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
-import { accountCentsOf, MIXED } from "./paymentParts.js";
+import { accountCentsOf, MIXED, type PaymentPart } from "./paymentParts.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago"] as const;
 export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -9,22 +9,24 @@ export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
 const RECENT = 20;
 
 // Every collection goes through the drawer: a debt payment, whatever its method, belongs to the open session.
-// Only cash among them changes the expected cash.
-export async function recordCustomerPayment(
+// Only cash among them changes the expected cash. A split payment writes one document per method.
+export async function recordCustomerPayments(
   db: Firestore,
   tenantId: string,
   customerId: string,
-  amountCents: number,
-  method: CustomerPaymentMethod,
-): Promise<string> {
-  const ref = db.collection(`tenants/${tenantId}/customerPayments`).doc();
+  parts: PaymentPart[],
+): Promise<string[]> {
+  const refs = parts.map(() => db.collection(`tenants/${tenantId}/customerPayments`).doc());
   await db.runTransaction(async (tx) => {
     const customer = await tx.get(db.doc(`tenants/${tenantId}/customers/${customerId}`));
     if (!customer.exists || customer.data()?.active !== true) throw new ApiError(404, "NOT_FOUND", "Customer not found");
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
-    tx.set(ref, { customerId, amountCents, method, cashSessionId, createdAt: new Date().toISOString(), tenantId });
+    const createdAt = new Date().toISOString();
+    parts.forEach(({ method, amountCents }, index) => {
+      tx.set(refs[index]!, { customerId, amountCents, method, cashSessionId, createdAt, tenantId });
+    });
   });
-  return ref.id;
+  return refs.map((ref) => ref.id);
 }
 
 // Balance owed = account sales − payments, computed on every read (never stored on the customer).

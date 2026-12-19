@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
+import { Drawer } from "../../components/Drawer";
 import { formatMoney } from "../catalog/money";
 import type { Role } from "../catalog/CatalogScreen";
+import { NewBikeDrawerForm } from "./BikeForms";
 import { formatPhone } from "./phone";
 
 interface CustomerDetail {
@@ -31,6 +34,8 @@ async function getJson<T>(path: string): Promise<T> {
 
 export function CustomerProfile({ role }: { role?: Role }) {
   const { customerId = "" } = useParams();
+  const [addingBike, setAddingBike] = useState(false);
+  const navigate = useNavigate();
 
   const customer = useQuery({
     queryKey: ["customer", customerId],
@@ -95,12 +100,25 @@ export function CustomerProfile({ role }: { role?: Role }) {
           </section>
         )}
 
-        <Link
-          to={`/customers/${customerId}/bikes/new`}
+        <button
+          type="button"
+          onClick={() => setAddingBike(true)}
           className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
         >
           Agregar bicicleta
-        </Link>
+        </button>
+
+        <Drawer open={addingBike} title="Nueva bici" onClose={() => setAddingBike(false)}>
+          {addingBike && (
+            <NewBikeDrawerForm
+              customerId={customerId}
+              onDone={(id) => {
+                setAddingBike(false);
+                navigate(`/bikes/${id}`);
+              }}
+            />
+          )}
+        </Drawer>
 
         <section className="flex flex-col gap-3">
           <h2 className="text-headline-sm font-semibold text-on-surface">Bicicletas</h2>
