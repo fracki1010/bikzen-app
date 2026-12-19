@@ -164,6 +164,18 @@ describe("PuestoScreen", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("Not enough stock of Puño");
   });
+
+  it("warns on the line when the quantity is above the stock", async () => {
+    vi.stubGlobal("fetch", accountFetch());
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+
+    addSupply("Puño");
+    fireEvent.change(screen.getByLabelText("Cantidad de Puño"), { target: { value: "3" } });
+
+    expect(screen.getByText("Stock insuficiente: pediste 3 y hay 2.")).toBeTruthy();
+    expect(screen.getByLabelText("Cantidad de Puño").getAttribute("aria-invalid")).toBe("true");
+  });
 });
 
 describe("PuestoScreen cash gate", () => {

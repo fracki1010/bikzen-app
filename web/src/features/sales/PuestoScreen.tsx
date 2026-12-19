@@ -317,6 +317,7 @@ export function PuestoScreen() {
             <ul className="flex flex-col gap-3">
               {cartLines.map(({ supply, text, quantity }) => {
                 const invalid = quantity === null || quantity <= 0;
+                const overStock = quantity !== null && quantity > supply.stockQuantity;
                 const subtotal = invalid ? null : Math.round((supply.salePriceCents ?? 0) * quantity);
                 return (
                   <li key={supply.id} className="flex flex-col gap-3 rounded-xl bg-surface-container p-4">
@@ -347,7 +348,7 @@ export function PuestoScreen() {
                           type="text"
                           inputMode="decimal"
                           aria-label={`Cantidad de ${supply.name}`}
-                          aria-invalid={invalid}
+                          aria-invalid={invalid || overStock}
                           value={text}
                           onChange={(e) => setQuantity(supply.id, e.target.value)}
                           className="h-10 w-16 bg-transparent text-center text-body-lg font-semibold text-on-surface focus:outline-none"
@@ -376,6 +377,11 @@ export function PuestoScreen() {
                       </button>
                     </div>
                     {invalid && <p className="text-body-sm text-error">Ingresá una cantidad mayor a cero.</p>}
+                    {overStock && (
+                      <p className="text-body-sm text-error">
+                        Stock insuficiente: pediste {formatQuantity(quantity)} y hay {formatQuantity(supply.stockQuantity)}.
+                      </p>
+                    )}
                   </li>
                 );
               })}
