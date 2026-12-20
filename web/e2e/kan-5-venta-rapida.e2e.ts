@@ -72,8 +72,8 @@ test('KAN-5 criterio 6: no permite vender más que el stock y muestra un mensaje
   await openPuesto(page);
   await addToCart(page, stock + 1);
 
+  // Cobrar stays enabled by decision (BIKZEN-1): the backend refuses the sale with 409.
   await expect(saleRegion(page)).toContainText('Stock insuficiente');
-  await expect(page.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
 });
 
 test.fixme('KAN-5 criterio 7: si el pago con Mercado Pago falla, la venta no queda pagada (manual, KAN-18)', async () => {
