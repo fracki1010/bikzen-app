@@ -1,7 +1,9 @@
 ---
 author: claude
 branch: ciclo-pruebas/2026-12-19
-status: in-progress
+status: done
+merged: 2026-12-20
+pr: #1
 ---
 
 # KAN-5: E2E de venta rápida (Jira BIKZEN)
@@ -31,6 +33,4 @@ Probar los criterios de aceptación de KAN-5 contra producción con el usuario d
 - Ventas reales creadas por la corrida de C4 (1 unidad) y C5 (2 unidades): 2 ventas, 3 unidades consumidas, stock 50 → 47.
 
 ## Next
-- C3: abierto con etiqueta `necesita-humano` (BIKZEN-2). Decisión de negocio pendiente.
-- C6: corrección en `de81746`, sin deploy en este ciclo. Verificar en producción después del deploy (BIKZEN-1).
-- Pendiente: el criterio 4 solo verifica el mensaje, no fecha, total ni medio de pago.
+Fusionado en main el 2026-12-20 (2940b13).
