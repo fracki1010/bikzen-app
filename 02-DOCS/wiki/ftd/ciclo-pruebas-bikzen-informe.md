@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-21. Pruebas contra producción con el usuario de pruebas. No se crearon ventas ni cierres de caja nuevos en la última tanda.
 
+**Alcance (decidido el 2026-12-22):** las historias del proyecto KAN son de Fint y quedan fuera del ciclo de Bikzen. Sus resultados de la tabla son de Fint y no confirman requisitos de Bikzen. Solo cuentan las historias BIKZEN-14, 15 y 16. KAN-14 no se probó por esto.
+
 ## Historias
 
 | Historia | Resultado | Bugs |
