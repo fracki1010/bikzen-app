@@ -12,7 +12,7 @@ import {
 } from "../repositories/salesRepository.js";
 import type { PaymentPart } from "../repositories/paymentParts.js";
 import { invalid, isInt, parseText } from "./validation.js";
-import { requireAdmin } from "./guards.js";
+import { actorOf, requireAdmin } from "./guards.js";
 
 const MAX_LINES = 50;
 const MAX_DESCRIPTION_LENGTH = 200;
@@ -89,7 +89,7 @@ export function salesRoutes(db: Firestore): Router {
     const body = req.body ?? {};
     if (body.payments !== undefined) {
       const input = { payments: parseParts(body.payments) };
-      res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input));
+      res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input, actorOf(res)));
       return;
     }
     const method = body.paymentMethod;
@@ -97,11 +97,11 @@ export function salesRoutes(db: Firestore): Router {
       invalid(`paymentMethod must be one of: ${JOB_CHARGE_METHODS.join(", ")}`);
     }
     const input = { paymentMethod: method as JobChargeMethod };
-    res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input));
+    res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input, actorOf(res)));
   });
 
   router.post("/sales", requireAdmin, async (req, res) => {
-    const sale = await recordSale(db, res.locals.user.tenantId, parseSale(req.body ?? {}));
+    const sale = await recordSale(db, res.locals.user.tenantId, parseSale(req.body ?? {}), actorOf(res));
     res.status(201).json(sale);
   });
 

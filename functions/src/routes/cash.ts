@@ -12,7 +12,7 @@ import {
   type CashSessionFilter,
 } from "../repositories/cashRepository.js";
 import { invalid } from "./validation.js";
-import { requireAdmin } from "./guards.js";
+import { actorOf, requireAdmin } from "./guards.js";
 
 // Largest amount accepted, in cents (10,000 million pesos). Keeps sums well inside safe integers.
 const MAX_CENTS = 1_000_000_000_000;
@@ -116,7 +116,7 @@ export function cashRoutes(db: Firestore): Router {
       direction: body.direction,
       amountCents: body.amountCents,
       reason,
-    });
+    }, actorOf(res));
     res.status(201).json({ id });
   });
 

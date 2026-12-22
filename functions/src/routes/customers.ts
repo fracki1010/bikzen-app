@@ -18,7 +18,7 @@ import {
   PAYMENT_METHODS,
 } from "../repositories/customerAccountRepository.js";
 import { resolvePaymentParts, type PaymentPart } from "../repositories/paymentParts.js";
-import { requireAdmin } from "./guards.js";
+import { actorOf, requireAdmin } from "./guards.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
 import { invalid, parseText } from "./validation.js";
 
@@ -96,7 +96,7 @@ export function customerRoutes(db: Firestore): Router {
     }
     const total = parts.reduce((sum, part) => sum + part.amountCents, 0);
     const valid = resolvePaymentParts(PAYMENT_METHODS, total, undefined, parts);
-    const ids = await recordCustomerPayments(db, res.locals.user.tenantId, String(req.params.id), valid);
+    const ids = await recordCustomerPayments(db, res.locals.user.tenantId, String(req.params.id), valid, actorOf(res));
     res.status(201).json({ id: ids[0], ids });
   });
 

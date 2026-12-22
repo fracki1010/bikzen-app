@@ -1,5 +1,6 @@
 import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
+import { type Actor, cashTimeline, totalsByMethod } from "./cashTimeline.js";
 import { cashCentsOf, MIXED, partsOf } from "./paymentParts.js";
 
 export interface CashSession {
@@ -257,6 +258,7 @@ export async function recordCashAdjustment(
   db: Firestore,
   tenantId: string,
   input: { direction: "in" | "out"; amountCents: number; reason: string },
+  createdBy: Actor,
 ): Promise<string> {
   const ref = db.collection(`tenants/${tenantId}/cashMovements`).doc();
   await db.runTransaction(async (tx) => {
@@ -269,6 +271,7 @@ export async function recordCashAdjustment(
       cashSessionId: sessionId,
       status: "assigned",
       createdAt: new Date().toISOString(),
+      createdBy,
       tenantId,
     });
   });
@@ -341,8 +344,17 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
     }))
     .sort(byCreatedAt);
 
+  const stored = (docs: { id: string; data(): DocumentData }[]) => docs.map((doc) => ({ id: doc.id, data: doc.data() }));
+  const timeline = cashTimeline({
+    sales: stored(salesSnap.docs),
+    customerPayments: stored(paymentsSnap.docs),
+    cashMovements: stored([...expensesSnap.docs, ...adjustmentsSnap.docs]),
+  });
+
   return {
     session: toSession(sessionSnap.id, sessionSnap.data() ?? {}),
+    timeline,
+    totalsByMethod: totalsByMethod(timeline),
     salesByMethod,
     sales,
     expenses,

@@ -11,7 +11,7 @@ import { fakePhotoStorage } from "../support/fakePhotoStorage";
 const T = "t-cash";
 
 const USERS: Record<string, AuthUser> = {
-  "admin-t": { uid: "u-admin", tenantId: T, role: "admin" },
+  "admin-t": { uid: "u-admin", tenantId: T, role: "admin", name: "Franco" },
   "staff-t": { uid: "u-staff", tenantId: T, role: "staff" },
 };
 
@@ -350,5 +350,38 @@ describe("cash sessions filters", () => {
     for (const bad of ["status=all", "from=2026-13-40", "from=2026-02-31", "limit=0", "limit=51", "cursor=nope"]) {
       expect((await call("GET", `/api/cash/sessions?${bad}`, "admin-t")).status).toBe(400);
     }
+  });
+});
+
+describe("cash session timeline", () => {
+  it("lists every kind of movement with its user, and its cash adds up to the expected cash", async () => {
+    await db.doc(`tenants/${T}/customers/c1`).set({ name: "Ana", nameLower: "ana", active: true, tenantId: T });
+    await db.doc(`tenants/${T}/bikes/b1`).set({ customerId: "c1", brand: "Oxford", model: "Rutero", tenantId: T });
+    await db.doc(`tenants/${T}/jobs/j1`).set({ bikeId: "b1", totalSaleCents: 2500, tenantId: T });
+    const post = async (path: string, body: unknown) => {
+      const res = await call("POST", path, "admin-t", body);
+      expect(res.status, path).toBe(201);
+      return res;
+    };
+    const session = await post("/api/cash/sessions", { openingCents: 1000 });
+    const lines = [{ supplyId: cable, quantity: 1 }];
+    await post("/api/sales", { lines, customerId: "c1", payments: [{ method: "cash", amountCents: 100 }, { method: "account", amountCents: 800 }] });
+    await post("/api/sales", { lines, customerId: "c1", paymentMethod: "cash", debtPaymentCents: 300 });
+    await post("/api/customers/c1/payments", { amountCents: 200, method: "transfer" });
+    await post("/api/jobs/j1/charge", { paymentMethod: "cash" });
+    await post(`/api/supplies/${cable}/purchases`, { quantity: 1, totalCostCents: 150, paidFromCash: true });
+    await post("/api/cash/adjustments", { direction: "out", amountCents: 400, reason: "Retiro" });
+
+    const { body } = await call("GET", `/api/cash/sessions/${session.body.id}`, "admin-t");
+    const kinds = body.timeline.map((r: any) => r.kind).sort();
+    expect(kinds).toEqual(["adjustment", "debt_payment", "debt_payment", "expense", "job", "sale", "sale", "sale"]);
+    expect(body.timeline.every((r: any) => r.user === "Franco")).toBe(true);
+    expect(body.timeline.find((r: any) => r.kind === "job").source).toEqual({ type: "job", id: "j1" });
+
+    const current = await call("GET", "/api/cash/current", "admin-t");
+    // 1000 + 100 + 900 + 300 + 2500 - 150 - 400
+    expect(current.body.expectedCents).toBe(4250);
+    expect(1000 + body.totalsByMethod.cash).toBe(4250);
+    expect(body.totalsByMethod).toMatchObject({ transfer: 200, account: 800 });
   });
 });

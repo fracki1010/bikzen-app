@@ -17,6 +17,8 @@ import { isTenantActive, type TenantAuth } from "./repositories/tenantRepository
 // A shop member has tenantId and role. A platform superadmin has superadmin and may have neither.
 export interface AuthUser {
   uid: string;
+  // Shown next to what this user records, such as cash movements.
+  name?: string;
   tenantId?: string;
   role?: "admin" | "staff";
   superadmin?: boolean;

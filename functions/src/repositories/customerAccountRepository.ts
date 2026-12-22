@@ -1,6 +1,7 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
+import type { Actor } from "./cashTimeline.js";
 import { accountCentsOf, MIXED, type PaymentPart } from "./paymentParts.js";
 
 // What the customer owes right now, read inside a transaction. Reading the customer document is what makes
@@ -40,6 +41,7 @@ export async function recordCustomerPayments(
   tenantId: string,
   customerId: string,
   parts: PaymentPart[],
+  createdBy: Actor,
 ): Promise<string[]> {
   const refs = parts.map(() => db.collection(`tenants/${tenantId}/customerPayments`).doc());
   await db.runTransaction(async (tx) => {
@@ -48,7 +50,7 @@ export async function recordCustomerPayments(
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
     const createdAt = new Date().toISOString();
     parts.forEach(({ method, amountCents }, index) => {
-      tx.set(refs[index]!, { customerId, amountCents, method, cashSessionId, createdAt, tenantId });
+      tx.set(refs[index]!, { customerId, amountCents, method, cashSessionId, createdAt, createdBy, tenantId });
     });
   });
   return refs.map((ref) => ref.id);

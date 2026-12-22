@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { isQuantity, roundQuantity } from "@bikzen/shared";
+import type { Actor } from "./cashTimeline.js";
 import { ApiError } from "../errors.js";
 import { recalculateServicesForSupply } from "./recalcRepository.js";
 import { findOpenCashSessionId } from "./cashRepository.js";
@@ -17,7 +18,13 @@ const REASONS: readonly AdjustmentReason[] = ["count", "breakage", "expiry", "ot
 // Records a purchase: stock goes up and the unit cost becomes total / quantity, rounded to the cent.
 // Paid from the drawer, it also records an expense: in the open cash session, or pending when none is open.
 // Services that use the supply are recalculated afterwards, as for any cost change.
-export async function recordPurchase(db: Firestore, tenantId: string, supplyId: string, input: PurchaseInput): Promise<string> {
+export async function recordPurchase(
+  db: Firestore,
+  tenantId: string,
+  supplyId: string,
+  input: PurchaseInput,
+  createdBy: Actor,
+): Promise<string> {
   if (!isQuantity(input.quantity) || input.quantity <= 0) {
     throw new ApiError(400, "VALIDATION", "quantity must be a positive number with at most three decimals");
   }
@@ -58,6 +65,7 @@ export async function recordPurchase(db: Firestore, tenantId: string, supplyId: 
         status: cashSessionId ? "assigned" : "pending",
         supplyMovementId: movementRef.id,
         createdAt,
+        createdBy,
         tenantId,
       });
     }

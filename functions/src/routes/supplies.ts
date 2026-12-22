@@ -20,7 +20,7 @@ import {
   type AdjustmentReason,
 } from "../repositories/inventoryRepository.js";
 import { invalid, isInt, parseText } from "./validation.js";
-import { requireAdmin } from "./guards.js";
+import { actorOf, requireAdmin } from "./guards.js";
 
 const UNITS: readonly SupplyUnit[] = ["unit", "cm"];
 
@@ -94,7 +94,7 @@ export function supplyRoutes(db: Firestore): Router {
       totalCostCents: body.totalCostCents as number,
       supplier: supplier ? supplier : null,
       paidFromCash: body.paidFromCash === true,
-    });
+    }, actorOf(res));
     res.status(201).json({ id });
   });
 

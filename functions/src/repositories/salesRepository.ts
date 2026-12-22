@@ -2,6 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
+import type { Actor } from "./cashTimeline.js";
 import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
 import { type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
 import { markDebtChargeInTx, owedCentsInTx } from "./customerAccountRepository.js";
@@ -67,7 +68,12 @@ export function splitDebtParts(
 
 // Records a counter sale: every line must have a sale price and enough stock, or nothing is recorded.
 // Stock goes down and a "sale" movement is written in the same transaction.
-export async function recordSale(db: Firestore, tenantId: string, input: SaleInput): Promise<{ id: string; totalCents: number }> {
+export async function recordSale(
+  db: Firestore,
+  tenantId: string,
+  input: SaleInput,
+  createdBy: Actor,
+): Promise<{ id: string; totalCents: number }> {
   const supplyLines = input.lines.filter((line): line is SupplyLineInput => !isServiceLine(line));
   const serviceLines = input.lines.filter(isServiceLine);
   const supplyIds = supplyLines.map((line) => line.supplyId);
@@ -191,6 +197,7 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
         method: part.method,
         cashSessionId,
         createdAt,
+        createdBy,
         tenantId,
       });
     });
@@ -205,6 +212,7 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       totalCents: total,
       cashSessionId,
       createdAt,
+      createdBy,
       tenantId,
     });
     return total;
@@ -229,6 +237,7 @@ export async function chargeJob(
   tenantId: string,
   jobId: string,
   input: JobChargeInput,
+  createdBy: Actor,
 ): Promise<{ id: string; totalCents: number }> {
   const jobRef = db.doc(`tenants/${tenantId}/jobs/${jobId}`);
   const saleRef = db.collection(`tenants/${tenantId}/sales`).doc();
@@ -261,6 +270,7 @@ export async function chargeJob(
       totalCents: total,
       cashSessionId,
       createdAt,
+      createdBy,
       tenantId,
     });
     tx.update(jobRef, { chargedSaleId: saleRef.id });

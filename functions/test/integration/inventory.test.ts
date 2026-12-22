@@ -32,7 +32,7 @@ describe("purchases", () => {
   it("10 units for 1500 give unit cost 150 and raise stock by 10 (AC: purchase)", async () => {
     const supplyId = await createSupply(db, TENANT, { name: "Pastilla", unit: "unit", unitCostCents: 0, stockQuantity: 0 });
 
-    await recordPurchase(db, TENANT, supplyId, { quantity: 10, totalCostCents: 1500 });
+    await recordPurchase(db, TENANT, supplyId, { quantity: 10, totalCostCents: 1500 }, { uid: "u-admin", name: null });
 
     const supply = await db.doc(`tenants/${TENANT}/supplies/${supplyId}`).get();
     expect(supply.data()).toMatchObject({ stockQuantity: 10, unitCostCents: 150 });

@@ -22,7 +22,8 @@ async function verifyToken(token: string): Promise<AuthUser | null> {
     const shopTenant = typeof tenantId === "string" && shopRole ? tenantId : undefined;
     const isSuperadmin = superadmin === true;
     if (!shopTenant && !isSuperadmin) return null;
-    return { uid: decoded.uid, tenantId: shopTenant, role: shopRole, superadmin: isSuperadmin };
+    const name = (decoded.name as string | undefined) ?? decoded.email;
+    return { uid: decoded.uid, name, tenantId: shopTenant, role: shopRole, superadmin: isSuperadmin };
   } catch {
     return null;
   }
