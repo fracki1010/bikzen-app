@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { roundQuantity } from "@bikzen/shared";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
+import { Drawer } from "../../components/Drawer";
+import { parseMoneyToCents } from "../catalog/money";
+import { CustomerDebts } from "./CustomerDebts";
 import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
 import { LoadingState } from "../../components/LoadingState";
@@ -19,6 +22,17 @@ interface SupplyForSale {
   stockQuantity: number;
   salePriceCents: number | null;
 }
+
+// A quick service sold at the counter. It has no stock; it only adds its price to the sale.
+interface ServiceDraft {
+  key: string;
+  description: string;
+  unitPriceCents: number;
+  bikeId?: string;
+}
+
+const SERVICE_FIELD =
+  "h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 type PaymentMethod = "cash" | "transfer" | "mercadopago" | "account";
 
@@ -72,6 +86,21 @@ export function PuestoScreen() {
   const [mode, setMode] = useState<"sale" | "job">("sale");
   // Split payment: the same total paid in several methods. Off by default; one method covers the sale.
   const [splitting, setSplitting] = useState(false);
+  const [services, setServices] = useState<ServiceDraft[]>([]);
+  const [serviceOpen, setServiceOpen] = useState(false);
+  const [serviceDescription, setServiceDescription] = useState("");
+  const [servicePrice, setServicePrice] = useState("");
+  const [serviceBikeId, setServiceBikeId] = useState("");
+  const [showDebts, setShowDebts] = useState(false);
+  // Debt of the chosen customer added to this charge (cents). Charged together with the cart, in the same sale.
+  const [debtCents, setDebtCents] = useState(0);
+  // The bikes of the chosen customer; the service can be done on one of them.
+  const customerBikes = useQuery({
+    queryKey: ["customerBikes", customer?.id],
+    queryFn: () =>
+      apiJson<{ id: string; brand: string; model: string }[]>(`/api/customers/${customer?.id}/bikes`),
+    enabled: customer !== null,
+  });
   const [rows, setRows] = useState<PaymentRow[]>([]);
 
   const supplies = useQuery({
@@ -113,22 +142,36 @@ export function PuestoScreen() {
     );
   }, [cartLines]);
 
-  const totalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  const cartCount = cartLines.length + services.length;
+  const totalCents =
+    lines.reduce((sum, line) => sum + line.lineTotalCents, 0) +
+    services.reduce((sum, service) => sum + service.unitPriceCents, 0);
 
-  const split = splitting ? splitState(rows, totalCents) : null;
+  const chargeTotalCents = totalCents + debtCents;
+  const split = splitting ? splitState(rows, chargeTotalCents) : null;
   // Any "account" part (single or split) needs a customer before charging.
   const needsCustomer = splitting ? rows.some((row) => row.method === "account") : payment === "account";
 
   const sell = useMutation({
     mutationFn: async () => {
-      const lineBody = lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity }));
+      const lineBody = [
+        ...lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity })),
+        ...services.map((service) => ({
+          kind: "service" as const,
+          description: service.description,
+          unitPriceCents: service.unitPriceCents,
+          bikeId: service.bikeId,
+        })),
+      ];
       const payBody = split?.parts ? { payments: split.parts } : { paymentMethod: payment };
       const response = await apiFetch("/api/sales", {
         method: "POST",
         body: JSON.stringify({
           ...payBody,
           lines: lineBody,
-          ...(needsCustomer && customer ? { customerId: customer.id } : {}),
+          // Always sent when chosen: the server checks that a service bike belongs to this customer.
+          ...(customer ? { customerId: customer.id } : {}),
+          ...(debtCents > 0 ? { debtPaymentCents: debtCents } : {}),
         }),
       });
       if (!response.ok) {
@@ -140,6 +183,8 @@ export function PuestoScreen() {
     onSuccess: async (result) => {
       setError(null);
       setCart({});
+      setServices([]);
+      setDebtCents(0);
       setSplitting(false);
       setRows([]);
       setDone({ totalCents: result.totalCents });
@@ -153,6 +198,29 @@ export function PuestoScreen() {
       setError(err instanceof ApiRequestError ? err.message : "No se pudo registrar la venta.");
     },
   });
+
+  function addService() {
+    const unitPriceCents = parseMoneyToCents(servicePrice);
+    if (serviceDescription.trim() === "" || !unitPriceCents) return;
+    setDone(null);
+    setServices((current) => [
+      ...current,
+      {
+        key: `${Date.now()}-${current.length}`,
+        description: serviceDescription.trim(),
+        unitPriceCents,
+        bikeId: serviceBikeId || undefined,
+      },
+    ]);
+    setServiceDescription("");
+    setServicePrice("");
+    setServiceBikeId("");
+    setServiceOpen(false);
+  }
+
+  function removeService(key: string) {
+    setServices((current) => current.filter((service) => service.key !== key));
+  }
 
   function addSupply(id: string) {
     setDone(null);
@@ -178,8 +246,9 @@ export function PuestoScreen() {
     });
   }
 
+  // Only valid lines and services are charged; invalid quantities stay visible in the cart but count for nothing.
   const chargeDisabled =
-    cashClosed || lines.length === 0 || sell.isPending || (splitting ? split?.parts == null : false) || (needsCustomer && !customer);
+    cashClosed || lines.length + services.length === 0 || sell.isPending || (splitting ? split?.parts == null : false) || (needsCustomer && !customer);
 
   function toggleSplitting() {
     if (splitting) {
@@ -265,6 +334,13 @@ export function PuestoScreen() {
               className="h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest pr-4 pl-10 text-body-lg text-on-surface shadow-sm placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setServiceOpen(true)}
+            className="min-h-11 self-start rounded-xl border border-outline-variant px-4 text-label-lg font-semibold text-primary hover:bg-surface-container"
+          >
+            Servicio rápido
+          </button>
           {term.trim() !== "" && results.length === 0 && (
             <p className="text-body-md text-on-surface-variant">Sin resultados para la búsqueda.</p>
           )}
@@ -302,11 +378,11 @@ export function PuestoScreen() {
           <div className="flex items-center justify-between">
             <h2 className="text-headline-sm font-semibold text-on-surface">Venta</h2>
             <span className="rounded-full bg-secondary-container px-3 py-1 text-label-md font-semibold text-on-secondary-container">
-              {cartLines.length === 1 ? "1 producto" : `${cartLines.length} productos`}
+              {cartCount === 1 ? "1 producto" : `${cartCount} productos`}
             </span>
           </div>
 
-          {cartLines.length === 0 ? (
+          {cartCount === 0 ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
               <span aria-hidden="true" className="material-symbols-outlined text-[40px] text-outline">
                 shopping_cart
@@ -387,22 +463,137 @@ export function PuestoScreen() {
               })}
             </ul>
           )}
+          {services.length > 0 && (
+            <ul aria-label="Servicios en la venta" className="flex flex-col gap-3">
+              {services.map((service) => (
+                <li key={service.key} className="flex items-start justify-between gap-3 rounded-xl bg-surface-container p-4">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-body-lg font-semibold text-on-surface">{service.description}</span>
+                    <span className="text-body-sm text-on-surface-variant">Servicio</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-semibold tabular-nums">{formatMoney(service.unitPriceCents)}</span>
+                    <button
+                      type="button"
+                      aria-label={`Quitar servicio ${service.description}`}
+                      onClick={() => removeService(service.key)}
+                      className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-label-lg font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-error"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
+
+        <Drawer
+          open={showDebts && customer !== null}
+          title="Deudas del cliente"
+          onClose={() => setShowDebts(false)}
+        >
+          {customer && (
+            <CustomerDebts
+              customerId={customer.id}
+              onAddToCart={(amount) => {
+                setDebtCents(amount);
+                setShowDebts(false);
+              }}
+            />
+          )}
+        </Drawer>
+
+        <Drawer open={serviceOpen} title="Servicio rápido" onClose={() => setServiceOpen(false)}>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addService();
+            }}
+          >
+            <label className="flex flex-col gap-1.5">
+              <span className="text-label-lg text-on-surface">Descripción</span>
+              <input
+                type="text"
+                aria-label="Descripción del servicio"
+                value={serviceDescription}
+                onChange={(event) => setServiceDescription(event.target.value)}
+                className={SERVICE_FIELD}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-label-lg text-on-surface">Precio</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="Precio del servicio"
+                value={servicePrice}
+                onChange={(event) => setServicePrice(event.target.value)}
+                className={SERVICE_FIELD}
+              />
+            </label>
+            {customer && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-label-lg text-on-surface">Bici (opcional)</span>
+                <select
+                  aria-label="Bici del servicio"
+                  value={serviceBikeId}
+                  onChange={(event) => setServiceBikeId(event.target.value)}
+                  className={SERVICE_FIELD}
+                >
+                  <option value="">Sin bici</option>
+                  {(customerBikes.data ?? []).map((bike) => (
+                    <option key={bike.id} value={bike.id}>
+                      {`${bike.brand} ${bike.model}`.trim()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button
+              type="submit"
+              disabled={serviceDescription.trim() === "" || !parseMoneyToCents(servicePrice)}
+              className="min-h-11 rounded-xl bg-primary px-4 text-label-lg font-semibold text-on-primary disabled:opacity-50"
+            >
+              Agregar al carrito
+            </button>
+          </form>
+        </Drawer>
 
         <section aria-label="Cliente" className={CARD}>
           <h2 className="text-headline-sm font-semibold text-on-surface">Cliente</h2>
-          <CustomerPicker label="Cliente" selected={customer} onSelect={setCustomer} />
+          <CustomerPicker
+            label="Cliente"
+            selected={customer}
+            onBalanceClick={() => setShowDebts(true)}
+            onSelect={(next) => {
+              setCustomer(next);
+              // A debt belongs to the customer it was loaded for.
+              setDebtCents(0);
+              // A service's bike belongs to one customer: changing the customer keeps the service but drops its bike.
+              setServices((current) => current.map((service) => ({ ...service, bikeId: undefined })));
+            }}
+          />
         </section>
 
         <section id="cobro" aria-label="Cobro" className={CARD}>
           <h2 className="text-headline-sm font-semibold text-on-surface">Cobro</h2>
           <div className="flex items-end justify-between">
             <span className="text-label-lg text-on-surface-variant">Total</span>
-            <span className="text-headline-md font-bold text-on-surface">{formatMoney(totalCents)}</span>
+            <span className="text-headline-md font-bold text-on-surface">{formatMoney(chargeTotalCents)}</span>
           </div>
+          {debtCents > 0 && (
+            <div className="flex items-center justify-between gap-3 text-body-md text-on-surface-variant">
+              <span>Deuda anterior: {formatMoney(debtCents)}</span>
+              <button type="button" onClick={() => setDebtCents(0)} className="min-h-11 rounded-lg px-2 font-semibold text-primary">
+                Quitar
+              </button>
+            </div>
+          )}
 
           {splitting ? (
-            <SplitPaymentEditor totalCents={totalCents} options={PAYMENT_OPTIONS} rows={rows} onChange={setRows} />
+            <SplitPaymentEditor totalCents={chargeTotalCents} options={PAYMENT_OPTIONS} rows={rows} onChange={setRows} />
           ) : (
           <div role="radiogroup" aria-label="Forma de pago" className="grid grid-cols-2 gap-2">
             {PAYMENT_OPTIONS.map((option) => {
@@ -464,15 +655,15 @@ export function PuestoScreen() {
             onClick={() => sell.mutate()}
             className="min-h-14 w-full rounded-2xl bg-primary-container px-4 text-headline-sm font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
           >
-            {sell.isPending ? "Cobrando..." : `Cobrar ${formatMoney(totalCents)}`}
+            {sell.isPending ? "Cobrando..." : `Cobrar ${formatMoney(chargeTotalCents)}`}
           </button>
         </section>
       </div>
 
       {/* Portal: the page wrapper has a transform (enter animation), which would make "fixed" relative to it. */}
-      {cartLines.length > 0 &&
+      {cartCount > 0 &&
         createPortal(
-          <CartTotalBar count={lines.length} totalCents={totalCents} />,
+          <CartTotalBar count={lines.length + services.length} totalCents={chargeTotalCents} />,
           document.body,
         )}
     </div>

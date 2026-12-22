@@ -160,3 +160,45 @@ export async function updateJobDetail(db: Firestore, tenantId: string, jobId: st
   await ref.update({ detail });
   return true;
 }
+
+export interface BikeServiceEntry {
+  saleId: string;
+  createdAt: string;
+  description: string;
+  priceCents: number;
+}
+
+// The service lines of one sale that were done on this bike. Pure, so the history rule runs without Firestore.
+export function bikeServiceEntries(
+  sale: { id: string; createdAt: string; lines?: unknown[] },
+  bikeId: string,
+): BikeServiceEntry[] {
+  return (sale.lines ?? []).flatMap((raw) => {
+    const line = raw as { kind?: string; description?: string; unitPriceCents?: number; bikeId?: string | null };
+    if (line.kind !== "service" || line.bikeId !== bikeId) return [];
+    return [
+      {
+        saleId: sale.id,
+        createdAt: sale.createdAt,
+        description: line.description ?? "",
+        priceCents: line.unitPriceCents ?? 0,
+      },
+    ];
+  });
+}
+
+// Quick services sold for this bike, newest first.
+export async function listBikeServices(db: Firestore, tenantId: string, bikeId: string): Promise<BikeServiceEntry[]> {
+  const snap = await db
+    .collection(`tenants/${tenantId}/sales`)
+    .where("serviceBikeIds", "array-contains", bikeId)
+    .get();
+  return snap.docs
+    .flatMap((doc) =>
+      bikeServiceEntries(
+        { id: doc.id, createdAt: doc.get("createdAt") as string, lines: doc.get("lines") as unknown[] },
+        bikeId,
+      ),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}

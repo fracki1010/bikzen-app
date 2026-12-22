@@ -89,3 +89,73 @@ export async function listCustomerBalances(db: Firestore, tenantId: string) {
     }))
     .sort((a, b) => b.balanceCents - a.balanceCents);
 }
+
+export interface OpenDebt {
+  saleId: string;
+  createdAt: string;
+  amountCents: number;
+  pendingCents: number;
+}
+
+// Payments are not tied to a sale, so they settle the oldest debts first (FIFO).
+// Pure: the pending amount of each debt is derived on read, never stored.
+export function allocateDebts(
+  sales: { id: string; createdAt: string; amountCents: number }[],
+  paidCents: number,
+): OpenDebt[] {
+  let remaining = Math.max(paidCents, 0);
+  return [...sales]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .flatMap((sale) => {
+      const settled = Math.min(sale.amountCents, remaining);
+      remaining -= settled;
+      const pendingCents = sale.amountCents - settled;
+      return pendingCents > 0
+        ? [{ saleId: sale.id, createdAt: sale.createdAt, amountCents: sale.amountCents, pendingCents }]
+        : [];
+    });
+}
+
+// The open debts of a customer, oldest first, each with what its sale was for and its bike when it is a workshop job.
+export async function listOpenDebts(db: Firestore, tenantId: string, customerId: string) {
+  const [salesSnap, paymentsSnap] = await Promise.all([
+    db
+      .collection(`tenants/${tenantId}/sales`)
+      .where("customerId", "==", customerId)
+      .where("paymentMethod", "in", ["account", MIXED])
+      .get(),
+    db.collection(`tenants/${tenantId}/customerPayments`).where("customerId", "==", customerId).get(),
+  ]);
+  const paidCents = paymentsSnap.docs.reduce((sum, doc) => sum + (doc.data().amountCents as number), 0);
+  const salesById = new Map(salesSnap.docs.map((doc) => [doc.id, doc.data()]));
+  const debts = allocateDebts(
+    salesSnap.docs.map((doc) => ({
+      id: doc.id,
+      createdAt: doc.data().createdAt as string,
+      amountCents: accountCentsOf(doc.data()),
+    })),
+    paidCents,
+  );
+
+  return Promise.all(
+    debts.map(async (debt) => {
+      const sale = salesById.get(debt.saleId) ?? {};
+      const jobId = sale.jobId as string | undefined;
+      if (!jobId) {
+        const names = ((sale.lines ?? []) as { name?: string; description?: string }[])
+          .map((line) => line.name ?? line.description ?? "")
+          .filter(Boolean);
+        return { ...debt, description: names.join(", ") || "Venta a cuenta", bike: null };
+      }
+      const job = (await db.doc(`tenants/${tenantId}/jobs/${jobId}`).get()).data() ?? {};
+      const bikeId = job.bikeId as string | undefined;
+      const bike = bikeId ? (await db.doc(`tenants/${tenantId}/bikes/${bikeId}`).get()).data() : undefined;
+      const jobNames = ((job.lines ?? []) as { name?: string }[]).map((line) => line.name ?? "").filter(Boolean);
+      return {
+        ...debt,
+        description: jobNames.join(", ") || "Trabajo de taller",
+        bike: bike ? `${bike.brand ?? ""} ${bike.model ?? ""}`.trim() || null : null,
+      };
+    }),
+  );
+}

@@ -4,13 +4,35 @@ import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
 import { type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
+import { getCustomerBalance } from "./customerAccountRepository.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export interface SaleLineInput {
+export type SaleStatus = "confirmed" | "cancelled";
+
+// Sales stored before the status field existed are confirmed.
+export function saleStatusOf(sale: Record<string, unknown>): SaleStatus {
+  return sale.status === "cancelled" ? "cancelled" : "confirmed";
+}
+
+export interface SupplyLineInput {
   supplyId: string;
   quantity: number;
+}
+
+// A service sold at the counter. It involves no stock; the bike is optional and feeds its history.
+export interface ServiceLineInput {
+  kind: "service";
+  description: string;
+  unitPriceCents: number;
+  bikeId?: string;
+}
+
+export type SaleLineInput = SupplyLineInput | ServiceLineInput;
+
+export function isServiceLine(line: SaleLineInput): line is ServiceLineInput {
+  return "kind" in line && line.kind === "service";
 }
 
 export interface SaleInput {
@@ -20,19 +42,56 @@ export interface SaleInput {
   payments?: PaymentPart[];
   // Required (and validated) when any part is "account".
   customerId?: string;
+  // Part of the payment that settles the customer's open debts (T6). Charged in the same transaction as the sale.
+  debtPaymentCents?: number;
+}
+
+// Splits the payment parts between the debt and the sale: the debt takes the first money, the sale the rest.
+// Pure, so the rule is tested without Firestore.
+export function splitDebtParts(
+  parts: PaymentPart[],
+  debtCents: number,
+): { debtParts: PaymentPart[]; saleParts: PaymentPart[] } {
+  let left = debtCents;
+  const debtParts: PaymentPart[] = [];
+  const saleParts: PaymentPart[] = [];
+  for (const part of parts) {
+    const toDebt = Math.min(part.amountCents, left);
+    left -= toDebt;
+    if (toDebt > 0) debtParts.push({ method: part.method, amountCents: toDebt });
+    const rest = part.amountCents - toDebt;
+    if (rest > 0) saleParts.push({ method: part.method, amountCents: rest });
+  }
+  return { debtParts, saleParts };
 }
 
 // Records a counter sale: every line must have a sale price and enough stock, or nothing is recorded.
 // Stock goes down and a "sale" movement is written in the same transaction.
 export async function recordSale(db: Firestore, tenantId: string, input: SaleInput): Promise<{ id: string; totalCents: number }> {
-  const supplyIds = input.lines.map((line) => line.supplyId);
+  const supplyLines = input.lines.filter((line): line is SupplyLineInput => !isServiceLine(line));
+  const serviceLines = input.lines.filter(isServiceLine);
+  const supplyIds = supplyLines.map((line) => line.supplyId);
   if (new Set(supplyIds).size !== supplyIds.length) {
     throw new ApiError(400, "VALIDATION", "a supply can appear only once per sale");
+  }
+  for (const line of serviceLines) {
+    if (!Number.isInteger(line.unitPriceCents) || line.unitPriceCents <= 0) {
+      throw new ApiError(400, "VALIDATION", "a service needs a positive price");
+    }
   }
 
   const usesAccount = input.payments
     ? input.payments.some((part) => part.method === "account")
     : input.paymentMethod === "account";
+  // Debt payments need a customer and cannot be mixed with a new account debt in the same charge.
+  const debtCents = input.debtPaymentCents ?? 0;
+  if (debtCents > 0) {
+    if (!input.customerId) throw new ApiError(400, "VALIDATION", "customerId is required to pay debts");
+    if (usesAccount) throw new ApiError(400, "VALIDATION", "A debt payment cannot be mixed with an account part");
+    // Checked before the transaction: a debt paid in another sale at the same moment is not seen here (known limit).
+    const { balanceCents } = await getCustomerBalance(db, tenantId, input.customerId);
+    if (debtCents > balanceCents) throw new ApiError(400, "VALIDATION", "The payment is more than the customer owes");
+  }
   if (usesAccount && input.customerId === DEFAULT_CUSTOMER_ID) {
     await ensureDefaultCustomer(db, tenantId);
   }
@@ -44,13 +103,22 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
     // Sales belong to the open cash session, so none can happen while the drawer is closed.
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
 
-    // Read every supply first: Firestore transactions require all reads before writes.
+    // Read every supply and bike first: Firestore transactions require all reads before writes.
     const reads = await Promise.all(
-      input.lines.map(async (line) => ({
+      supplyLines.map(async (line) => ({
         line,
         snap: await tx.get(db.doc(`tenants/${tenantId}/supplies/${line.supplyId}`)),
       })),
     );
+    // A service can only be done on a bike of the customer the sale is for (R8).
+    for (const line of serviceLines) {
+      if (!line.bikeId) continue;
+      const bike = await tx.get(db.doc(`tenants/${tenantId}/bikes/${line.bikeId}`));
+      if (!bike.exists) throw new ApiError(404, "NOT_FOUND", "Bike not found");
+      if (bike.data()?.customerId !== input.customerId) {
+        throw new ApiError(400, "VALIDATION", "The bike does not belong to the sale's customer");
+      }
+    }
 
     const saleLines = reads.map(({ line, snap }) => {
       if (!snap.exists) throw new ApiError(404, "NOT_FOUND", `Supply ${line.supplyId} not found`);
@@ -64,6 +132,7 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
         throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${data.name}`);
       }
       return {
+        kind: "supply" as const,
         ref: snap.ref,
         supplyId: line.supplyId,
         name: data.name as string,
@@ -74,8 +143,20 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       };
     });
 
-    const total = saleLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
-    const fields = paymentFields(resolvePaymentParts(PAYMENT_METHODS, total, input.paymentMethod, input.payments));
+    const storedServiceLines = serviceLines.map((line) => ({
+      kind: "service" as const,
+      description: line.description,
+      unitPriceCents: line.unitPriceCents,
+      quantity: 1,
+      lineTotalCents: line.unitPriceCents,
+      bikeId: line.bikeId ?? null,
+    }));
+    const total =
+      saleLines.reduce((sum, line) => sum + line.lineTotalCents, 0) +
+      storedServiceLines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const allParts = resolvePaymentParts(PAYMENT_METHODS, total + debtCents, input.paymentMethod, input.payments);
+    const { debtParts, saleParts } = splitDebtParts(allParts, debtCents);
+    const fields = paymentFields(saleParts);
 
     if (fields.accountCents > 0) {
       if (!input.customerId) throw new ApiError(400, "VALIDATION", "customerId is required when part of the payment is account");
@@ -97,9 +178,24 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
       });
     });
 
+    // Debt payments: one customer payment per part, in the open session, so they count in the drawer.
+    debtParts.forEach((part) => {
+      tx.set(db.collection(`tenants/${tenantId}/customerPayments`).doc(), {
+        customerId: input.customerId as string,
+        amountCents: part.amountCents,
+        method: part.method,
+        cashSessionId,
+        createdAt,
+        tenantId,
+      });
+    });
+
     tx.set(saleRef, {
       ...fields,
-      lines: saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line),
+      status: "confirmed" satisfies SaleStatus,
+      // Top-level copy of the bikes used by service lines, so the bike history can query it.
+      serviceBikeIds: [...new Set(serviceLines.flatMap((line) => (line.bikeId ? [line.bikeId] : [])))],
+      lines: [...saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line), ...storedServiceLines],
       customerId: fields.accountCents > 0 ? (input.customerId ?? null) : null,
       totalCents: total,
       cashSessionId,
@@ -153,6 +249,7 @@ export async function chargeJob(
 
     tx.set(saleRef, {
       ...fields,
+      status: "confirmed" satisfies SaleStatus,
       lines: [],
       jobId,
       customerId: fields.accountCents > 0 ? customerId : null,

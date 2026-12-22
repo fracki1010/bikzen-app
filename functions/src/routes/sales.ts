@@ -11,17 +11,42 @@ import {
   type SaleInput,
 } from "../repositories/salesRepository.js";
 import type { PaymentPart } from "../repositories/paymentParts.js";
-import { invalid, parseText } from "./validation.js";
+import { invalid, isInt, parseText } from "./validation.js";
 import { requireAdmin } from "./guards.js";
 
 const MAX_LINES = 50;
+const MAX_DESCRIPTION_LENGTH = 200;
 
 function parseSale(body: Record<string, unknown>): SaleInput {
+  const sale = parseSaleBase(body);
+  if (body.debtPaymentCents === undefined) return sale;
+  if (!isInt(body.debtPaymentCents) || (body.debtPaymentCents as number) <= 0) {
+    invalid("debtPaymentCents must be a positive integer");
+  }
+  return { ...sale, debtPaymentCents: body.debtPaymentCents as number };
+}
+
+function parseSaleBase(body: Record<string, unknown>): SaleInput {
   if (!Array.isArray(body.lines) || body.lines.length === 0) invalid("lines must be a non-empty list");
   if (body.lines.length > MAX_LINES) invalid(`a sale has at most ${MAX_LINES} lines`);
 
   const lines = body.lines.map((raw, index) => {
     const line = (raw ?? {}) as Record<string, unknown>;
+    if (line.kind !== undefined && line.kind !== "service") invalid(`lines[${index}].kind must be "service" when sent`);
+    if (line.kind === "service") {
+      const description = parseText(line.description, `lines[${index}].description`, true) as string;
+      if (description.length > MAX_DESCRIPTION_LENGTH) invalid(`lines[${index}].description is too long`);
+      if (!isInt(line.unitPriceCents) || (line.unitPriceCents as number) <= 0) {
+        invalid(`lines[${index}].unitPriceCents must be a positive integer`);
+      }
+      const bikeId = parseText(line.bikeId, `lines[${index}].bikeId`, false);
+      return {
+        kind: "service" as const,
+        description,
+        unitPriceCents: line.unitPriceCents as number,
+        bikeId: bikeId || undefined,
+      };
+    }
     const supplyId = parseText(line.supplyId, `lines[${index}].supplyId`, true) as string;
     if (!isQuantity(line.quantity) || (line.quantity as number) <= 0) {
       invalid(`lines[${index}].quantity must be a positive number with at most three decimals`);
@@ -42,7 +67,9 @@ function parseSale(body: Record<string, unknown>): SaleInput {
   if (paymentMethod === "account") {
     return { lines, paymentMethod, customerId: parseText(body.customerId, "customerId", true) as string };
   }
-  return { lines, paymentMethod };
+  // Optional for other methods: the customer is still needed to check that a service bike is theirs.
+  const customerId = parseText(body.customerId, "customerId", false);
+  return { lines, paymentMethod, ...(customerId ? { customerId } : {}) };
 }
 
 function parseParts(raw: unknown): PaymentPart[] {

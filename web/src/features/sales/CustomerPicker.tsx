@@ -34,10 +34,13 @@ export function CustomerPicker({
   label,
   selected,
   onSelect,
+  onBalanceClick,
 }: {
   label: string;
   selected: PickerCustomer | null;
   onSelect: (customer: PickerCustomer | null) => void;
+  // When given, the balance becomes a button that opens the customer's debts.
+  onBalanceClick?: () => void;
 }) {
   const [term, setTerm] = useState("");
   const customers = useQuery({
@@ -82,15 +85,24 @@ export function CustomerPicker({
             Cambiar
           </button>
         </div>
-        {selected.id !== DEFAULT_CUSTOMER_ID && (
-          <span className="text-body-sm text-on-surface-variant">
-            {balance.data
-              ? `Saldo: ${formatMoney(balance.data.balanceCents)}`
-              : balance.isError
-                ? "No se pudo cargar el saldo."
-                : "Cargando saldo..."}
-          </span>
-        )}
+        {selected.id !== DEFAULT_CUSTOMER_ID &&
+          (onBalanceClick && balance.data ? (
+            <button
+              type="button"
+              onClick={onBalanceClick}
+              className="min-h-11 self-start rounded-lg px-1 text-left text-body-sm font-semibold text-primary underline-offset-2 hover:underline"
+            >
+              {`Saldo: ${formatMoney(balance.data.balanceCents)}`}
+            </button>
+          ) : (
+            <span className="text-body-sm text-on-surface-variant">
+              {balance.data
+                ? `Saldo: ${formatMoney(balance.data.balanceCents)}`
+                : balance.isError
+                  ? "No se pudo cargar el saldo."
+                  : "Cargando saldo..."}
+            </span>
+          ))}
       </div>
     );
   }

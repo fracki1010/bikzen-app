@@ -9,6 +9,7 @@ import {
   getJobPricing,
   listAllBikes,
   listBikeJobs,
+  listBikeServices,
   updateBike,
   updateJobDetail,
   type BikePatch,
@@ -162,6 +163,10 @@ export function bikeRoutes(db: Firestore): Router {
 
   router.get("/bikes/:id/jobs", async (req, res) => {
     res.json(await listBikeJobs(db, res.locals.user.tenantId, String(req.params.id)));
+  });
+
+  router.get("/bikes/:id/services", async (req, res) => {
+    res.json(await listBikeServices(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
   router.get("/jobs/:id/pricing", requireAdmin, async (req, res) => {

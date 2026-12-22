@@ -10,7 +10,13 @@ import {
   type CustomerInput,
   type CustomerPatch,
 } from "../repositories/customerRepository.js";
-import { getCustomerBalance, listCustomerBalances, recordCustomerPayments, PAYMENT_METHODS } from "../repositories/customerAccountRepository.js";
+import {
+  getCustomerBalance,
+  listCustomerBalances,
+  listOpenDebts,
+  recordCustomerPayments,
+  PAYMENT_METHODS,
+} from "../repositories/customerAccountRepository.js";
 import { resolvePaymentParts, type PaymentPart } from "../repositories/paymentParts.js";
 import { requireAdmin } from "./guards.js";
 import { createBike, listBikesForCustomer } from "../repositories/bikeRepository.js";
@@ -96,6 +102,10 @@ export function customerRoutes(db: Firestore): Router {
 
   router.get("/customers/:id/balance", requireAdmin, async (req, res) => {
     res.json(await getCustomerBalance(db, res.locals.user.tenantId, String(req.params.id)));
+  });
+
+  router.get("/customers/:id/debts", requireAdmin, async (req, res) => {
+    res.json(await listOpenDebts(db, res.locals.user.tenantId, String(req.params.id)));
   });
 
   router.post("/bikes", async (req, res) => {

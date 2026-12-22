@@ -57,6 +57,14 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 // Markup follows the Stitch screen "Bikzen - Ficha de bicicleta".
+// A quick service sold at the counter for this bike (see the sales API).
+interface BikeService {
+  saleId: string;
+  createdAt: string;
+  description: string;
+  priceCents: number;
+}
+
 export function BikeDetail() {
   const { bikeId = "" } = useParams();
   const [registering, setRegistering] = useState(false);
@@ -69,6 +77,11 @@ export function BikeDetail() {
   const jobs = useQuery({
     queryKey: ["jobs", bikeId],
     queryFn: () => getJson<Job[]>(`/api/bikes/${bikeId}/jobs`),
+  });
+
+  const services = useQuery({
+    queryKey: ["bikeServices", bikeId],
+    queryFn: () => getJson<BikeService[]>(`/api/bikes/${bikeId}/services`),
   });
 
   const [service, setService] = useState("");
@@ -232,6 +245,29 @@ export function BikeDetail() {
               </li>
             ))}
           </ul>
+          {services.data && services.data.length > 0 && (
+            <>
+              <h3 className="text-label-lg text-on-surface">Servicios rápidos</h3>
+              <ul
+                aria-label="Servicios rápidos de la bici"
+                className="divide-y divide-surface-container rounded-xl bg-surface-container-lowest ring-1 ring-outline-variant/40"
+              >
+                {services.data.map((service) => (
+                  <li key={`${service.saleId}-${service.description}`} className="flex min-h-11 items-center justify-between p-4">
+                    <div className="pr-3">
+                      <span className="block text-label-md text-on-surface-variant">
+                        {new Date(service.createdAt).toLocaleDateString("es-AR")}
+                      </span>
+                      <span className="mt-0.5 block text-body-lg font-medium text-on-surface">{service.description}</span>
+                    </div>
+                    <span className="shrink-0 text-headline-sm tabular-nums text-on-surface">
+                      {formatMoney(service.priceCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       </div>
 
