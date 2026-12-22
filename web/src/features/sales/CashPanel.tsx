@@ -4,7 +4,7 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { Drawer } from "../../components/Drawer";
 import { AdjustmentForm } from "./AdjustmentForm";
-import { CashStatusPill } from "./cashUi";
+import { CashStatusPill, differenceText } from "./cashUi";
 
 interface CashSession {
   id: string;
@@ -61,14 +61,7 @@ function BreakdownLine({ label, value, tone }: { label: string; value: string; t
 // Live difference while counting: what the drawer holds versus what the system expects.
 function CountPreview({ countedCents, expectedCents }: { countedCents: number; expectedCents: number }) {
   const diff = countedCents - expectedCents;
-  if (diff === 0) {
-    return <p className="text-body-sm font-semibold text-on-surface">Cuadra con lo esperado.</p>;
-  }
-  return (
-    <p className={`text-body-sm font-semibold ${diff > 0 ? "text-on-surface" : "text-error"}`}>
-      {diff > 0 ? `Sobran ${formatMoney(diff)}` : `Faltan ${formatMoney(-diff)}`}
-    </p>
-  );
+  return <p className={`text-body-sm font-semibold ${diff < 0 ? "text-error" : "text-on-surface"}`}>{differenceText(diff)}</p>;
 }
 
 // Admin cash drawer: opens a session with the starting cash, and closes it with the counted amount.
@@ -240,7 +233,7 @@ export function CashPanel() {
       {closed && (
         <p role="status" className="rounded-xl bg-surface-container p-4 text-body-sm text-on-surface">
           Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}.
-          Diferencia {formatMoney(closed.differenceCents ?? 0)}.
+          <span className="block font-semibold">{differenceText(closed.differenceCents ?? 0)}</span>
         </p>
       )}
 

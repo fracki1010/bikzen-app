@@ -185,6 +185,52 @@ describe("Caja", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ direction: "out", amountCents: 1500, reason: "Propina" });
   });
 
+  it("does not save an adjustment without a reason", async () => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 2000 };
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith("/api/cash/current")) return json(current);
+      if (url.includes("/api/cash/sessions")) return json({ items: [open], nextCursor: null });
+      return json([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderAt("/caja");
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar ajuste" }));
+    const form = await screen.findByRole("form", { name: "Registrar ajuste" });
+    fireEvent.change(within(form).getByLabelText("Monto"), { target: { value: "15" } });
+    fireEvent.change(within(form).getByLabelText("Motivo personalizado"), { target: { value: "   " } });
+    fireEvent.click(within(form).getByRole("button", { name: "Registrar ajuste" }));
+    expect(within(form).getByRole("alert").textContent).toBe("Elegí un motivo o escribí uno.");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it.each([
+    [-500, "Faltan $ 5,00"],
+    [500, "Sobran $ 5,00"],
+    [0, "Cuadra con lo esperado."],
+  ])("shows counted, expected and the difference in words after closing (%i)", async (differenceCents, text) => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 5500 };
+    const countedCents = 5500 + differenceCents;
+    let isClosed = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          isClosed = true;
+          return json({ ...closed, countedCents, differenceCents });
+        }
+        if (url.endsWith("/api/cash/current")) return json(isClosed ? null : current);
+        if (url.includes("/api/cash/sessions")) return json({ items: [], nextCursor: null });
+        return json([]);
+      }),
+    );
+    renderAt("/caja");
+    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: String(countedCents / 100) } });
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain(`Contado $ ${countedCents / 100},00, esperado $ 55,00`);
+    expect(status.textContent).toContain(text);
+  });
+
   it("fills the date range from the quick presets in Argentina time", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-15T15:00:00Z"));

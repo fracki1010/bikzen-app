@@ -8,7 +8,7 @@ import { formatQuantity } from "../../lib/quantity";
 import { lastOfPreviousMonth, firstOfMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatMoney } from "../catalog/money";
 import { CashPanel } from "./CashPanel";
-import { CashStatusPill, DifferenceChip } from "./cashUi";
+import { CashStatusPill, DifferenceChip, differenceText } from "./cashUi";
 
 interface Session {
   id: string;
@@ -408,6 +408,7 @@ export function CajaDetail() {
                     {formatMoney(s.differenceCents ?? 0)}
                   </span>
                 </div>
+                <p className="col-span-3 text-body-sm text-on-surface">{differenceText(s.differenceCents ?? 0)}</p>
               </div>
             ) : (
               <div className="rounded-xl bg-surface-container p-4">
