@@ -88,6 +88,38 @@ describe("Caja", () => {
     expect(screen.getByRole("link", { name: /Caja/ }).getAttribute("href")).toBe("/caja");
   });
 
+  it("lists every movement with its data, and opens the sale, the job or the customer", async () => {
+    const row = { createdAt: "2026-03-05T13:00:00.000Z", method: "cash", user: "Franco", description: null, source: null };
+    const detail = {
+      ...DETAIL,
+      sales: [{ ...DETAIL.sales[0], lines: [{ name: "Cámara 29", quantity: 2, totalCents: 3000 }] }],
+      timeline: [
+        { ...row, id: "a:cash", kind: "sale", description: "Cámara 29", amountCents: 3000, source: { type: "sale", id: "a" } },
+        { ...row, id: "j:transfer", kind: "job", method: "transfer", amountCents: 1500, source: { type: "job", id: "j1" } },
+        { ...row, id: "p", kind: "debt_payment", description: "Ana", amountCents: 900, source: { type: "customer", id: "c1" } },
+        { ...row, id: "x", kind: "adjustment", description: "Propina", amountCents: -250, user: null },
+      ],
+      totalsByMethod: { cash: 3650, transfer: 1500 },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => json(detail)));
+    renderAt("/caja/s1");
+
+    const rows = within(await screen.findByRole("list", { name: "Lista de movimientos" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    const hour = new Date(row.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+    for (const text of ["Venta", "Cámara 29", hour, "Efectivo", "Franco", "+ $ 30,00"]) expect(rows[0]?.textContent).toContain(text);
+    expect(within(rows[1]!).getByRole("link").getAttribute("href")).toBe("/jobs/j1");
+    expect(rows[2]?.textContent).toContain("Ana");
+    expect(within(rows[2]!).getByRole("link").getAttribute("href")).toBe("/customers/c1");
+    for (const text of ["Ajuste", "Propina", "Sin usuario", "− $ 2,50"]) expect(rows[3]?.textContent).toContain(text);
+    expect(within(rows[3]!).queryByRole("button")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Totales por medio de pago" })).getByText("+ $ 36,50")).toBeTruthy();
+
+    fireEvent.click(within(rows[0]!).getByRole("button"));
+    const dialog = screen.getByRole("dialog", { name: "Detalle de la venta" });
+    expect(within(dialog).getByText("2 × Cámara 29")).toBeTruthy();
+  });
+
   it("no longer renders the cash panel on the counter", async () => {
     stub([]);
     renderAt("/puesto");

@@ -1,6 +1,6 @@
 import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
-import { type Actor, cashTimeline, totalsByMethod } from "./cashTimeline.js";
+import { type Actor, cashTimeline, type CashTimelineRow, totalsByMethod } from "./cashTimeline.js";
 import { cashCentsOf, MIXED, partsOf } from "./paymentParts.js";
 
 export interface CashSession {
@@ -318,6 +318,11 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
       totalCents: doc.data().totalCents as number,
       parts: partsOf(doc.data()),
       customerId: (doc.data().customerId as string | undefined) ?? null,
+      lines: ((doc.data().lines ?? []) as DocumentData[]).map((line) => ({
+        name: (line.name ?? line.description ?? "") as string,
+        quantity: line.quantity as number,
+        totalCents: line.lineTotalCents as number,
+      })),
       createdAt: doc.data().createdAt as string,
     }))
     .sort(byCreatedAt);
@@ -350,6 +355,19 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
     customerPayments: stored(paymentsSnap.docs),
     cashMovements: stored([...expensesSnap.docs, ...adjustmentsSnap.docs]),
   });
+
+  // Job charges and debt payments store only an id, so their text comes from the job or the customer.
+  const pathOf = (row: CashTimelineRow) =>
+    row.source && row.source.type !== "sale" ? `tenants/${tenantId}/${row.source.type}s/${row.source.id}` : null;
+  const paths = [...new Set(timeline.flatMap((row) => pathOf(row) ?? []))];
+  const linked = paths.length > 0 ? await db.getAll(...paths.map((path) => db.doc(path))) : [];
+  const textByPath = new Map(
+    linked.map((doc) => {
+      const jobLines = (doc.get("lines") ?? []) as { name: string }[];
+      return [doc.ref.path, (doc.get("name") as string | undefined) ?? (jobLines.map((line) => line.name).join(", ") || null)];
+    }),
+  );
+  for (const row of timeline) row.description ??= textByPath.get(pathOf(row) ?? "") ?? null;
 
   return {
     session: toSession(sessionSnap.id, sessionSnap.data() ?? {}),

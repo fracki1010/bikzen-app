@@ -357,7 +357,7 @@ describe("cash session timeline", () => {
   it("lists every kind of movement with its user, and its cash adds up to the expected cash", async () => {
     await db.doc(`tenants/${T}/customers/c1`).set({ name: "Ana", nameLower: "ana", active: true, tenantId: T });
     await db.doc(`tenants/${T}/bikes/b1`).set({ customerId: "c1", brand: "Oxford", model: "Rutero", tenantId: T });
-    await db.doc(`tenants/${T}/jobs/j1`).set({ bikeId: "b1", totalSaleCents: 2500, tenantId: T });
+    await db.doc(`tenants/${T}/jobs/j1`).set({ bikeId: "b1", totalSaleCents: 2500, lines: [{ name: "Centrado", salePriceCents: 2500 }], tenantId: T });
     const post = async (path: string, body: unknown) => {
       const res = await call("POST", path, "admin-t", body);
       expect(res.status, path).toBe(201);
@@ -377,6 +377,11 @@ describe("cash session timeline", () => {
     expect(kinds).toEqual(["adjustment", "debt_payment", "debt_payment", "expense", "job", "sale", "sale", "sale"]);
     expect(body.timeline.every((r: any) => r.user === "Franco")).toBe(true);
     expect(body.timeline.find((r: any) => r.kind === "job").source).toEqual({ type: "job", id: "j1" });
+
+    // What the cash screen shows for each row and for the opened sale.
+    expect(body.timeline.find((r: any) => r.kind === "job").description).toBe("Centrado");
+    expect(body.timeline.filter((r: any) => r.kind === "debt_payment").map((r: any) => r.description)).toEqual(["Ana", "Ana"]);
+    expect(body.sales[0].lines).toEqual([{ name: expect.any(String), quantity: 1, totalCents: 900 }]);
 
     const current = await call("GET", "/api/cash/current", "admin-t");
     // 1000 + 100 + 900 + 300 + 2500 - 150 - 400

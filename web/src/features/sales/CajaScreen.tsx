@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiJson } from "../../lib/api";
+import { Drawer } from "../../components/Drawer";
 import { formatDate } from "../../lib/format";
+import { formatQuantity } from "../../lib/quantity";
 import { lastOfPreviousMonth, firstOfMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatMoney } from "../catalog/money";
 import { CashPanel } from "./CashPanel";
@@ -26,10 +28,31 @@ interface SessionPage {
 
 type StatusFilter = "all" | "open" | "closed";
 
+interface TimelineRow {
+  id: string;
+  kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment";
+  createdAt: string;
+  description: string | null;
+  method: string;
+  amountCents: number;
+  user: string | null;
+  source: { type: "sale" | "job" | "customer"; id: string } | null;
+}
+
+interface SaleSummary {
+  id: string;
+  paymentMethod: string;
+  totalCents: number;
+  createdAt: string;
+  lines?: { name: string; quantity: number; totalCents: number }[];
+}
+
 interface Detail {
   session: Session;
+  timeline?: TimelineRow[];
+  totalsByMethod?: Record<string, number>;
   salesByMethod: Record<string, number>;
-  sales: { id: string; paymentMethod: string; totalCents: number; createdAt: string }[];
+  sales: SaleSummary[];
   expenses: { id: string; amountCents: number; createdAt: string }[];
   customerPayments: { id: string; amountCents: number; method: string; createdAt: string }[];
   adjustments: { id: string; direction: "in" | "out"; amountCents: number; reason: string; createdAt: string }[];
@@ -44,6 +67,14 @@ const METHODS: Record<string, string> = {
   mixed: "Pago dividido",
 };
 const methodLabel = (m: string) => METHODS[m] ?? m;
+
+const KINDS: Record<TimelineRow["kind"], string> = {
+  sale: "Venta",
+  job: "Trabajo",
+  debt_payment: "Cobro de deuda",
+  expense: "Compra de insumos",
+  adjustment: "Ajuste",
+};
 
 const date = (iso: string) => formatDate(iso.slice(0, 10));
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
@@ -231,6 +262,103 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "er
   );
 }
 
+function signedMoney(cents: number) {
+  return `${cents < 0 ? "−" : "+"} ${formatMoney(Math.abs(cents))}`;
+}
+
+// What the row shows, the same whether or not it opens something.
+function MovementBody({ row }: { row: TimelineRow }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-col text-left">
+        <span className="font-semibold text-on-surface">{KINDS[row.kind]}</span>
+        {row.description && <span className="break-words text-body-sm text-on-surface">{row.description}</span>}
+        <span className="break-words text-body-sm text-on-surface-variant">
+          {time(row.createdAt)} · {methodLabel(row.method)} · {row.user ?? "Sin usuario"}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1">
+        <span className={`font-semibold tabular-nums ${row.amountCents < 0 ? "text-error" : ""}`}>{signedMoney(row.amountCents)}</span>
+        {row.source && (
+          <span className="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        )}
+      </span>
+    </>
+  );
+}
+
+const MOVEMENT = "flex min-h-11 w-full items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
+const MOVEMENT_ACTION = `${MOVEMENT} rounded-xl transition-colors hover:bg-surface-container`;
+
+function Movements({ rows, totals, sales }: { rows: TimelineRow[]; totals: Record<string, number>; sales: SaleSummary[] }) {
+  const [saleId, setSaleId] = useState<string | null>(null);
+  const closeSale = useCallback(() => setSaleId(null), []);
+  const sale = sales.find((x) => x.id === saleId);
+
+  return (
+    <section aria-label="Movimientos" className={CARD}>
+      <h3 className="text-label-lg text-on-surface">Movimientos</h3>
+      {rows.length === 0 && <p className="text-body-md text-on-surface-variant">Sin movimientos.</p>}
+      <ul aria-label="Lista de movimientos" className={LIST}>
+        {rows.map((row) => {
+          const { source } = row;
+          return (
+            <li key={row.id}>
+              {source === null ? (
+                <div className={MOVEMENT}>
+                  <MovementBody row={row} />
+                </div>
+              ) : source.type === "sale" ? (
+                <button type="button" aria-haspopup="dialog" onClick={() => setSaleId(source.id)} className={MOVEMENT_ACTION}>
+                  <MovementBody row={row} />
+                </button>
+              ) : (
+                <Link to={source.type === "job" ? `/jobs/${source.id}` : `/customers/${source.id}`} className={MOVEMENT_ACTION}>
+                  <MovementBody row={row} />
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > 0 && (
+        <ul aria-label="Totales por medio de pago" className="flex flex-col gap-2 rounded-xl bg-surface-container p-4">
+          {Object.entries(totals).map(([method, cents]) => (
+            <li key={method} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+              <span>{method === "account" ? "A cuenta (sin cobrar)" : methodLabel(method)}</span>
+              <span className="font-semibold tabular-nums">{signedMoney(cents)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Drawer open={sale !== undefined} title="Detalle de la venta" onClose={closeSale}>
+        {sale && (
+          <div className="flex flex-col gap-3">
+            <p className="text-body-sm text-on-surface-variant">
+              {date(sale.createdAt)} {time(sale.createdAt)} · {methodLabel(sale.paymentMethod)}
+            </p>
+            <ul aria-label="Ítems de la venta" className={LIST}>
+              {(sale.lines ?? []).map((line, index) => (
+                <li key={index} className={ROW}>
+                  <span className="min-w-0 break-words">
+                    {formatQuantity(line.quantity)} × {line.name}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(line.totalCents)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="flex items-center justify-between gap-3 text-body-lg font-semibold text-on-surface">
+              <span>Total</span>
+              <span className="tabular-nums">{formatMoney(sale.totalCents)}</span>
+            </p>
+          </div>
+        )}
+      </Drawer>
+    </section>
+  );
+}
+
 export function CajaDetail() {
   const { id = "" } = useParams();
   const detail = useQuery({
@@ -287,6 +415,8 @@ export function CajaDetail() {
               </div>
             )}
           </section>
+
+          {d.timeline && <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} />}
 
           <section aria-label="Ventas por forma de pago" className={CARD}>
             <h3 className="text-label-lg text-on-surface">Ventas por forma de pago</h3>
