@@ -185,3 +185,29 @@ describe("quick service lines with a bike", () => {
     expect(after.size).toBe(before.size);
   });
 });
+
+describe("several debt charges of the same customer at the same time", () => {
+  it("accepts only what the debt covers, and the balance never goes negative", async () => {
+    // Ana owes 4000 (beforeEach). Five charges of 1000 each, each selling a different product so only the customer is shared.
+    const supplies = ["s1", "s2", "s3", "s4", "s5"];
+    for (const id of supplies.slice(1)) {
+      await db.doc(`tenants/${T}/supplies/${id}`).set({ name: `Producto ${id}`, salePriceCents: 4000, stockQuantity: 10, tenantId: T });
+    }
+    const results = await Promise.all(
+      supplies.map((supplyId) =>
+        call("POST", "/api/sales", "admin-t", {
+          lines: [{ supplyId, quantity: 1 }],
+          paymentMethod: "cash",
+          customerId: "c1",
+          debtPaymentCents: 1000,
+        }),
+      ),
+    );
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses.filter((s) => s === 201)).toHaveLength(4);
+    expect(statuses.filter((s) => s === 400)).toHaveLength(1);
+
+    const balance = await call("GET", "/api/customers/c1/balance", "admin-t");
+    expect(balance.body.balanceCents).toBe(0);
+  });
+});

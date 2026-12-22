@@ -4,7 +4,7 @@ import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
 import { type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
-import { getCustomerBalance } from "./customerAccountRepository.js";
+import { markDebtChargeInTx, owedCentsInTx } from "./customerAccountRepository.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -88,9 +88,6 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
   if (debtCents > 0) {
     if (!input.customerId) throw new ApiError(400, "VALIDATION", "customerId is required to pay debts");
     if (usesAccount) throw new ApiError(400, "VALIDATION", "A debt payment cannot be mixed with an account part");
-    // Checked before the transaction: a debt paid in another sale at the same moment is not seen here (known limit).
-    const { balanceCents } = await getCustomerBalance(db, tenantId, input.customerId);
-    if (debtCents > balanceCents) throw new ApiError(400, "VALIDATION", "The payment is more than the customer owes");
   }
   if (usesAccount && input.customerId === DEFAULT_CUSTOMER_ID) {
     await ensureDefaultCustomer(db, tenantId);
@@ -157,6 +154,14 @@ export async function recordSale(db: Firestore, tenantId: string, input: SaleInp
     const allParts = resolvePaymentParts(PAYMENT_METHODS, total + debtCents, input.paymentMethod, input.payments);
     const { debtParts, saleParts } = splitDebtParts(allParts, debtCents);
     const fields = paymentFields(saleParts);
+
+    // Inside the transaction: the owed amount is read with the lock, so a concurrent debt charge is seen here.
+    if (debtCents > 0) {
+      const customerId = input.customerId as string;
+      const owed = await owedCentsInTx(tx, db, tenantId, customerId);
+      if (debtCents > owed) throw new ApiError(400, "VALIDATION", "The payment is more than the customer owes");
+      markDebtChargeInTx(tx, db, tenantId, customerId, createdAt);
+    }
 
     if (fields.accountCents > 0) {
       if (!input.customerId) throw new ApiError(400, "VALIDATION", "customerId is required when part of the payment is account");

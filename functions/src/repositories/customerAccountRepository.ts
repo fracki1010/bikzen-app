@@ -1,7 +1,32 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 import { accountCentsOf, MIXED, type PaymentPart } from "./paymentParts.js";
+
+// What the customer owes right now, read inside a transaction. Reading the customer document is what makes
+// two debt charges of the same customer conflict: the loser is retried and then sees the winner's payment.
+export async function owedCentsInTx(tx: Transaction, db: Firestore, tenantId: string, customerId: string): Promise<number> {
+  const customerRef = db.doc(`tenants/${tenantId}/customers/${customerId}`);
+  const customer = await tx.get(customerRef);
+  if (!customer.exists) throw new ApiError(404, "NOT_FOUND", "Customer not found");
+  const [salesSnap, paymentsSnap] = await Promise.all([
+    tx.get(
+      db
+        .collection(`tenants/${tenantId}/sales`)
+        .where("customerId", "==", customerId)
+        .where("paymentMethod", "in", ["account", MIXED]),
+    ),
+    tx.get(db.collection(`tenants/${tenantId}/customerPayments`).where("customerId", "==", customerId)),
+  ]);
+  const onAccount = salesSnap.docs.reduce((sum, doc) => sum + accountCentsOf(doc.data()), 0);
+  const paid = paymentsSnap.docs.reduce((sum, doc) => sum + (doc.data().amountCents as number), 0);
+  return onAccount - paid;
+}
+
+// Marks the customer as just charged, so a concurrent debt charge of the same customer conflicts with this one.
+export function markDebtChargeInTx(tx: Transaction, db: Firestore, tenantId: string, customerId: string, at: string) {
+  tx.update(db.doc(`tenants/${tenantId}/customers/${customerId}`), { lastDebtChargeAt: at });
+}
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago"] as const;
 export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
