@@ -5,9 +5,8 @@ import { Link } from "react-router";
 import { roundQuantity } from "@bikzen/shared";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { Drawer } from "../../components/Drawer";
-import { parseMoneyToCents } from "../catalog/money";
+import { formatMoney, parseMoneyToCents, toInputMoney } from "../catalog/money";
 import { CustomerDebts } from "./CustomerDebts";
-import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
 import { parseSmallQuantity, quantityLabel, smallQuantityLabel, UNITS } from "../../lib/units";
 import { LoadingState } from "../../components/LoadingState";
@@ -19,6 +18,12 @@ import { splitState, type PaymentRow } from "./splitPayments";
 
 interface SupplyForSale extends UsableSupply {
   salePriceCents: number | null;
+}
+
+interface CatalogService {
+  id: string;
+  name: string;
+  salePriceCents: number;
 }
 
 // A quick service sold at the counter. It adds its price to the sale; the supplies it used only leave the stock.
@@ -44,6 +49,9 @@ const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; icon: string }[] =
 
 // shortcut: search runs over the supplies loaded in memory; past a few hundred supplies, query the server by name.
 const SEARCH_LIMIT = 20;
+
+// Lowercase and without accents: "camara" finds "Cámara".
+const searchable = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
 const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30";
 const ICON_BUTTON =
@@ -91,6 +99,8 @@ export function PuestoScreen() {
   const [servicePrice, setServicePrice] = useState("");
   const [serviceBikeId, setServiceBikeId] = useState("");
   const [serviceSupplies, setServiceSupplies] = useState<UsedSupplyRow[]>([]);
+  // The form holds a catalog service: closing it without adding leaves nothing behind for the next quick service.
+  const [servicePicked, setServicePicked] = useState(false);
   const [showDebts, setShowDebts] = useState(false);
   // Debt of the chosen customer added to this charge (cents). Charged together with the cart, in the same sale.
   const [debtCents, setDebtCents] = useState(0);
@@ -110,6 +120,11 @@ export function PuestoScreen() {
   // Only supplies with a sale price are sold; any of them can be used in a service.
   const forSale = useMemo(() => (supplies.data ?? []).filter((s) => s.salePriceCents !== null), [supplies.data]);
 
+  const catalog = useQuery({
+    queryKey: ["services"],
+    queryFn: () => apiJson<CatalogService[]>("/api/services"),
+  });
+
   // Nothing is charged without an open cash session: the API refuses it, and the counter says so first.
   const cash = useQuery({
     queryKey: ["cashCurrent"],
@@ -120,10 +135,15 @@ export function PuestoScreen() {
   const byId = useMemo(() => new Map((supplies.data ?? []).map((s) => [s.id, s])), [supplies.data]);
 
   const results = useMemo(() => {
-    const text = term.trim().toLowerCase();
+    const text = searchable(term);
     if (text === "") return [];
-    return forSale.filter((s) => s.name.toLowerCase().includes(text)).slice(0, SEARCH_LIMIT);
+    return forSale.filter((s) => searchable(s.name).includes(text)).slice(0, SEARCH_LIMIT);
   }, [forSale, term]);
+  const serviceResults = useMemo(() => {
+    const text = searchable(term);
+    if (text === "") return [];
+    return (catalog.data ?? []).filter((s) => searchable(s.name).includes(text)).slice(0, SEARCH_LIMIT);
+  }, [catalog.data, term]);
 
   // Every product in the cart is shown, even with an unusable quantity; only valid lines are charged.
   const cartLines = useMemo(() => {
@@ -245,6 +265,50 @@ export function PuestoScreen() {
 
   const serviceReady = serviceDescription.trim() !== "" && Boolean(parseMoneyToCents(servicePrice)) && usedSupplies() !== null;
 
+  // A catalog service goes through the same form as a quick one, already filled in with its price and its recipe.
+  const pickService = useMutation({
+    mutationFn: async ({ id }: CatalogService) => {
+      const service = await apiJson<CatalogService & { recipe?: { supplyId: string; quantity: number }[] }>(`/api/services/${id}`);
+      if (service.recipe?.some((line) => !byId.has(line.supplyId))) {
+        // Without the supply its stock would not go down: say it instead of selling. A fresh list may have it.
+        void queryClient.invalidateQueries({ queryKey: ["supplies"] });
+        throw new Error("Recipe supply not in the list");
+      }
+      return service;
+    },
+    onSuccess: (service) => {
+      // A recipe can name the same supply twice; the sale takes each supply once.
+      const used = new Map<string, number>();
+      for (const { supplyId, quantity } of service.recipe ?? []) used.set(supplyId, roundQuantity((used.get(supplyId) ?? 0) + quantity));
+      setDone(null);
+      setServiceDescription(service.name);
+      setServicePrice(toInputMoney(service.salePriceCents));
+      setServiceBikeId("");
+      setServiceSupplies(
+        [...used].map(([supplyId, quantity]) => ({
+          supplyId,
+          text: toInputQuantity(roundQuantity(quantity * UNITS[byId.get(supplyId)?.unit ?? "unit"].perUnit)),
+        })),
+      );
+      setServicePicked(true);
+      setServiceOpen(true);
+    },
+  });
+
+  function clearService() {
+    setServiceDescription("");
+    setServicePrice("");
+    setServiceBikeId("");
+    setServiceSupplies([]);
+    setServicePicked(false);
+    setServiceOpen(false);
+  }
+
+  function closeService() {
+    if (servicePicked) clearService();
+    else setServiceOpen(false);
+  }
+
   function addService() {
     const unitPriceCents = parseMoneyToCents(servicePrice);
     const used = usedSupplies();
@@ -260,11 +324,7 @@ export function PuestoScreen() {
         supplies: used,
       },
     ]);
-    setServiceDescription("");
-    setServicePrice("");
-    setServiceBikeId("");
-    setServiceSupplies([]);
-    setServiceOpen(false);
+    clearService();
   }
 
   function removeService(key: string) {
@@ -390,11 +450,40 @@ export function PuestoScreen() {
           >
             Servicio rápido
           </button>
-          {term.trim() !== "" && results.length === 0 && (
+          {catalog.isError && (
+            <p role="alert" className="text-body-sm text-error">
+              No se pudieron cargar los servicios.
+            </p>
+          )}
+          {pickService.isError && (
+            <p role="alert" className="text-body-sm text-error">
+              No se pudo cargar el servicio. Probá de nuevo.
+            </p>
+          )}
+          {term.trim() !== "" && results.length + serviceResults.length === 0 && !supplies.isPending && !catalog.isPending && (
             <p className="text-body-md text-on-surface-variant">Sin resultados para la búsqueda.</p>
           )}
-          {results.length > 0 && (
+          {results.length + serviceResults.length > 0 && (
             <ul aria-label="Resultados de búsqueda" className="flex flex-col gap-2">
+              {serviceResults.map((service) => (
+                <li
+                  key={service.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-surface-container-lowest p-3.5 ring-1 ring-outline-variant/40"
+                >
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate text-body-lg font-semibold text-on-surface">{service.name}</span>
+                    <span className="text-body-sm text-on-surface-variant">{formatMoney(service.salePriceCents)} · Servicio</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!supplies.data || pickService.isPending}
+                    onClick={() => pickService.mutate(service)}
+                    className="min-h-11 shrink-0 rounded-full bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95 disabled:bg-surface-container-high disabled:text-on-surface-variant"
+                  >
+                    Agregar
+                  </button>
+                </li>
+              ))}
               {results.map((supply) => {
                 const outOfStock = supply.stockQuantity <= 0;
                 return (
@@ -568,7 +657,7 @@ export function PuestoScreen() {
           )}
         </Drawer>
 
-        <Drawer open={serviceOpen} title="Servicio rápido" onClose={() => setServiceOpen(false)}>
+        <Drawer open={serviceOpen} title="Servicio rápido" onClose={closeService}>
           <form
             className="flex flex-col gap-4"
             onSubmit={(event) => {

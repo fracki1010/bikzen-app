@@ -19,4 +19,5 @@ description: Entry point to the project's wiki.
 - [Origin of movements and closing by payment method](ftd/caja-origen-cierre.md)
 - [Open cash history and closing drawer](ftd/caja-historial-y-panel-de-cierre.md)
 - [Caja, Movimientos and Cajas](ftd/caja-movimientos-y-cajas.md)
+- [Counter search finds services](ftd/puesto-busca-servicios.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

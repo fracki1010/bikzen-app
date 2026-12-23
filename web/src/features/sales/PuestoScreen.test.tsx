@@ -70,7 +70,7 @@ function accountFetch(onPost?: (url: string, body: unknown) => Response) {
     if (url.includes("/debts")) return jsonResponse(OPEN_DEBTS);
     if (url.includes("/api/customers")) return jsonResponse(CUSTOMERS);
     if (url.includes("/api/cash")) return jsonResponse(OPEN_CASH);
-    return jsonResponse(SUPPLIES);
+    return jsonResponse(url.includes("/api/services") ? [] : SUPPLIES);
   });
 }
 
@@ -96,7 +96,7 @@ describe("PuestoScreen", () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return jsonResponse({ id: "sale-1", totalCents: 1800 + 675 }, 201);
       if (url.includes("/api/cash")) return jsonResponse(OPEN_CASH);
-      return jsonResponse(SUPPLIES);
+      return jsonResponse(url.includes("/api/services") ? [] : SUPPLIES);
     });
     vi.stubGlobal("fetch", fetchMock);
     renderScreen();
@@ -164,7 +164,7 @@ describe("PuestoScreen", () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === "POST") return jsonResponse({ code: "INSUFFICIENT_STOCK", message: "Not enough stock of Puño" }, 409);
         if (url.includes("/api/cash")) return jsonResponse(OPEN_CASH);
-        return jsonResponse(SUPPLIES);
+        return jsonResponse(url.includes("/api/services") ? [] : SUPPLIES);
       }),
     );
     renderScreen();
@@ -196,7 +196,7 @@ describe("PuestoScreen cash gate", () => {
       "fetch",
       vi.fn(async (url: string) => {
         if (url.includes("/api/cash")) return jsonResponse(null);
-        return jsonResponse(SUPPLIES);
+        return jsonResponse(url.includes("/api/services") ? [] : SUPPLIES);
       }),
     );
     renderScreen();
@@ -412,6 +412,90 @@ describe("PuestoScreen supplies used in a quick service", () => {
     fireEvent.click(chargeButton());
     expect((await screen.findByRole("alert")).textContent).toContain("El stock no alcanza");
     expect(screen.getByRole("list", { name: "Servicios en la venta" })).toBeTruthy();
+  });
+});
+
+describe("PuestoScreen catalog services", () => {
+  const OIL = { id: "aceite", name: "Aceite", unit: "l", stockQuantity: 1, unitCostCents: 1000000, salePriceCents: null };
+  const SERVICE = { id: "sv1", name: "Cambio de cámara", description: null, active: true, salePriceCents: 1200050 };
+
+  async function open(recipe: { supplyId: string; quantity: number }[], detail = () => jsonResponse({ ...SERVICE, recipe }), list = () => jsonResponse([SERVICE])) {
+    const base = accountFetch();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/services")) return list();
+      if (url.endsWith("/api/services/sv1")) return detail();
+      if (url.endsWith("/api/supplies")) return jsonResponse([...SUPPLIES, OIL]);
+      return base(url, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" }), { target: { value: "CAMARA" } });
+    return fetchMock;
+  }
+  const pick = async () =>
+    fireEvent.click(within(await screen.findByRole("list", { name: "Resultados de búsqueda" })).getByRole("button", { name: "Agregar" }));
+  const addButton = async () => (await screen.findByRole("button", { name: "Agregar al carrito" })) as HTMLButtonElement;
+
+  it("finds a service without typing its accent and charges it with its price and recipe", async () => {
+    const fetchMock = await open([
+      { supplyId: "aceite", quantity: 0.005 },
+      { supplyId: "pastilla", quantity: 1 },
+      { supplyId: "pastilla", quantity: 0.5 },
+    ]);
+    expect(await screen.findByText("$ 12.000,50 · Servicio")).toBeTruthy();
+    await pick();
+    const add = await addButton();
+    expect((screen.getByLabelText("Precio del servicio") as HTMLInputElement).value).toBe("12000,50");
+    expect((screen.getByLabelText("Cantidad usada de Aceite en ml") as HTMLInputElement).value).toBe("5");
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar $ 12.000,50" }));
+    await screen.findByRole("status");
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body)).lines).toEqual([
+      {
+        kind: "service",
+        description: "Cambio de cámara",
+        unitPriceCents: 1200050,
+        supplies: [
+          { supplyId: "aceite", quantity: 0.005 },
+          { supplyId: "pastilla", quantity: 1.5 },
+        ],
+      },
+    ]);
+  });
+
+  it("does not add the service while its recipe needs more than the stock", async () => {
+    await open([{ supplyId: "grip", quantity: 3 }]);
+    await pick();
+    expect((await addButton()).disabled).toBe(true);
+    expect(screen.getByText("Stock insuficiente: quedan 2 u.")).toBeTruthy();
+  });
+
+  it("leaves nothing in the quick service form when a chosen service is not added", async () => {
+    await open([{ supplyId: "pastilla", quantity: 1 }]);
+    await pick();
+    await addButton();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Servicio rápido" }));
+    expect((screen.getByLabelText("Descripción del servicio") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("list", { name: "Insumos usados en el servicio" })).toBeNull();
+  });
+
+  it("says so instead of opening the form when a recipe supply is not in the list", async () => {
+    await open([{ supplyId: "borrado", quantity: 1 }]);
+    await pick();
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo cargar el servicio.");
+    expect(screen.queryByRole("button", { name: "Agregar al carrito" })).toBeNull();
+  });
+
+  it("says when the services or the chosen one cannot be loaded", async () => {
+    const failed = () => new Response("{}", { status: 500 });
+    await open([], failed);
+    await pick();
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo cargar el servicio.");
+    cleanup();
+    await open([], undefined, failed);
+    expect((await screen.findByRole("alert")).textContent).toBe("No se pudieron cargar los servicios.");
   });
 });
 
