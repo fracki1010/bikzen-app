@@ -157,7 +157,7 @@ function DetailEditor({ jobId, initial }: { jobId: string; initial: string }) {
         type="button"
         disabled={saving}
         onClick={save}
-        className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary lg:self-start lg:px-6 disabled:opacity-50"
+        className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-white lg:self-start lg:px-6 disabled:opacity-50"
       >
         Guardar detalle
       </button>

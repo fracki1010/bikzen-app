@@ -96,7 +96,7 @@ export function CustomerProfile({ role }: { role?: Role }) {
         <button
           type="button"
           onClick={() => setAddingBike(true)}
-          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg lg:self-start lg:px-6 font-semibold text-on-primary transition-transform active:scale-[0.99]"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg lg:self-start lg:px-6 font-semibold text-white transition-transform active:scale-[0.99]"
         >
           Agregar bicicleta
         </button>

@@ -62,7 +62,7 @@ export function ProfilePage({ role, onSignOut }: ProfilePageProps) {
                 onClick={() => chooseTheme(option.value)}
                 className={`min-h-11 rounded-lg text-label-lg font-medium transition-colors ${
                   theme === option.value
-                    ? "bg-primary-container text-on-primary"
+                    ? "bg-primary-container text-white"
                     : "bg-surface-container text-on-surface"
                 }`}
               >

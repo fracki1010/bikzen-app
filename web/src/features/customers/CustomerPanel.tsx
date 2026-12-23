@@ -72,7 +72,7 @@ export function CustomerPanel() {
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99] lg:px-6"
+            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-white transition-transform active:scale-[0.99] lg:px-6"
           >
             Nuevo cliente
           </button>

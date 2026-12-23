@@ -228,7 +228,7 @@ export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string;
         {saved && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-xl bg-primary-container px-4 py-3 text-on-primary shadow-card"
+            className="flex items-center gap-3 rounded-xl bg-primary-container px-4 py-3 text-white shadow-card"
           >
             <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <span className="text-label-lg font-medium">Trabajo registrado</span>
@@ -460,7 +460,7 @@ export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string;
         >
           <button
             type="submit"
-            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98]"
+            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-white shadow-card transition-all duration-150 hover:bg-primary hover:text-on-primary active:scale-[0.98]"
           >
             Guardar trabajo
           </button>

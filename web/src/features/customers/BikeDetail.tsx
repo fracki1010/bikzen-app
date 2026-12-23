@@ -156,7 +156,7 @@ export function BikeDetail() {
           <button
             type="button"
             onClick={() => setRegistering(true)}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-container px-4 py-2.5 text-label-lg text-on-primary transition-all duration-150 hover:bg-primary active:scale-95"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-container px-4 py-2.5 text-label-lg text-white transition-all duration-150 hover:bg-primary hover:text-on-primary active:scale-95"
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
             <span>Registrar trabajo</span>

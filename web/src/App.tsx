@@ -135,7 +135,7 @@ function SignInForm({ onSignIn }: { onSignIn: (email: string, password: string) 
       )}
       <button
         type="submit"
-        className="flex h-12 min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary shadow-card transition-transform active:scale-[0.98]"
+        className="flex h-12 min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-white shadow-card transition-transform active:scale-[0.98]"
       >
         Iniciar sesión
       </button>

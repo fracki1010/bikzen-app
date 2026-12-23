@@ -125,7 +125,7 @@ export function SupplyDetail() {
       {supply.isSuccess && (
         <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
           {notice && (
-            <p role="status" className="rounded-xl bg-primary-container px-4 py-3 text-label-lg font-semibold text-on-primary">
+            <p role="status" className="rounded-xl bg-primary-container px-4 py-3 text-label-lg font-semibold text-white">
               {notice}
             </p>
           )}
@@ -143,7 +143,7 @@ export function SupplyDetail() {
             <button
               type="button"
               onClick={() => setDrawer("purchase")}
-              className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+              className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-white transition-transform active:scale-[0.99]"
             >
               Registrar compra
             </button>

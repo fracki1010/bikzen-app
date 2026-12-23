@@ -19,7 +19,7 @@ const FIELD =
   "h-12 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 const SUBMIT =
-  "flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98] disabled:opacity-50";
+  "flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-white shadow-card transition-all duration-150 hover:bg-primary hover:text-on-primary active:scale-[0.98] disabled:opacity-50";
 
 // Both forms live inside the supply detail drawer. On success they refresh the supply and call onSaved with a confirmation message.
 export function PurchaseForm({

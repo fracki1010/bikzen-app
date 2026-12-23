@@ -24,4 +24,5 @@ description: Entry point to the project's wiki.
 - [Desktop layout](ftd/vista-escritorio.md)
 - [Caja by payment method and Hoy](ftd/caja-medios-y-hoy.md)
 - [New Bikzen logo](ftd/logo-rueda-b.md)
+- [Readable main buttons in dark mode](ftd/botones-modo-oscuro.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

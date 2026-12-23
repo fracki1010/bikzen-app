@@ -153,7 +153,7 @@ function CustomerForm({ title, backTo, backLabel, initial, showActive, onSave, e
           <button
             type="submit"
             disabled={saving}
-            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98] disabled:opacity-50"
+            className="flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-white shadow-card transition-all duration-150 hover:bg-primary hover:text-on-primary active:scale-[0.98] disabled:opacity-50"
           >
             Guardar cliente
           </button>
