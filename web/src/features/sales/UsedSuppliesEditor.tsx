@@ -88,7 +88,7 @@ export function UsedSuppliesEditor({
                 >
                   <span className="min-w-0 truncate text-body-lg text-on-surface">{supply.name}</span>
                   <span className="shrink-0 text-body-sm text-on-surface-variant">
-                    {stock <= 0 ? "Sin stock" : quantityLabel(stock, supply.unit)}
+                    {stock <= 0 ? "Agotado" : quantityLabel(stock, supply.unit)}
                   </span>
                 </button>
               </li>

@@ -70,6 +70,29 @@ describe("supply detail", () => {
     expect(screen.getAllByText("4 u.")[0]).toBeTruthy();
   });
 
+  it("shows the open unit in bikes, and saves the minimum and the bikes per unit", async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push([url, init]);
+        if (init?.method === "PATCH") return json({ id: "p1" });
+        if (url === "/api/supplies/p1") return json({ ...supply, stockQuantity: 1.968, minStockQuantity: 2, bikesPerUnit: 40 });
+        return url.endsWith("/usage") ? json(usage) : json([]);
+      }),
+    );
+    renderSupply();
+    expect(await screen.findByText("1 u. · abierta: usada en 1 de 40 bicis")).toBeTruthy();
+    const form = within(screen.getByRole("form", { name: "Datos de stock" }));
+    expect((form.getByLabelText(/Stock mínimo/) as HTMLInputElement).value).toBe("2");
+    fireEvent.change(form.getByLabelText(/Stock mínimo/), { target: { value: "" } });
+    fireEvent.change(form.getByLabelText(/Para cuántas bicis/), { target: { value: "20" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Datos de stock guardados.");
+    const patch = calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ minStockQuantity: null, bikesPerUnit: 20 });
+  });
+
   it("shows which service and bike used the supply, with the quantity per service", async () => {
     renderSupply();
     const list = await screen.findByRole("list", { name: "Uso por trabajo" });

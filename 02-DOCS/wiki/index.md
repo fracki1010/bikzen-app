@@ -20,4 +20,5 @@ description: Entry point to the project's wiki.
 - [Open cash history and closing drawer](ftd/caja-historial-y-panel-de-cierre.md)
 - [Caja, Movimientos and Cajas](ftd/caja-movimientos-y-cajas.md)
 - [Counter search finds services](ftd/puesto-busca-servicios.md)
+- [Minimum stock and Agotado](ftd/stock-minimo-y-agotado.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

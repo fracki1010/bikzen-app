@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api";
 import { BrandHeader } from "../../components/BrandHeader";
 import { LoadingState } from "../../components/LoadingState";
-import { quantityLabel, type SupplyUnit } from "../../lib/units";
+import { stockLabel, type SupplyUnit } from "../../lib/units";
 
 interface SupplyStock {
   id: string;
@@ -13,9 +13,14 @@ interface SupplyStock {
   unit: SupplyUnit;
   unitCostCents: number;
   stockQuantity: number;
+  minStockQuantity?: number | null;
+  bikesPerUnit?: number | null;
 }
 
-type StockStatus = "all" | "in" | "out";
+type StockStatus = "all" | "in" | "low" | "out";
+
+// Without a minimum a supply never counts as low.
+const isLow = (supply: SupplyStock) => supply.minStockQuantity != null && supply.stockQuantity <= supply.minStockQuantity;
 
 const FIELD =
   "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -53,6 +58,7 @@ export function StockPanel() {
     return (supplies.data ?? []).filter((supply) => {
       if (term !== "" && !supply.name.toLowerCase().includes(term)) return false;
       if (status === "in") return supply.stockQuantity > 0;
+      if (status === "low") return isLow(supply);
       if (status === "out") return supply.stockQuantity <= 0;
       return true;
     });
@@ -102,7 +108,8 @@ export function StockPanel() {
                 options={[
                   { value: "all", label: "Todos" },
                   { value: "in", label: "Con stock" },
-                  { value: "out", label: "Sin stock" },
+                  { value: "low", label: `Poco stock (${supplies.data.filter(isLow).length})` },
+                  { value: "out", label: "Agotados" },
                 ]}
               />
             </div>
@@ -121,9 +128,9 @@ export function StockPanel() {
                     to={`/stock/${supply.id}`}
                     className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3.5 transition-transform active:scale-[0.99]"
                   >
-                    <span className="text-body-lg font-medium text-on-surface">{supply.name}</span>
-                    <span className="shrink-0 text-label-lg font-semibold text-on-surface-variant">
-                      {quantityLabel(supply.stockQuantity, supply.unit)}
+                    <span className="min-w-0 text-body-lg font-medium text-on-surface">{supply.name}</span>
+                    <span className="max-w-[60%] text-right text-label-lg font-semibold text-on-surface-variant">
+                      {stockLabel(supply)}
                     </span>
                   </Link>
                 </li>

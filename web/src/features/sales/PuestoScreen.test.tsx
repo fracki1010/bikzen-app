@@ -92,6 +92,16 @@ describe("PuestoScreen", () => {
     expect(screen.getByText("Sin resultados para la búsqueda.")).toBeTruthy();
   });
 
+  it("says a supply ran out and does not let it be added", async () => {
+    const base = accountFetch();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url.endsWith("/api/supplies") ? jsonResponse([{ ...SUPPLIES[0], stockQuantity: 0 }]) : base(url, init))));
+    renderScreen();
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" }), { target: { value: "Cable" } });
+    const results = within(await screen.findByRole("list", { name: "Resultados de búsqueda" }));
+    expect(results.getByText("$ 9,00 · Agotado")).toBeTruthy();
+    expect((results.getByRole("button", { name: "Agregar" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("totals the lines and sells them with the chosen payment method", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return jsonResponse({ id: "sale-1", totalCents: 1800 + 675 }, 201);

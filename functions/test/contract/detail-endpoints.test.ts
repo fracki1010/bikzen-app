@@ -180,7 +180,7 @@ describe("AC-D4: supply detail is admin-only", () => {
     const r = await call("GET", `/api/supplies/${supplyId}`, "admin-t1");
     expect(r.status).toBe(200);
     // Started with 10; the job created in beforeEach consumes one chain, so 9 remain.
-    expect(r.body).toEqual({ id: supplyId, name: "Chain", unit: "unit", stockQuantity: 9, unitCostCents: 1500, salePriceCents: null });
+    expect(r.body).toEqual({ id: supplyId, name: "Chain", unit: "unit", stockQuantity: 9, unitCostCents: 1500, salePriceCents: null, minStockQuantity: null, bikesPerUnit: null });
   });
 });
 

@@ -33,6 +33,19 @@ function sameText(...values: string[]) {
 
 export const quantityLabel = (quantity: number, unit: SupplyUnit) => `${formatQuantity(quantity)} ${UNITS[unit].short}`;
 
+// What is left, the way it looks on the shelf: whole units, and how far along the open one is.
+// `bikesPerUnit` counts the bikes already done with it; it is approximate when services spend different amounts.
+export function stockLabel({ stockQuantity, unit, bikesPerUnit }: { stockQuantity: number; unit: SupplyUnit; bikesPerUnit?: number | null }): string {
+  if (stockQuantity <= 0) return "Agotado";
+  const whole = Math.floor(stockQuantity);
+  const open = roundQuantity(stockQuantity - whole);
+  if (unit !== "unit" || open === 0) return quantityLabel(stockQuantity, unit);
+  if (!bikesPerUnit) return whole === 0 ? "Una abierta" : `${quantityLabel(whole, unit)} + una abierta`;
+  const done = Math.max(1, Math.round((1 - open) * bikesPerUnit));
+  const used = `usada en ${done} de ${bikesPerUnit} ${bikesPerUnit === 1 ? "bici" : "bicis"}`;
+  return whole === 0 ? `Una abierta: ${used}` : `${quantityLabel(whole, unit)} · abierta: ${used}`;
+}
+
 export const smallQuantityLabel = (quantity: number, unit: SupplyUnit) =>
   `${formatQuantity(quantity * UNITS[unit].perUnit)} ${UNITS[unit].small}`;
 

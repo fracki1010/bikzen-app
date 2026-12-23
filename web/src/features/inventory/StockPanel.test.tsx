@@ -67,9 +67,25 @@ describe("stock list", () => {
     renderWithClient(<StockPanel />);
 
     await screen.findByRole("list");
-    fireEvent.click(within(screen.getByRole("group", { name: "Estado de stock" })).getByRole("button", { name: "Sin stock" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Estado de stock" })).getByRole("button", { name: "Agotados" }));
     expect(screen.queryByText("Pastilla")).toBeNull();
     expect(screen.getByText("Cable de freno")).toBeTruthy();
+  });
+
+  it("lists the supplies at or below their minimum, and says when one ran out", async () => {
+    fetchMock.mockImplementation(async () =>
+      json([
+        { id: "a", name: "En el mínimo", unit: "unit", stockQuantity: 2, minStockQuantity: 2 },
+        { id: "b", name: "Agotado con mínimo", unit: "unit", stockQuantity: 0, minStockQuantity: 1 },
+        { id: "c", name: "Sobre el mínimo", unit: "unit", stockQuantity: 2.5, minStockQuantity: 2 },
+        { id: "d", name: "Sin mínimo", unit: "unit", stockQuantity: 0, minStockQuantity: null },
+      ]),
+    );
+    renderWithClient(<StockPanel />);
+
+    expect((await screen.findByRole("link", { name: /Sin mínimo/ })).textContent).toContain("Agotado");
+    fireEvent.click(screen.getByRole("button", { name: "Poco stock (2)" }));
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["En el mínimo2 u.", "Agotado con mínimoAgotado"]);
   });
 
   it("shows the empty notice only after an empty load, and a link to create a supply", async () => {

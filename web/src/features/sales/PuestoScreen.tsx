@@ -8,7 +8,7 @@ import { Drawer } from "../../components/Drawer";
 import { formatMoney, parseMoneyToCents, toInputMoney } from "../catalog/money";
 import { CustomerDebts } from "./CustomerDebts";
 import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
-import { parseSmallQuantity, quantityLabel, smallQuantityLabel, UNITS } from "../../lib/units";
+import { parseSmallQuantity, smallQuantityLabel, stockLabel, UNITS } from "../../lib/units";
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
 import { JobChargePanel } from "./JobChargePanel";
@@ -18,6 +18,7 @@ import { splitState, type PaymentRow } from "./splitPayments";
 
 interface SupplyForSale extends UsableSupply {
   salePriceCents: number | null;
+  bikesPerUnit?: number | null;
 }
 
 interface CatalogService {
@@ -493,18 +494,18 @@ export function PuestoScreen() {
                   >
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-body-lg font-semibold text-on-surface">{supply.name}</span>
-                      <span className="text-body-sm text-on-surface-variant">
-                        {formatMoney(supply.salePriceCents ?? 0)} · Stock:{" "}
-                        {supply.unit === "unit" ? formatQuantity(supply.stockQuantity) : quantityLabel(supply.stockQuantity, supply.unit)}
+                      <span id={`stock-${supply.id}`} className="text-body-sm text-on-surface-variant">
+                        {formatMoney(supply.salePriceCents ?? 0)} · {outOfStock ? "Agotado" : `Stock: ${stockLabel(supply)}`}
                       </span>
                     </div>
                     <button
                       type="button"
                       disabled={outOfStock}
+                      aria-describedby={outOfStock ? `stock-${supply.id}` : undefined}
                       onClick={() => addSupply(supply.id)}
                       className="min-h-11 shrink-0 rounded-full bg-primary-container px-5 text-label-lg font-semibold text-on-primary-container transition-transform duration-150 active:scale-95 disabled:bg-surface-container-high disabled:text-on-surface-variant"
                     >
-                      {outOfStock ? "Sin stock" : "Agregar"}
+                      Agregar
                     </button>
                   </li>
                 );

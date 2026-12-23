@@ -6,8 +6,9 @@ import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 import { formatQuantity } from "../../lib/quantity";
-import { quantityLabel, UNITS, type SupplyUnit } from "../../lib/units";
+import { quantityLabel, stockLabel, UNITS, type SupplyUnit } from "../../lib/units";
 import { formatMoney } from "../catalog/money";
+import { SupplySettingsForm } from "./SupplySettings";
 import { SalePriceForm } from "../sales/SalePriceForm";
 
 interface SupplyDetailData {
@@ -17,6 +18,8 @@ interface SupplyDetailData {
   stockQuantity: number;
   unitCostCents: number;
   salePriceCents: number | null;
+  minStockQuantity?: number | null;
+  bikesPerUnit?: number | null;
 }
 
 interface Movement {
@@ -135,11 +138,11 @@ export function SupplyDetail() {
           )}
 
           <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
           <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
             <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
             <p className="text-headline-sm font-semibold text-on-surface">
-              {quantityLabel(supply.data.stockQuantity, supply.data.unit)}
+              {stockLabel(supply.data)}
             </p>
           </section>
 
@@ -163,6 +166,8 @@ export function SupplyDetail() {
           {supply.data && (
             <SalePriceForm supplyId={supplyId} unit={supply.data.unit} salePriceCents={supply.data.salePriceCents} onSaved={onSaved} />
           )}
+
+          <SupplySettingsForm supplyId={supplyId} unit={supply.data.unit} initial={supply.data} onSaved={onSaved} />
 
           <section className="flex flex-col gap-3">
             <h2 className="text-headline-sm font-semibold text-on-surface">Usado en</h2>

@@ -50,6 +50,18 @@ function parseSalePrice(value: unknown): number | null {
   return parseNonNegativeInt(value, "salePriceCents");
 }
 
+// Null clears the minimum: the supply stops counting as low stock.
+function parseMinStock(value: unknown): number | null {
+  return value === null ? null : parseNonNegativeQuantity(value, "minStockQuantity");
+}
+
+// Stock holds three decimals, so one unit cannot be split in more than 1000 bikes.
+function parseBikesPerUnit(value: unknown): number | null {
+  if (value === null) return null;
+  if (!isInt(value) || value < 1 || value > 1000) invalid("bikesPerUnit must be null or an integer between 1 and 1000");
+  return value;
+}
+
 function parseCreate(body: Record<string, unknown>): SupplyInput {
   return {
     name: parseName(body.name),
@@ -57,6 +69,8 @@ function parseCreate(body: Record<string, unknown>): SupplyInput {
     unitCostCents: parseNonNegativeInt(body.unitCostCents, "unitCostCents"),
     stockQuantity: parseNonNegativeQuantity(body.stockQuantity, "stockQuantity"),
     salePriceCents: body.salePriceCents === undefined ? null : parseSalePrice(body.salePriceCents),
+    minStockQuantity: body.minStockQuantity === undefined ? null : parseMinStock(body.minStockQuantity),
+    bikesPerUnit: body.bikesPerUnit === undefined ? null : parseBikesPerUnit(body.bikesPerUnit),
   };
 }
 
@@ -66,6 +80,8 @@ function parsePatch(body: Record<string, unknown>): SupplyPatch {
   if (body.unit !== undefined) patch.unit = parseUnit(body.unit);
   if (body.unitCostCents !== undefined) patch.unitCostCents = parseNonNegativeInt(body.unitCostCents, "unitCostCents");
   if (body.salePriceCents !== undefined) patch.salePriceCents = parseSalePrice(body.salePriceCents);
+  if (body.minStockQuantity !== undefined) patch.minStockQuantity = parseMinStock(body.minStockQuantity);
+  if (body.bikesPerUnit !== undefined) patch.bikesPerUnit = parseBikesPerUnit(body.bikesPerUnit);
   // Stock only changes through purchases, adjustments and job consumption.
   if (body.stockQuantity !== undefined) invalid("stockQuantity cannot be changed directly; use purchases or adjustments");
   return patch;
