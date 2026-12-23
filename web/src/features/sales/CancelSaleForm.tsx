@@ -62,6 +62,7 @@ export function CancelSaleForm({ saleId, isJob }: { saleId: string; isJob: boole
       </p>
       <label className="flex flex-col gap-1.5 text-label-lg text-on-surface">
         Motivo de la anulación
+        {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the form opens on request, focus goes to its only field */}
         <input autoFocus maxLength={120} value={reason} onChange={(e) => setReason(e.target.value)} className={FIELD} />
       </label>
       {error && (

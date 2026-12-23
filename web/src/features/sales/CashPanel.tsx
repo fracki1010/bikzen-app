@@ -36,8 +36,6 @@ const FIELD =
 const PRIMARY_BUTTON =
   "min-h-12 w-full rounded-2xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
 
-const SEGMENT = "min-h-11 flex-1 rounded-xl px-3 text-label-lg font-semibold transition-colors";
-
 const QUIET_BUTTON =
   "min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
 

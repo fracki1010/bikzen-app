@@ -37,10 +37,6 @@ async function jobDoc(id: string) {
   return (await db.doc(`tenants/${T}/jobs/${id}`).get()).data()!;
 }
 
-async function costingDoc(id: string) {
-  return (await db.doc(`tenants/${T}/jobCosting/${id}`).get()).data()!;
-}
-
 beforeAll(async () => {
   if (getApps().length === 0) initializeApp({ projectId: "demo-bikzen-job-charge" });
   db = getFirestore();

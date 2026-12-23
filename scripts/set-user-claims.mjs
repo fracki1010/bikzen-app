@@ -29,7 +29,7 @@ async function main() {
 
   const user = await auth.getUserByEmail(parsed.email);
   // setCustomUserClaims replaces every claim, so keep the ones we do not manage.
-  const claims = { ...(user.customClaims ?? {}), tenantId: parsed.tenantId, role: parsed.role };
+  const claims = { ...user.customClaims, tenantId: parsed.tenantId, role: parsed.role };
   await auth.setCustomUserClaims(user.uid, claims);
 
   console.log(`Claims set for uid ${user.uid}: tenantId=${claims.tenantId}, role=${claims.role}`);

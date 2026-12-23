@@ -27,7 +27,7 @@ async function main() {
     throw new Error("this account belongs to a shop; use a dedicated platform account for superadmin");
   }
   // setCustomUserClaims replaces every claim, so keep the ones we do not manage.
-  const claims = { ...(user.customClaims ?? {}), superadmin: true };
+  const claims = { ...user.customClaims, superadmin: true };
   await auth.setCustomUserClaims(user.uid, claims);
 
   console.log(`Superadmin claim set for uid ${user.uid}`);

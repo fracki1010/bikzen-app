@@ -67,6 +67,7 @@ export function useSession(): Session {
   useEffect(() => {
     const auth = firebaseAuth();
     if (!auth) {
+      // oxlint-disable-next-line react/set-state-in-effect -- only without Firebase config; runs once
       setSession({ status: "signed-out" });
       return;
     }

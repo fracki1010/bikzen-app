@@ -311,6 +311,7 @@ describe("cash adjustments", () => {
 
   it("refuses amounts that are not safe, bounded whole cents", async () => {
     await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    // oxlint-disable-next-line no-loss-of-precision -- an unsafe integer is the case under test
     for (const bad of [1e300, 9007199254740993, 1_000_000_000_001]) {
       expect((await call("POST", "/api/cash/adjustments", "admin-t", { direction: "in", amountCents: bad, reason: "x" })).status).toBe(400);
     }

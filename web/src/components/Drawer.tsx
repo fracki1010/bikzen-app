@@ -26,7 +26,9 @@ export function Drawer({
   if (!open) return null;
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape and the close button do the same
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-on-surface/40" onClick={onClose}>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click from closing the drawer */}
       <section
         role="dialog"
         aria-modal="true"

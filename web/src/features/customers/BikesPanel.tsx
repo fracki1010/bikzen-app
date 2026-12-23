@@ -14,9 +14,6 @@ interface BikeRow {
   customerName: string | null;
 }
 
-const SELECT =
-  "w-full min-h-[44px] appearance-none pl-3.5 pr-9 py-2.5 bg-surface-container-lowest text-on-surface text-label-lg rounded-xl border border-outline-variant/60 focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-colors cursor-pointer";
-
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
