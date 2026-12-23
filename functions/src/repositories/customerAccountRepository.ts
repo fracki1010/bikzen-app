@@ -49,6 +49,12 @@ export async function recordCustomerPayments(
     if (!customer.exists || customer.data()?.active !== true) throw new ApiError(404, "NOT_FOUND", "Customer not found");
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
     const createdAt = new Date().toISOString();
+    // Read with the lock, so a concurrent charge of the same debt is seen here.
+    const owed = await owedCentsInTx(tx, db, tenantId, customerId);
+    if (parts.reduce((sum, part) => sum + part.amountCents, 0) > owed) {
+      throw new ApiError(409, "DEBT_ALREADY_PAID", "The payment is more than the customer owes");
+    }
+    markDebtChargeInTx(tx, db, tenantId, customerId, createdAt);
     parts.forEach(({ method, amountCents }, index) => {
       tx.set(refs[index]!, { customerId, amountCents, method, cashSessionId, createdAt, createdBy, tenantId });
     });

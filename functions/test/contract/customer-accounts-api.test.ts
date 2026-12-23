@@ -108,6 +108,9 @@ describe("Consumidor final", () => {
 });
 
 describe("customer payments", () => {
+  // A payment needs a debt: Ana buys on account first.
+  const owe = () => call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: ana, lines: [{ supplyId: cable, quantity: 1 }] });
+
   it("refuses every payment method while the cash session is closed", async () => {
     const cash = await pay(500, "cash");
     expect(cash.status).toBe(409);
@@ -120,6 +123,7 @@ describe("customer payments", () => {
 
   it("links a transfer to the open session without counting it as cash", async () => {
     const session = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    await owe();
     expect((await pay(500, "transfer")).status).toBe(201);
     const stored = (await db.collection(`tenants/${T}/customerPayments`).get()).docs[0]!.data();
     expect(stored).toMatchObject({ customerId: ana, amountCents: 500, method: "transfer", cashSessionId: session.body.id });
@@ -129,6 +133,7 @@ describe("customer payments", () => {
 
   it("links a cash payment to the open session", async () => {
     const session = await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
+    await owe();
     expect((await pay(500, "cash")).status).toBe(201);
     const stored = (await db.collection(`tenants/${T}/customerPayments`).get()).docs[0]!.data();
     expect(stored.cashSessionId).toBe(session.body.id);

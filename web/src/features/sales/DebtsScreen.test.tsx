@@ -66,6 +66,35 @@ describe("DebtsScreen", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer" });
   });
 
+  it("explains inside the drawer that the customer owes less than the amount", async () => {
+    vi.stubGlobal("fetch", debtsFetch(() => jsonResponse({ code: "DEBT_ALREADY_PAID", message: "English message" }, 409)));
+    renderScreen();
+    const row = await openCard("Ana Pérez");
+    fireEvent.change(within(row).getByLabelText("Monto"), { target: { value: "999" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Registrar pago" }));
+    expect((await within(row).findByRole("alert")).textContent).toBe("El cliente debe menos que ese monto. Revisá su saldo.");
+  });
+
+  it("does not show one customer's error in another customer's drawer", async () => {
+    let paidElsewhere = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method !== "POST") return jsonResponse(paidElsewhere ? DEBTORS.slice(1) : DEBTORS);
+        paidElsewhere = true;
+        return jsonResponse({ code: "DEBT_ALREADY_PAID" }, 409);
+      }),
+    );
+    renderScreen();
+    const row = await openCard("Ana Pérez");
+    fireEvent.change(within(row).getByLabelText("Monto"), { target: { value: "50" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Registrar pago" }));
+    await waitFor(() => expect(screen.queryByText("Ana Pérez")).toBeNull());
+    expect(screen.getByRole("alert").textContent).toContain("debe menos");
+    await openCard("Leo Gómez");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("posts a split debt payment as one part per method", async () => {
     const fetchMock = debtsFetch();
     vi.stubGlobal("fetch", fetchMock);

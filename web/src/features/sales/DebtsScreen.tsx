@@ -47,6 +47,7 @@ export function DebtsScreen() {
   const [splitRows, setSplitRows] = useState<PaymentRow[]>([{ method: "cash", amount: "" }]);
   const closeDrawer = useCallback(() => {
     setOpenId(null);
+    setError(null);
     setSplitting(false);
     setSplitRows([{ method: "cash", amount: "" }]);
   }, []);
@@ -73,7 +74,11 @@ export function DebtsScreen() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
+        const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+        if (body?.code === "DEBT_ALREADY_PAID") {
+          void queryClient.invalidateQueries({ queryKey: ["customerBalances"] });
+          throw new ApiRequestError(response.status, body.code, "El cliente debe menos que ese monto. Revisá su saldo.");
+        }
         throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar el pago.");
       }
     },
@@ -104,7 +109,7 @@ export function DebtsScreen() {
           No se pudieron cargar las deudas.
         </p>
       )}
-      {error && (
+      {error && !selected && (
         <p role="alert" className="text-body-sm text-error mb-3">
           {error}
         </p>
@@ -123,7 +128,10 @@ export function DebtsScreen() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setOpenId(customer.id)}
+                  onClick={() => {
+                    setError(null);
+                    setOpenId(customer.id);
+                  }}
                   className="shrink-0 min-h-[44px] px-4 rounded-lg bg-primary-container text-on-primary-container font-label-lg text-label-lg active:scale-95 transition-transform duration-150"
                 >
                   Cobrar
@@ -196,6 +204,11 @@ export function DebtsScreen() {
             {cashClosed && (
               <p role="alert" className="text-body-sm text-error">
                 La caja está cerrada. Abrila en Caja para registrar cobros.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-body-sm text-error">
+                {error}
               </p>
             )}
             <button

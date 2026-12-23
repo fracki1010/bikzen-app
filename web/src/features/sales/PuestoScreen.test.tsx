@@ -423,6 +423,18 @@ describe("PuestoScreen debt charge", () => {
     expect(chargeButton().disabled).toBe(true);
   });
 
+  it("explains that the debt was already paid and reloads the balance", async () => {
+    const fetchMock = accountFetch(() => jsonResponse({ code: "DEBT_ALREADY_PAID", message: "English message" }, 409));
+    await addDebt(fetchMock);
+    const balanceReads = () => fetchMock.mock.calls.filter(([url]) => url.includes("/balance")).length;
+    const before = balanceReads();
+    fireEvent.click(chargeButton());
+    expect((await screen.findByRole("alert")).textContent).toBe("El cliente debe menos que ese monto. Revisá su saldo.");
+    await waitFor(() => expect(balanceReads()).toBeGreaterThan(before));
+    expect(screen.queryByText(/Deuda anterior/)).toBeNull();
+    expect(chargeButton().disabled).toBe(true);
+  });
+
   it("keeps the debt in the charge when the payment fails", async () => {
     await addDebt(accountFetch(() => jsonResponse({ code: "INTERNAL" }, 500)));
     fireEvent.click(chargeButton());

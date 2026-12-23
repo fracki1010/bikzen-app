@@ -163,7 +163,14 @@ export function PuestoScreen() {
           body: JSON.stringify({ payments: split?.parts ?? [{ method: payment, amountCents: debtCents }] }),
         });
         if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { message?: string } | null;
+          const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+          if (body?.code === "DEBT_ALREADY_PAID") {
+            // The amount in the cart is out of date: it is taken out and the debts are read again.
+            setDebtCents(0);
+            void queryClient.invalidateQueries({ queryKey: ["customerBalance"] });
+            void queryClient.invalidateQueries({ queryKey: ["customerDebts"] });
+            throw new ApiRequestError(response.status, body.code, "El cliente debe menos que ese monto. Revisá su saldo.");
+          }
           throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar el cobro de la deuda.");
         }
         return { totalCents: debtCents, debtOnly };

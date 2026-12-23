@@ -211,3 +211,48 @@ describe("several debt charges of the same customer at the same time", () => {
     expect(balance.body.balanceCents).toBe(0);
   });
 });
+
+describe("paying a debt without a sale", () => {
+  const pay = (body: unknown) => call("POST", "/api/customers/c1/payments", "admin-t", body);
+  const balance = async () => (await call("GET", "/api/customers/c1/balance", "admin-t")).body.balanceCents;
+  const stored = async () => (await db.collection(`tenants/${T}/customerPayments`).get()).size;
+
+  it("refuses more than what is owed and stores nothing, also when it is split", async () => {
+    for (const body of [
+      { amountCents: 4001, method: "cash" },
+      { payments: [{ method: "cash", amountCents: 4000 }, { method: "transfer", amountCents: 1 }] },
+    ]) {
+      const res = await pay(body);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("DEBT_ALREADY_PAID");
+    }
+    expect(await stored()).toBe(0);
+    expect(await balance()).toBe(4000);
+  });
+
+  it("accepts exactly what is owed, and nothing after that", async () => {
+    expect((await pay({ amountCents: 4000, method: "cash" })).status).toBe(201);
+    expect(await balance()).toBe(0);
+    expect((await pay({ amountCents: 1, method: "cash" })).status).toBe(409);
+  });
+
+  it("collects the same debt only once when two counters charge it at the same time", async () => {
+    const results = await Promise.all([1, 2, 3].map(() => pay({ amountCents: 4000, method: "cash" })));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    expect(await balance()).toBe(0);
+  });
+
+  it("collects the debt only once when one counter charges it alone and the other one with a sale", async () => {
+    const [alone, withSale] = await Promise.all([
+      pay({ amountCents: 4000, method: "cash" }),
+      call("POST", "/api/sales", "admin-t", {
+        lines: [{ supplyId: "s1", quantity: 1 }],
+        paymentMethod: "cash",
+        customerId: "c1",
+        debtPaymentCents: 4000,
+      }),
+    ]);
+    expect([alone.status, withSale.status].filter((status) => status === 201)).toHaveLength(1);
+    expect(await balance()).toBe(0);
+  });
+});

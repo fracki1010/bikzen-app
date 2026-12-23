@@ -225,6 +225,7 @@ describe("customer payments and expense types in expected cash", () => {
   it("adds cash payments, ignores transfer and mercadopago ones, and subtracts only expenses", async () => {
     const id = await customer();
     await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 1000 });
+    await call("POST", "/api/sales", "admin-t", { paymentMethod: "account", customerId: id, lines: [{ supplyId: cable, quantity: 3 }] });
     await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 500, method: "cash" });
     await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 700, method: "transfer" });
     await call("POST", `/api/customers/${id}/payments`, "admin-t", { amountCents: 900, method: "mercadopago" });
