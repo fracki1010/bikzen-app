@@ -36,7 +36,7 @@ function stub(sessions: unknown[]) {
 
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -47,6 +47,7 @@ function renderAt(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 afterEach(() => {
@@ -230,6 +231,105 @@ describe("Caja", () => {
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain(`Contado $ ${countedCents / 100},00, esperado $ 55,00`);
     expect(status.textContent).toContain(text);
+  });
+
+  it("sends the checked methods and the note when closing, and leaves out what was not checked", async () => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 5500, expectedByMethod: { transfer: 120000, mercadopago: 0 } };
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          bodies.push(JSON.parse(String(init.body)));
+          return json({ ...closed, countedCents: 5500, differenceCents: 0 });
+        }
+        if (url.endsWith("/api/cash/current")) return json(current);
+        if (url.includes("/api/cash/sessions")) return json({ items: [], nextCursor: null });
+        return json([]);
+      }),
+    );
+    renderAt("/caja");
+    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: "55" } });
+    const transfer = screen.getByLabelText("Transferencia (opcional)");
+    fireEvent.change(transfer, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    expect(screen.getByRole("alert").textContent).toContain("Transferencia");
+    expect(bodies).toHaveLength(0);
+
+    fireEvent.change(transfer, { target: { value: "1000,00" } });
+    expect(screen.getByText("Faltan $ 200,00")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Nota de cierre (opcional)"), { target: { value: " Faltó cambio " } });
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    await screen.findByRole("status");
+    expect(bodies).toEqual([{ countedCents: 5500, methodCounts: { transfer: 100000 }, note: "Faltó cambio" }]);
+  });
+
+  it("does not carry a count or a note to the next session when another device closed this one", async () => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 0, expectedByMethod: { transfer: 0, mercadopago: 0 } };
+    let isOpen = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST" && url.endsWith("/api/cash/close")) {
+          isOpen = false;
+          return new Response(JSON.stringify({ code: "CASH_CLOSED", message: "Closed" }), { status: 409 });
+        }
+        if (init?.method === "POST") {
+          isOpen = true;
+          return json({ id: "s3" });
+        }
+        if (url.endsWith("/api/cash/current")) return json(isOpen ? current : null);
+        if (url.includes("/api/cash/sessions")) return json({ items: [], nextCursor: null });
+        return json([]);
+      }),
+    );
+    const client = renderAt("/caja").client;
+    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Transferencia (opcional)"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Nota de cierre (opcional)"), { target: { value: "Vieja" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    await screen.findByRole("alert");
+    await client.invalidateQueries();
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir caja" }));
+    expect(((await screen.findByLabelText("Transferencia (opcional)")) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Nota de cierre (opcional)") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("shows who opened and closed, the check of each method, the note and the origin of each movement", async () => {
+    const row = { createdAt: "2026-03-05T13:00:00.000Z", method: "cash", user: "Franco", description: null, source: null, kind: "debt_payment", amountCents: 100 };
+    const session = {
+      ...closed,
+      openedBy: "Franco",
+      closedBy: "Ana",
+      closingNote: "Faltó cambio",
+      methodCounts: [
+        { method: "transfer", expectedCents: 120000, countedCents: 100000, differenceCents: -20000 },
+        { method: "mercadopago", expectedCents: 0, countedCents: null, differenceCents: null },
+      ],
+    };
+    const timeline = ["counter", "debts", "stock", "cash", null].map((origin, i) => ({ ...row, id: `m${i}`, origin }));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ ...DETAIL, session, timeline, totalsByMethod: { cash: 500 } })));
+    renderAt("/caja/s1");
+
+    const summary = await screen.findByRole("region", { name: "Resumen de la sesión" });
+    expect(summary.textContent).toMatch(/Apertura .* · Franco.*Cierre .* · Ana/);
+    expect(within(summary).getByText("Faltó cambio")).toBeTruthy();
+    const checks = within(within(summary).getByRole("list", { name: "Cierre por medio de pago" })).getAllByRole("listitem");
+    expect(checks.map((check) => check.textContent)).toEqual([
+      "TransferenciaRecibido $ 1.000,00 · Esperado $ 1.200,00Faltan $ 200,00",
+      "Mercado PagoEsperado $ 0,00Sin verificar",
+    ]);
+    const rows = within(screen.getByRole("list", { name: "Lista de movimientos" })).getAllByRole("listitem");
+    ["Desde Puesto", "Desde Deudas", "Desde Stock", "Desde Caja", "Origen sin registrar"].forEach((text, i) => expect(rows[i]?.textContent).toContain(text));
+  });
+
+  it("does not invent who opened or how other methods closed in an older session", async () => {
+    stub([closed]);
+    renderAt("/caja/s1");
+    const summary = await screen.findByRole("region", { name: "Resumen de la sesión" });
+    expect(within(summary).getByText(/Cierre .* · Sin usuario/)).toBeTruthy();
+    expect(within(summary).queryByRole("list", { name: "Cierre por medio de pago" })).toBeNull();
+    expect(within(summary).queryByText("Nota de cierre")).toBeNull();
   });
 
   it("fills the date range from the quick presets in Argentina time", async () => {

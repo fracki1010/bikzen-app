@@ -63,7 +63,7 @@ describe("DebtsScreen", () => {
 
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Pago registrado"));
     const post = fetchMock.mock.calls.find(([url]) => url === "/api/customers/c-ana/payments");
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer" });
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ amountCents: 1250, method: "transfer", origin: "debts" });
   });
 
   it("explains inside the drawer that the customer owes less than the amount", async () => {
@@ -115,6 +115,7 @@ describe("DebtsScreen", () => {
         { method: "cash", amountCents: 3000 },
         { method: "transfer", amountCents: 2000 },
       ],
+      origin: "debts",
     });
   });
 

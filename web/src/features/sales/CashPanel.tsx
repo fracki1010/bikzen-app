@@ -4,7 +4,7 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { Drawer } from "../../components/Drawer";
 import { AdjustmentForm } from "./AdjustmentForm";
-import { CashStatusPill, differenceText } from "./cashUi";
+import { CashStatusPill, CHECKED_METHODS, differenceText, methodLabel } from "./cashUi";
 
 interface CashSession {
   id: string;
@@ -28,7 +28,16 @@ interface CurrentCash {
   expensesCents: number;
   adjustmentsCents: number;
   expectedCents: number;
+  expectedByMethod?: Record<string, number>;
 }
+
+interface CloseBody {
+  countedCents: number;
+  methodCounts: Record<string, number>;
+  note: string;
+}
+
+const MAX_NOTE = 300;
 
 const FIELD =
   "h-12 min-h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-headline-sm font-semibold text-on-surface tabular-nums transition-colors placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -66,6 +75,8 @@ function CountPreview({ countedCents, expectedCents }: { countedCents: number; e
 export function CashPanel() {
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState("");
+  const [received, setReceived] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<CashSession | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -110,20 +121,25 @@ export function CashPanel() {
       setError(null);
       setClosed(null);
       setAmount("");
+      // Left over when another device closed the session first; it must not reach the next closing.
+      setReceived({});
+      setNote("");
       await refresh();
     },
     onError: (err) => setError(err instanceof ApiRequestError ? err.message : "No se pudo abrir la caja."),
   });
 
   const close = useMutation({
-    mutationFn: async (countedCents: number) => {
-      const response = await apiFetch("/api/cash/close", { method: "POST", body: JSON.stringify({ countedCents }) });
+    mutationFn: async (body: CloseBody) => {
+      const response = await apiFetch("/api/cash/close", { method: "POST", body: JSON.stringify(body) });
       if (!response.ok) await failureMessage(response, "No se pudo cerrar la caja.");
       return (await response.json()) as CashSession;
     },
     onSuccess: async (session) => {
       setError(null);
       setAmount("");
+      setReceived({});
+      setNote("");
       await refresh();
       setClosed(session);
     },
@@ -136,11 +152,26 @@ export function CashPanel() {
     event.preventDefault();
     const cents = parseMoneyToCents(amount);
     if (cents === null) {
-      setError("Ingresá un monto válido, por ejemplo 1.000,00.");
+      setError("Ingresá un monto válido, por ejemplo 1000,00.");
       return;
     }
-    if (current.data) close.mutate(cents);
-    else open.mutate(cents);
+    if (!current.data) {
+      open.mutate(cents);
+      return;
+    }
+    // An empty method is left out, so it stays unchecked instead of counting as zero.
+    const methodCounts: Record<string, number> = {};
+    for (const method of CHECKED_METHODS) {
+      const text = (received[method] ?? "").trim();
+      if (text === "") continue;
+      const methodCents = parseMoneyToCents(text);
+      if (methodCents === null) {
+        setError(`Ingresá un monto válido en ${methodLabel(method)}, o dejalo vacío.`);
+        return;
+      }
+      methodCounts[method] = methodCents;
+    }
+    close.mutate({ countedCents: cents, methodCounts, note: note.trim() });
   }
 
   const busy = open.isPending || close.isPending;
@@ -267,6 +298,45 @@ export function CashPanel() {
               <CountPreview countedCents={typedCents} expectedCents={expected} />
             )}
           </div>
+          {session &&
+            CHECKED_METHODS.map((method) => {
+              const text = received[method] ?? "";
+              const cents = text.trim() === "" ? null : parseMoneyToCents(text);
+              const expectedCents = current.data?.expectedByMethod?.[method] ?? 0;
+              return (
+                <div key={method} className="flex flex-col gap-2">
+                  <label htmlFor={`caja-${method}`} className="text-label-lg text-on-surface">
+                    {methodLabel(method)} (opcional)
+                  </label>
+                  <input
+                    id={`caja-${method}`}
+                    inputMode="decimal"
+                    value={text}
+                    onChange={(e) => setReceived((before) => ({ ...before, [method]: e.target.value }))}
+                    placeholder="0,00"
+                    aria-describedby={`caja-${method}-esperado`}
+                    className={FIELD}
+                  />
+                  <p id={`caja-${method}-esperado`} className="text-body-sm text-on-surface-variant">
+                    Esperado {formatMoney(expectedCents)}
+                    {cents === null && ". Si lo dejás vacío queda sin verificar."}
+                  </p>
+                  {cents !== null && <CountPreview countedCents={cents} expectedCents={expectedCents} />}
+                </div>
+              );
+            })}
+          {session && (
+            <label className="flex flex-col gap-2 text-label-lg text-on-surface">
+              Nota de cierre (opcional)
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={MAX_NOTE}
+                rows={2}
+                className="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </label>
+          )}
           {error && (
             <p role="alert" className="text-body-sm text-error">
               {error}

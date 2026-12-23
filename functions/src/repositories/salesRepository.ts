@@ -198,6 +198,7 @@ export async function recordSale(
         cashSessionId,
         createdAt,
         createdBy,
+        origin: "counter",
         tenantId,
       });
     });

@@ -22,6 +22,16 @@ export function differenceText(cents: number): string {
   return cents > 0 ? `Sobran ${formatMoney(cents)}` : `Faltan ${formatMoney(-cents)}`;
 }
 
+// Methods checked at closing besides the cash. countedCents null means nobody checked it.
+export const CHECKED_METHODS = ["transfer", "mercadopago"] as const;
+
+export interface MethodCount {
+  method: string;
+  expectedCents: number;
+  countedCents: number | null;
+  differenceCents: number | null;
+}
+
 // Difference between counted and expected cash. Zero is quiet; any gap is named and colored.
 export function DifferenceChip({ cents }: { cents: number }) {
   const tone = cents === 0 ? "bg-surface-container-high text-on-surface-variant" : "bg-error-container text-on-error-container";

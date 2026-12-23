@@ -71,7 +71,7 @@ export function DebtsScreen() {
       }
       const response = await apiFetch(`/api/customers/${customer.id}/payments`, {
         method: "POST",
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, origin: "debts" }),
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;

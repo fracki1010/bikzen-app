@@ -169,7 +169,7 @@ export function PuestoScreen() {
       if (debtOnly) {
         const response = await apiFetch(`/api/customers/${customer?.id}/payments`, {
           method: "POST",
-          body: JSON.stringify({ payments: split?.parts ?? [{ method: payment, amountCents: debtCents }] }),
+          body: JSON.stringify({ payments: split?.parts ?? [{ method: payment, amountCents: debtCents }], origin: "counter" }),
         });
         if (!response.ok) throw await chargeError(response, "No se pudo registrar el cobro de la deuda.");
         return { totalCents: debtCents, debtOnly };

@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import {
   assignPendingExpense,
+  CHECKED_METHODS,
   closeCashSession,
   currentCashSession,
   getCashSessionDetail,
@@ -10,8 +11,9 @@ import {
   openCashSession,
   recordCashAdjustment,
   type CashSessionFilter,
+  type CloseCashInput,
 } from "../repositories/cashRepository.js";
-import { dayEnd, dayStart, invalid, isCalendarDate } from "./validation.js";
+import { dayEnd, dayStart, invalid, isCalendarDate, parseText } from "./validation.js";
 import { actorOf, requireAdmin } from "./guards.js";
 
 // Largest amount accepted, in cents (10,000 million pesos). Keeps sums well inside safe integers.
@@ -27,6 +29,7 @@ function parseCents(value: unknown, field: string): number {
 }
 
 const MAX_REASON = 120;
+const MAX_NOTE = 300;
 
 function parseSessionFilter(query: Record<string, unknown>): CashSessionFilter {
   const filter: CashSessionFilter = { limit: 20 };
@@ -55,6 +58,22 @@ function parseSessionFilter(query: Record<string, unknown>): CashSessionFilter {
   return filter;
 }
 
+// Cash is always counted. The other methods are optional: one left out stays unchecked.
+function parseClose(body: Record<string, unknown>): CloseCashInput {
+  const countedCents = parseCents(body.countedCents, "countedCents");
+  const raw = body.methodCounts ?? {};
+  if (typeof raw !== "object" || Array.isArray(raw)) invalid("methodCounts must be an object");
+  const methodCounts: CloseCashInput["methodCounts"] = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const method = CHECKED_METHODS.find((known) => known === key);
+    if (!method) invalid(`methodCounts only takes: ${CHECKED_METHODS.join(", ")}`);
+    methodCounts[method] = parseCents(value, `methodCounts.${method}`);
+  }
+  const note = parseText(body.note, "note", false) || null;
+  if (note && note.length > MAX_NOTE) invalid(`note must be at most ${MAX_NOTE} characters`);
+  return { countedCents, methodCounts, note };
+}
+
 // Admin only: the drawer is opened, counted and closed by the admin.
 export function cashRoutes(db: Firestore): Router {
   const router = Router();
@@ -76,13 +95,12 @@ export function cashRoutes(db: Firestore): Router {
 
   router.post("/cash/sessions", requireAdmin, async (req, res) => {
     const openingCents = parseCents((req.body ?? {}).openingCents, "openingCents");
-    const session = await openCashSession(db, res.locals.user.tenantId, openingCents);
+    const session = await openCashSession(db, res.locals.user.tenantId, openingCents, actorOf(res));
     res.status(201).json(session);
   });
 
   router.post("/cash/close", requireAdmin, async (req, res) => {
-    const countedCents = parseCents((req.body ?? {}).countedCents, "countedCents");
-    const session = await closeCashSession(db, res.locals.user.tenantId, countedCents);
+    const session = await closeCashSession(db, res.locals.user.tenantId, parseClose(req.body ?? {}), actorOf(res));
     res.json(session);
   });
 

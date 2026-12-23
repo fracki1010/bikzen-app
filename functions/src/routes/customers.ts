@@ -96,7 +96,10 @@ export function customerRoutes(db: Firestore): Router {
     }
     const total = parts.reduce((sum, part) => sum + part.amountCents, 0);
     const valid = resolvePaymentParts(PAYMENT_METHODS, total, undefined, parts);
-    const ids = await recordCustomerPayments(db, res.locals.user.tenantId, String(req.params.id), valid, actorOf(res));
+    // Optional: a page loaded before this field existed does not send it.
+    const { origin } = body;
+    if (origin !== undefined && origin !== "counter" && origin !== "debts") invalid("origin must be counter or debts");
+    const ids = await recordCustomerPayments(db, res.locals.user.tenantId, String(req.params.id), valid, actorOf(res), origin);
     res.status(201).json({ id: ids[0], ids });
   });
 

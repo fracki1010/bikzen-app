@@ -389,7 +389,7 @@ describe("PuestoScreen debt charge", () => {
     choosePayment("Transferencia");
     fireEvent.click(screen.getByRole("button", { name: "Cobrar $ 10,00" }));
     expect((await screen.findByRole("status")).textContent).toBe("Deuda cobrada por $ 10,00.");
-    expect(posts()).toEqual([["/api/customers/c-ana/payments", { payments: [{ method: "transfer", amountCents: 1000 }] }]]);
+    expect(posts()).toEqual([["/api/customers/c-ana/payments", { payments: [{ method: "transfer", amountCents: 1000 }], origin: "counter" }]]);
     expect(screen.queryByText(/Deuda anterior/)).toBeNull();
     expect(chargeButton().disabled).toBe(true);
   });
@@ -404,7 +404,7 @@ describe("PuestoScreen debt charge", () => {
     fireEvent.click(charge());
     await screen.findByText("Deuda cobrada por $ 10,00.");
     expect(posts()).toEqual([
-      ["/api/customers/c-ana/payments", { payments: [{ method: "cash", amountCents: 400 }, { method: "transfer", amountCents: 600 }] }],
+      ["/api/customers/c-ana/payments", { payments: [{ method: "cash", amountCents: 400 }, { method: "transfer", amountCents: 600 }], origin: "counter" }],
     ]);
   });
 

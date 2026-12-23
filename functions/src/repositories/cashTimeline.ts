@@ -7,6 +7,9 @@ export interface Actor {
   name: string | null;
 }
 
+// The screen a movement was made from. Null for debt payments stored before it was recorded.
+export type CashOrigin = "counter" | "debts" | "stock" | "cash";
+
 export interface CashTimelineRow {
   id: string;
   kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment" | "cancellation";
@@ -17,6 +20,7 @@ export interface CashTimelineRow {
   amountCents: number;
   // Null for movements recorded before users were stored.
   user: string | null;
+  origin: CashOrigin | null;
   source: { type: "sale" | "job" | "customer"; id: string } | null;
 }
 
@@ -50,6 +54,7 @@ export function cashTimeline(input: {
         description: names.join(", ") || null,
         method: part.method,
         amountCents: part.amountCents,
+        origin: "counter",
         source,
         ...common(data),
       }),
@@ -63,6 +68,7 @@ export function cashTimeline(input: {
           ...row,
           id: `${row.id}:cancelled`,
           kind: "cancellation",
+          origin: "cash",
           description: data.cancelReason as string,
           amountCents: -row.amountCents,
           createdAt: data.cancelledAt as string,
@@ -79,6 +85,7 @@ export function cashTimeline(input: {
       description: null,
       method: data.method as string,
       amountCents: data.amountCents as number,
+      origin: (data.origin as CashOrigin | undefined) ?? null,
       source: { type: "customer", id: data.customerId as string },
       ...common(data),
     }),
@@ -94,6 +101,7 @@ export function cashTimeline(input: {
       description: (data.reason as string | undefined) ?? null,
       method: "cash",
       amountCents: data.type === "adjustment" && data.direction === "in" ? cents : -cents,
+      origin: data.type === "expense" ? "stock" : "cash",
       source: jobId ? { type: "job", id: jobId } : saleId ? { type: "sale", id: saleId } : null,
       ...common(data),
     };

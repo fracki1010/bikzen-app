@@ -41,6 +41,25 @@ describe("cashTimeline", () => {
     expect(rows[1]?.user).toBeNull();
   });
 
+  it("says where each movement was made", () => {
+    expect(rows.map((row) => row.origin)).toEqual(["counter", "stock", "counter", "counter", null, "cash", "cash"]);
+    const [payment] = cashTimeline({
+      sales: [],
+      customerPayments: [{ id: "p2", data: { ...at(11), customerId: "c1", method: "cash", amountCents: 1, origin: "debts" } }],
+      cashMovements: [],
+    });
+    expect(payment?.origin).toBe("debts");
+  });
+
+  it("puts a cancellation in Caja, also for the parts not paid in cash", () => {
+    const cancelled = cashTimeline({
+      sales: [{ id: "s", data: { ...at(11), paymentMethod: "transfer", totalCents: 5, lines: [], status: "cancelled", cancelledAt: at(12).createdAt, cancelReason: "Error" } }],
+      customerPayments: [],
+      cashMovements: [],
+    });
+    expect(cancelled.map((row) => [row.kind, row.origin])).toEqual([["sale", "counter"], ["cancellation", "cash"]]);
+  });
+
   it("totals by method match the rows", () => {
     expect(totalsByMethod(rows)).toEqual({ cash: 1150, transfer: 700, account: 3000 });
   });

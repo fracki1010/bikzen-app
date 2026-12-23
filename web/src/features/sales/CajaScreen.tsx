@@ -17,6 +17,7 @@ import {
   ERR,
   FILTER_CHIP,
   LIST,
+  type MethodCount,
   methodLabel,
   ROW,
   time,
@@ -32,6 +33,10 @@ interface Session {
   countedCents: number | null;
   expectedCents: number | null;
   differenceCents: number | null;
+  openedBy?: string | null;
+  closedBy?: string | null;
+  closingNote?: string | null;
+  methodCounts?: MethodCount[] | null;
 }
 
 interface SessionPage {
@@ -49,6 +54,7 @@ interface TimelineRow {
   method: string;
   amountCents: number;
   user: string | null;
+  origin?: "counter" | "debts" | "stock" | "cash" | null;
   source: { type: "sale" | "job" | "customer"; id: string } | null;
 }
 
@@ -71,6 +77,9 @@ interface Detail {
   customerPayments: { id: string; amountCents: number; method: string; createdAt: string }[];
   adjustments: { id: string; direction: "in" | "out"; amountCents: number; reason: string; createdAt: string }[];
 }
+
+const ORIGINS = { counter: "Puesto", debts: "Deudas", stock: "Stock", cash: "Caja" };
+const originText = (origin: TimelineRow["origin"]) => (origin ? `Desde ${ORIGINS[origin]}` : "Origen sin registrar");
 
 const KINDS: Record<TimelineRow["kind"], string> = {
   sale: "Venta",
@@ -235,7 +244,7 @@ function MovementBody({ row, cancelled }: { row: TimelineRow; cancelled: boolean
         </span>
         {row.description && <span className="break-words text-body-sm text-on-surface">{row.description}</span>}
         <span className="break-words text-body-sm text-on-surface-variant">
-          {time(row.createdAt)} · {methodLabel(row.method)} · {row.user ?? "Sin usuario"}
+          {time(row.createdAt)} · {methodLabel(row.method)} · {originText(row.origin)} · {row.user ?? "Sin usuario"}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
@@ -391,8 +400,12 @@ export function CajaDetail() {
               <CashStatusPill open={s.status === "open"} />
             </div>
             <p className="text-body-sm text-on-surface-variant">
-              Apertura {time(s.openedAt)}
-              {s.closedAt && ` · Cierre ${time(s.closedAt)}`}
+              Apertura {time(s.openedAt)} · {s.openedBy ?? "Sin usuario"}
+              {s.closedAt && (
+                <span className="block">
+                  Cierre {time(s.closedAt)} · {s.closedBy ?? "Sin usuario"}
+                </span>
+              )}
             </p>
             {s.status === "closed" ? (
               <div className="grid grid-cols-3 gap-3 rounded-xl bg-surface-container p-4">
@@ -413,6 +426,30 @@ export function CajaDetail() {
             ) : (
               <div className="rounded-xl bg-surface-container p-4">
                 <Stat label="Inicial" value={formatMoney(s.openingCents)} />
+              </div>
+            )}
+            {s.methodCounts && (
+              <ul aria-label="Cierre por medio de pago" className={LIST}>
+                {s.methodCounts.map((row) => (
+                  <li key={row.method} className={ROW}>
+                    <span className="flex min-w-0 flex-col">
+                      <span>{methodLabel(row.method)}</span>
+                      <span className="text-body-sm tabular-nums text-on-surface-variant">
+                        {row.countedCents !== null && `Recibido ${formatMoney(row.countedCents)} · `}
+                        Esperado {formatMoney(row.expectedCents)}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 text-right font-semibold ${row.differenceCents ? "text-error" : ""}`}>
+                      {row.differenceCents === null ? "Sin verificar" : differenceText(row.differenceCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {s.closingNote && (
+              <div className="flex flex-col gap-1">
+                <h3 className="text-label-md text-on-surface-variant">Nota de cierre</h3>
+                <p className="whitespace-pre-line break-words text-body-md text-on-surface">{s.closingNote}</p>
               </div>
             )}
           </section>

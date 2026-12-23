@@ -12,6 +12,24 @@ export interface CashSession {
   countedCents: number | null;
   expectedCents: number | null;
   differenceCents: number | null;
+  // Names only. Null on sessions stored before the user was recorded.
+  openedBy: string | null;
+  closedBy: string | null;
+  closingNote: string | null;
+  // Null while open, and on sessions closed before other methods could be checked.
+  methodCounts: MethodCount[] | null;
+}
+
+// Methods that never enter the drawer and can be checked at closing. "account" is money not collected yet.
+export const CHECKED_METHODS = ["transfer", "mercadopago"] as const;
+export type CheckedMethod = (typeof CHECKED_METHODS)[number];
+
+// countedCents null means nobody checked it, which is not the same as a zero difference.
+export interface MethodCount {
+  method: CheckedMethod;
+  expectedCents: number;
+  countedCents: number | null;
+  differenceCents: number | null;
 }
 
 // Cash that should be in the drawer: opening + cash sales + cash customer payments − expenses paid from it
@@ -28,7 +46,7 @@ export function expectedCashCents(
 
 // Only one cash session may be open per company. Checked inside the transaction so two
 // simultaneous openings cannot both succeed.
-export async function openCashSession(db: Firestore, tenantId: string, openingCents: number): Promise<{ id: string }> {
+export async function openCashSession(db: Firestore, tenantId: string, openingCents: number, openedBy: Actor): Promise<{ id: string }> {
   const sessions = db.collection(`tenants/${tenantId}/cashSessions`);
   const ref = sessions.doc();
   await db.runTransaction(async (tx) => {
@@ -37,6 +55,7 @@ export async function openCashSession(db: Firestore, tenantId: string, openingCe
     tx.set(ref, {
       status: "open",
       openedAt: new Date().toISOString(),
+      openedBy,
       openingCents,
       closedAt: null,
       countedCents: null,
@@ -93,6 +112,24 @@ async function cashAdjustmentsNetFor(db: Firestore, tenantId: string, sessionId:
   }, 0);
 }
 
+// Net received by each checked method in a session: sales plus debt payments, less what was cancelled.
+async function checkedMethodsFor(
+  db: Firestore,
+  tenantId: string,
+  sessionId: string,
+  tx?: FirebaseTx,
+): Promise<Record<CheckedMethod, number>> {
+  const read = (collection: string) => {
+    const query = db.collection(`tenants/${tenantId}/${collection}`).where("cashSessionId", "==", sessionId);
+    return tx ? tx.get(query) : query.get();
+  };
+  const [sales, customerPayments] = (await Promise.all([read("sales"), read("customerPayments")])).map((snap) =>
+    snap.docs.map((doc) => ({ id: doc.id, data: doc.data() })),
+  );
+  const totals = totalsByMethod(cashTimeline({ sales: sales!, customerPayments: customerPayments!, cashMovements: [] }));
+  return { transfer: totals.transfer ?? 0, mercadopago: totals.mercadopago ?? 0 };
+}
+
 // The open session id, or null. Used inside purchase transactions, where a missing session is not an error.
 export async function findOpenCashSessionId(tx: FirebaseTx, db: Firestore, tenantId: string): Promise<string | null> {
   const open = await tx.get(db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1));
@@ -109,6 +146,7 @@ export async function currentCashSession(
   expensesCents: number;
   adjustmentsCents: number;
   expectedCents: number;
+  expectedByMethod: Record<CheckedMethod, number>;
 } | null> {
   const open = await db.collection(`tenants/${tenantId}/cashSessions`).where("status", "==", "open").limit(1).get();
   if (open.empty) return null;
@@ -132,11 +170,24 @@ export async function currentCashSession(
       expensesCents,
       adjustmentsCents,
     ),
+    expectedByMethod: await checkedMethodsFor(db, tenantId, doc.id),
   };
 }
 
-// Closes the open session with the amount actually counted. The difference is counted minus expected.
-export async function closeCashSession(db: Firestore, tenantId: string, countedCents: number): Promise<CashSession> {
+export interface CloseCashInput {
+  countedCents: number;
+  methodCounts: Partial<Record<CheckedMethod, number>>;
+  note: string | null;
+}
+
+// Closes the open session with the amount actually counted. The difference is counted minus expected, cash only;
+// the other methods keep their own difference.
+export async function closeCashSession(
+  db: Firestore,
+  tenantId: string,
+  { countedCents, methodCounts, note }: CloseCashInput,
+  closedBy: Actor,
+): Promise<CashSession> {
   const sessions = db.collection(`tenants/${tenantId}/cashSessions`);
   return db.runTransaction(async (tx) => {
     const open = await tx.get(sessions.where("status", "==", "open").limit(1));
@@ -155,6 +206,7 @@ export async function closeCashSession(db: Firestore, tenantId: string, countedC
       expensesCents,
       adjustmentsCents,
     );
+    const expectedByMethod = await checkedMethodsFor(db, tenantId, doc.id, tx);
     const closedAt = new Date().toISOString();
     const patch = {
       status: "closed" as const,
@@ -162,6 +214,18 @@ export async function closeCashSession(db: Firestore, tenantId: string, countedC
       countedCents,
       expectedCents,
       differenceCents: countedCents - expectedCents,
+      closedBy,
+      closingNote: note,
+      methodCounts: CHECKED_METHODS.map((method): MethodCount => {
+        const counted = methodCounts[method] ?? null;
+        const expected = expectedByMethod[method];
+        return {
+          method,
+          expectedCents: expected,
+          countedCents: counted,
+          differenceCents: counted === null ? null : counted - expected,
+        };
+      }),
     };
     tx.update(doc.ref, patch);
     return toSession(doc.id, { ...data, ...patch });
@@ -185,6 +249,10 @@ function toSession(id: string, data: DocumentData): CashSession {
     countedCents: data.countedCents ?? null,
     expectedCents: data.expectedCents ?? null,
     differenceCents: data.differenceCents ?? null,
+    openedBy: (data.openedBy as Actor | undefined)?.name ?? null,
+    closedBy: (data.closedBy as Actor | undefined)?.name ?? null,
+    closingNote: data.closingNote ?? null,
+    methodCounts: data.methodCounts ?? null,
   };
 }
 
