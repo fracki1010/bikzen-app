@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: main
-status: in-progress
+status: done
 ---
 
 # Caja, Movimientos and Cajas on separate screens
@@ -21,12 +21,13 @@ Requested and approved by the owner on 2026-12-23: take the movements and the pa
 - [x] Movimientos by day
 - [x] Cajas with one selector
 - [x] Same selector in Ver ventas
-- [ ] Published and checked in production, read only
+- [x] Published and checked in production, read only
 
 ## Evidence
 - `web/src/features/sales/CajaScreen.test.tsx` and `SalesScreen.test.tsx`: the three screens, the grouping by Argentine day, the closed cash and the selector.
 - Local build at 375 px with real data, every write blocked: 22 movements over 7 days, 2 sessions, no overflow and no errors.
 - Independent review: nothing blocking. Fixed: Movimientos offers to cancel a sale only when its own data says the session is open.
+- Published on 2026-12-23 with the owner's yes (`787d0a3`, web only). Read-only check in production at 375 px with every write blocked: three entries and no period selector on Caja, 22 movements over 7 days, 2 sessions starting at Todas, dates only for Personalizado, back link of the detail to Cajas, no errors and no write attempts.
 
 ## Notes
 - This replaces the movement list on Caja published earlier the same day (`caja-historial-y-panel-de-cierre.md`).
@@ -35,4 +36,4 @@ Requested and approved by the owner on 2026-12-23: take the movements and the pa
 - Leaving Cajas for a session and coming back starts again at Todas.
 
 ## Next
-Publish the web. The server does not change. It needs the owner's yes.
+Nothing pending.
