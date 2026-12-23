@@ -78,8 +78,13 @@ Functions first, then hosting. This replaces "local only" and "layout was not se
 
 ## Update 2026-12-23: items 1 and 2 closed
 - Item 1: the owner accepted charging by amount; the spec was amended, so BIKZEN-16 3 is met.
-- Item 2: `e8329e1` (local, not deployed) shows the number of operations per method, counted from the same rows as the amount. Web 201/201, build and typecheck pass; functions unchanged since the 269/269 run. Seen at 375 px with production data, reads only: 14 + 2 + 3 operations for 19 movements. One reviewer: nothing blocking.
+- Item 2: `e8329e1` (deployed on 2026-12-23, hosting only; read-only production check passes) shows the number of operations per method, counted from the same rows as the amount. Web 201/201, build and typecheck pass; functions unchanged since the 269/269 run. Seen at 375 px with production data, reads only: 14 + 2 + 3 operations for 19 movements. One reviewer: nothing blocking.
 - Still open: item 3 (lint), and closing a real cash session in the browser. Verdict stays FAIL until lint exists or the owner changes that rule.
+
+## Update 2026-12-23: item 3 closed, verdict PASS
+- `b27b86d` (local) adds `npm run lint` (oxlint) and runs it first in `scripts/verify.sh`. It passes, and it was seen to fail on an unused variable and on two broken React hooks.
+- Run on the same code: lint, typecheck and build pass; functions 269/269, web 201/201, shared passes; 0 production vulnerabilities. One reviewer: nothing blocking.
+- **Verdict: PASS.** Every criterion has evidence. Still to be seen by a person: closing a real cash session in the browser (BIKZEN-14 5, covered by tests).
 
 ## Verdict: FAIL, 3 open items (first closing run)
 1. BIKZEN-16 3: choose a single debt, or the owner accepts charging by amount.

@@ -59,3 +59,9 @@
 - Every record that moves cash stores its user, taken from the token. Older records show no user.
 - Cancelling a sale (approved by the owner): only in the open session, with a reason. The sale is kept and a cash "out" is added when it was paid in cash. An account sale already paid in part is refused, a debt payment charged with the sale is kept, and a cancelled job charge can be charged again.
 - The emulator suite runs with a 60 s limit per test. Publishing stops at the first failure, Functions before hosting.
+
+## 2026-12-23: Lint with oxlint
+
+- `npm run lint` runs oxlint with its correctness rules, the React hook rules and basic accessibility rules. `scripts/verify.sh` runs it first.
+- ESLint was not used: typescript-eslint does not support TypeScript 7 yet (it needs a version below 6.1).
+- Test style rules and "prefer a tag over a role" are off. Deliberate exceptions are disabled on their own line, with the reason.
