@@ -1,3 +1,4 @@
+import { BrandHeader } from "../../components/BrandHeader";
 import { ChipFilter } from "../../components/ChipFilter";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -56,21 +57,7 @@ export function BikesPanel() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md lg:hidden">
-        <div className="flex min-h-[56px] w-full items-center justify-between px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">pedal_bike</span>
-            <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
-          </div>
-          <Link
-            to="/perfil"
-            aria-label="Perfil"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-          >
-            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">account_circle</span>
-          </Link>
-        </div>
-      </header>
+      <BrandHeader />
 
       <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28 lg:max-w-none lg:pt-4 lg:pb-6">
         <div className="mb-4">

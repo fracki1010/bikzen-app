@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { BrandLogo } from "../../components/BrandLogo";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
 
@@ -38,10 +39,8 @@ export function PublicSharePage({ token }: { token: string }) {
       <header className="sticky top-0 z-10 w-full bg-surface/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary-container/10 text-primary-container">
-              <span className="material-symbols-outlined" aria-hidden="true">pedal_bike</span>
-            </div>
-            <span className="text-headline-sm font-bold tracking-tight">Bikzen</span>
+            <BrandLogo className="size-9" />
+            <span className="font-brand text-headline-sm font-bold tracking-tight">Bikzen</span>
           </div>
           <span className="rounded-full bg-surface-container px-2.5 py-1 text-label-sm text-on-surface-variant">
             Ficha de tu bicicleta

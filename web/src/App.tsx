@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router";
+import { BrandLogo } from "./components/BrandLogo";
 import { PublicSharePage } from "./features/share/PublicSharePage";
 import { BikesPanel } from "./features/customers/BikesPanel";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
@@ -160,7 +161,7 @@ export function App({
   if (session.status === "loading") {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-surface">
-        <img src="/bikzen-logo.svg" alt="" className="size-20" />
+        <BrandLogo className="size-24" />
       </main>
     );
   }
@@ -168,9 +169,9 @@ export function App({
   if (session.status === "signed-out") {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-surface px-4 py-10 text-on-surface">
-        <img src="/bikzen-logo.svg" alt="Logo de Bikzen" className="size-20" />
+        <BrandLogo label="Logo de Bikzen" className="size-28" />
         <div className="text-center">
-          <h1 className="text-headline-lg font-semibold tracking-tight">Bikzen</h1>
+          <h1 className="font-brand text-headline-lg font-bold tracking-tight">Bikzen</h1>
           <p className="mt-1 text-body-md text-on-surface-variant">Iniciá sesión para continuar</p>
         </div>
         {onSignIn && <SignInForm onSignIn={onSignIn} />}
@@ -194,8 +195,8 @@ function PlatformShell({ onSignOut }: { onSignOut?: () => Promise<void> }) {
         className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:gap-1 lg:border-r lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:px-3 lg:py-6"
       >
         <div className="mb-6 flex items-center gap-2.5 px-3">
-          <img src="/bikzen-logo.svg" alt="" className="size-8" />
-          <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
+          <BrandLogo className="size-9" />
+          <span className="font-brand text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
         </div>
         <NavLink
           to="/empresas"
@@ -218,8 +219,8 @@ function PlatformShell({ onSignOut }: { onSignOut?: () => Promise<void> }) {
 
       <header className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-surface/85 px-4 py-2 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2.5">
-          <img src="/bikzen-logo.svg" alt="" className="size-8" />
-          <span className="text-headline-sm font-bold tracking-tight">Bikzen</span>
+          <BrandLogo className="size-9" />
+          <span className="font-brand text-headline-sm font-bold tracking-tight">Bikzen</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-secondary-container px-2.5 py-0.5 text-label-md text-on-secondary-container">Superadmin</span>
@@ -263,8 +264,8 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:gap-1 lg:border-r lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:px-3 lg:py-6"
       >
         <div className="mb-6 flex items-center gap-2.5 px-3">
-          <img src="/bikzen-logo.svg" alt="" className="size-8" />
-          <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
+          <BrandLogo className="size-9" />
+          <span className="font-brand text-headline-sm font-bold tracking-tight text-on-surface">Bikzen</span>
         </div>
         {sections.map((s) => (
           <NavLink

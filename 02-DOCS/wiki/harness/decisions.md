@@ -13,7 +13,7 @@
 
 - Web deploys are hosting-only (`npx firebase deploy --only hosting --project bikzen`); the functions predeploy vendors `shared` into `functions/vendor/`. Functions are redeployed only when backend code changes.
 - Sign-in, shell and copy are in Spanish; generated artifacts (code, identifiers, comments) stay in English.
-- Logo is a static SVG in `web/public/bikzen-logo.svg`, reused as favicon and in the header and sign-in screen.
+- Logo is a static SVG in `web/public/bikzen-logo.svg`, reused as favicon and in the header and sign-in screen. Replaced on 2026-12-23: see [New Bikzen logo](../ftd/logo-rueda-b.md).
 - Header and bottom navigation span the full viewport width; no fixed 390 px column.
 - Money input accepts a comma or a dot as decimal separator; display still uses a dot until a decision is made on Catálogo and Stock.
 - Commits: conventional commits with emoji prefix, no AI attribution. `02-DOCS/wiki/sdd/` is never committed in web changes.

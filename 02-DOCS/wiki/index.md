@@ -23,4 +23,5 @@ description: Entry point to the project's wiki.
 - [Minimum stock and Agotado](ftd/stock-minimo-y-agotado.md)
 - [Desktop layout](ftd/vista-escritorio.md)
 - [Caja by payment method and Hoy](ftd/caja-medios-y-hoy.md)
+- [New Bikzen logo](ftd/logo-rueda-b.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

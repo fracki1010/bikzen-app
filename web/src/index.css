@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Space Grotesk", var(--font-sans);
 
   --color-primary: #005c55;
   --color-on-primary: #ffffff;
@@ -59,12 +60,18 @@
   --text-label-sm--font-weight: 500;
 }
 
+/* The Bikzen mark has one drawing for light backgrounds and one for dark ones. */
+:root {
+  --brand-logo: url("/bikzen-logo-light.svg");
+}
+
 /* Dark palette: the same token names, so every screen switches without its own rules. */
 :root:not([data-theme="light"]) {
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --brand-logo: url("/bikzen-logo-dark.svg");
     --color-primary: #7fd6cc;
     --color-on-primary: #003733;
     --color-primary-container: #0f766e;
@@ -94,6 +101,7 @@
   }
 }
 :root[data-theme="dark"] {
+  --brand-logo: url("/bikzen-logo-dark.svg");
   --color-primary: #7fd6cc;
   --color-on-primary: #003733;
   --color-primary-container: #0f766e;
