@@ -155,6 +155,15 @@ export function PuestoScreen() {
   // A debt with nothing else in the cart is a customer payment, not a sale.
   const debtOnly = debtCents > 0 && cartCount === 0;
 
+  async function chargeError(response: Response, fallback: string): Promise<ApiRequestError> {
+    const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+    if (body?.code !== "DEBT_ALREADY_PAID") return new ApiRequestError(response.status, "UNKNOWN", body?.message ?? fallback);
+    // The debt in the cart is out of date: only the debt is taken out, and the debts are read again.
+    setDebtCents(0);
+    for (const key of ["customerBalance", "customerBalances", "customerDebts"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    return new ApiRequestError(response.status, body.code, "El cliente debe menos que ese monto. Revisá su saldo.");
+  }
+
   const sell = useMutation({
     mutationFn: async () => {
       if (debtOnly) {
@@ -162,17 +171,7 @@ export function PuestoScreen() {
           method: "POST",
           body: JSON.stringify({ payments: split?.parts ?? [{ method: payment, amountCents: debtCents }] }),
         });
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-          if (body?.code === "DEBT_ALREADY_PAID") {
-            // The amount in the cart is out of date: it is taken out and the debts are read again.
-            setDebtCents(0);
-            void queryClient.invalidateQueries({ queryKey: ["customerBalance"] });
-            void queryClient.invalidateQueries({ queryKey: ["customerDebts"] });
-            throw new ApiRequestError(response.status, body.code, "El cliente debe menos que ese monto. Revisá su saldo.");
-          }
-          throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar el cobro de la deuda.");
-        }
+        if (!response.ok) throw await chargeError(response, "No se pudo registrar el cobro de la deuda.");
         return { totalCents: debtCents, debtOnly };
       }
       const lineBody = [
@@ -195,10 +194,7 @@ export function PuestoScreen() {
           ...(debtCents > 0 ? { debtPaymentCents: debtCents } : {}),
         }),
       });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar la venta.");
-      }
+      if (!response.ok) throw await chargeError(response, "No se pudo registrar la venta.");
       const sale = (await response.json()) as { totalCents: number };
       return { totalCents: sale.totalCents, debtOnly };
     },

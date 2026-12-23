@@ -230,6 +230,16 @@ describe("paying a debt without a sale", () => {
     expect(await balance()).toBe(4000);
   });
 
+  it("names the reason with the same code when the debt is charged with a sale", async () => {
+    const res = await call("POST", "/api/sales", "admin-t", {
+      lines: [{ supplyId: "s1", quantity: 1 }],
+      paymentMethod: "cash",
+      customerId: "c1",
+      debtPaymentCents: 4001,
+    });
+    expect(res.body.code).toBe("DEBT_ALREADY_PAID");
+  });
+
   it("accepts exactly what is owed, and nothing after that", async () => {
     expect((await pay({ amountCents: 4000, method: "cash" })).status).toBe(201);
     expect(await balance()).toBe(0);

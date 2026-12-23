@@ -105,6 +105,14 @@ describe("Cancelling a sale from the cash session", () => {
     expect(sales[1]?.textContent).not.toContain("Anulada");
   });
 
+  it("names the charged service in the charge detail", async () => {
+    stubApi();
+    const rows = await movements();
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: "Ver cobro" }));
+    const items = within(screen.getByRole("dialog", { name: "Detalle del cobro" })).getByRole("list", { name: "Servicio cobrado" });
+    expect(items.textContent).toBe("Service");
+  });
+
   it("cancels a job charge from its row, which still opens the job", async () => {
     const posts = stubApi();
     const row = within((await movements())[1]!);

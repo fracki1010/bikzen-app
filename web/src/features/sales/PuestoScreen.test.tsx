@@ -435,6 +435,60 @@ describe("PuestoScreen debt charge", () => {
     expect(chargeButton().disabled).toBe(true);
   });
 
+  it("takes out only the debt when it was already paid and the cart also has a product", async () => {
+    const fetchMock = accountFetch(() => jsonResponse({ code: "DEBT_ALREADY_PAID", message: "English message" }, 400));
+    const posts = await addDebt(fetchMock);
+    addSupply("cable");
+    const balanceReads = () => fetchMock.mock.calls.filter(([url]) => url.includes("/balance")).length;
+    const before = balanceReads();
+    fireEvent.click(chargeButton());
+    expect((await screen.findByRole("alert")).textContent).toBe("El cliente debe menos que ese monto. Revisá su saldo.");
+    expect(posts()).toEqual([["/api/sales", expect.objectContaining({ debtPaymentCents: 1000 })]]);
+    await waitFor(() => expect(balanceReads()).toBeGreaterThan(before));
+    expect(screen.queryByText(/Deuda anterior/)).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Cantidad de Cable de freno" })).toBeTruthy();
+    expect(chargeButton().disabled).toBe(false);
+  });
+
+  it("charges only the typed part of a debt, and refuses more than what is owed", async () => {
+    const fetchMock = accountFetch(() => jsonResponse({ id: "p1", ids: ["p1"] }, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    fireEvent.change(screen.getByPlaceholderText("Nombre o teléfono"), { target: { value: "Ana" } });
+    fireEvent.click(within(screen.getByRole("list", { name: "Resultados de Cliente" })).getByRole("button", { name: /Ana/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Saldo:/ }));
+    const amount = await screen.findByLabelText("Monto a cobrar");
+    const add = () => screen.getByRole("button", { name: "Agregar al carrito" }) as HTMLButtonElement;
+    fireEvent.change(amount, { target: { value: "10,01" } });
+    expect(add().disabled).toBe(true);
+    fireEvent.change(amount, { target: { value: "4" } });
+    fireEvent.click(add());
+    expect(screen.getByRole("button", { name: "Cobrar $ 4,00" })).toBeTruthy();
+  });
+
+  it("sends the bike chosen for a quick service", async () => {
+    const base = accountFetch();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith("/bikes") ? jsonResponse([{ id: "b1", brand: "Oxford", model: "Rutero" }]) : base(url, init),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    fireEvent.change(screen.getByPlaceholderText("Nombre o teléfono"), { target: { value: "Ana" } });
+    fireEvent.click(within(screen.getByRole("list", { name: "Resultados de Cliente" })).getByRole("button", { name: /Ana/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Servicio rápido" }));
+    await screen.findByRole("option", { name: "Oxford Rutero" });
+    fireEvent.change(screen.getByLabelText("Bici del servicio"), { target: { value: "b1" } });
+    fireEvent.change(screen.getByLabelText("Descripción del servicio"), { target: { value: "Ajuste" } });
+    fireEvent.change(screen.getByLabelText("Precio del servicio"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar al carrito" }));
+    fireEvent.click(chargeButton());
+    await screen.findByRole("status");
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body)).lines).toEqual([{ kind: "service", description: "Ajuste", unitPriceCents: 1500, bikeId: "b1" }]);
+  });
+
   it("keeps the debt in the charge when the payment fails", async () => {
     await addDebt(accountFetch(() => jsonResponse({ code: "INTERNAL" }, 500)));
     fireEvent.click(chargeButton());

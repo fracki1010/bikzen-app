@@ -165,7 +165,7 @@ export async function recordSale(
     if (debtCents > 0) {
       const customerId = input.customerId as string;
       const owed = await owedCentsInTx(tx, db, tenantId, customerId);
-      if (debtCents > owed) throw new ApiError(400, "VALIDATION", "The payment is more than the customer owes");
+      if (debtCents > owed) throw new ApiError(400, "DEBT_ALREADY_PAID", "The payment is more than the customer owes");
       markDebtChargeInTx(tx, db, tenantId, customerId, createdAt);
     }
 

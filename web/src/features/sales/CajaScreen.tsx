@@ -311,7 +311,7 @@ function Movements({
   sales: SaleSummary[];
   sessionOpen: boolean;
 }) {
-  const [selected, setSelected] = useState<{ saleId: string; isJob: boolean } | null>(null);
+  const [selected, setSelected] = useState<{ saleId: string; isJob: boolean; jobText?: string | null } | null>(null);
   const closeSale = useCallback(() => setSelected(null), []);
   const sale = sales.find((x) => x.id === selected?.saleId);
   const isJob = selected?.isJob ?? false;
@@ -345,7 +345,7 @@ function Movements({
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  onClick={() => setSelected({ saleId: charge.id, isJob: true })}
+                  onClick={() => setSelected({ saleId: charge.id, isJob: true, jobText: row.description })}
                   className="-ml-3 min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
                 >
                   Ver cobro
@@ -372,7 +372,9 @@ function Movements({
             <p className="text-body-sm text-on-surface-variant">
               {date(sale.createdAt)} {time(sale.createdAt)} · {methodLabel(sale.paymentMethod)}
             </p>
-            <ul aria-label="Ítems de la venta" className={LIST}>
+            {/* A job charge is stored without lines: its services are named in the movement. */}
+            <ul aria-label={isJob ? "Servicio cobrado" : "Ítems de la venta"} className={LIST}>
+              {isJob && <li className={`${ROW} break-words`}>{selected?.jobText ?? "Servicio sin nombre"}</li>}
               {(sale.lines ?? []).map((line, index) => (
                 <li key={index} className={ROW}>
                   <span className="min-w-0 break-words">
