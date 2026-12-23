@@ -53,7 +53,7 @@
 
 - Scope: only what Bikzen needs. The KAN stories (team, places, transfers, minimum stock) belong to Fint. Cash filters and export are out.
 - A quick service is a sale line with no supply. It needs no customer; if a bike is chosen, it must belong to the customer of the sale. Changing the customer clears the bike.
-- A debt payment is a customer payment, not a sale, and never touches stock. Partial payments settle the oldest debts first (FIFO), pending the owner's confirmation.
+- A debt payment is a customer payment, not a sale, and never touches stock. Partial payments settle the oldest debts first (FIFO). The owner confirmed charging by amount, without picking a single debt, on 2026-12-23.
 - A debt charged with a sale is stored in the same transaction. A debt alone in the cart is stored as a customer payment.
 - No debt payment can be more than what the customer owes. The server checks it inside the transaction with a lock on the customer, so advance payments cannot be recorded.
 - Every record that moves cash stores its user, taken from the token. Older records show no user.

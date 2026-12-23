@@ -73,7 +73,15 @@ Two independent reviewers (correctness against the spec, tests as evidence): not
 - `59bcb8a` and `d6416a4`: `git revert 59bcb8a d6416a4`, build, deploy Functions, then hosting. No data to migrate. It brings back the overpayment risk.
 - Do not go back past `661fd9c` without a plan for the data: older code counts cancelled sales as owed and does not know them.
 
-## Verdict: FAIL, 3 open items
+## Update 2026-12-23: `f89bf05` deployed
+Functions first, then hosting. This replaces "local only" and "layout was not seen" above. Checked in production in a browser, with every write stopped before the server: "Ver cobro" names the service of a real charge; the refusal shows in Spanish, only the debt leaves the cart and the service stays. That refusal was simulated in the browser; the real one was only seen on the emulator. Cash, stock and the test customer's debt did not change. To roll back: `git revert f89bf05`, build, deploy Functions, then hosting.
+
+## Update 2026-12-23: items 1 and 2 closed
+- Item 1: the owner accepted charging by amount; the spec was amended, so BIKZEN-16 3 is met.
+- Item 2: `e8329e1` (local, not deployed) shows the number of operations per method, counted from the same rows as the amount. Web 201/201, build and typecheck pass; functions unchanged since the 269/269 run. Seen at 375 px with production data, reads only: 14 + 2 + 3 operations for 19 movements. One reviewer: nothing blocking.
+- Still open: item 3 (lint), and closing a real cash session in the browser. Verdict stays FAIL until lint exists or the owner changes that rule.
+
+## Verdict: FAIL, 3 open items (first closing run)
 1. BIKZEN-16 3: choose a single debt, or the owner accepts charging by amount.
 2. Number of operations per payment method, or the owner drops it from the spec.
 3. Lint, required by the constitution, does not exist in the project.

@@ -32,7 +32,7 @@ Usar la caja como hoy y corregir a mano. Descarta el stock mal descontado y la c
 ## Goals
 - **Caja con detalle (BIKZEN-14):** ver cada movimiento de la caja abierta con hora, tipo, origen, medio de pago, usuario y monto; abrir la venta o el trabajo desde el movimiento; ver el resumen por medio de pago; pedir motivo en retiros, ingresos manuales y anulaciones; y registrar contado contra esperado al cerrar.
 - **Servicio rápido en el Puesto (BIKZEN-15):** un botón "Servicio rápido" junto al buscador que agrega al carrito un ítem con descripción y precio, sin bici obligatoria.
-- **Deudas en el Puesto (BIKZEN-16):** al elegir un cliente con deuda, mostrar el total que debe; tocarlo abre sus deudas; cada deuda se agrega al carrito como ítem de venta; el cobro salda la deuda (total o parcial) y entra en la caja abierta como cobro de deuda.
+- **Deudas en el Puesto (BIKZEN-16):** al elegir un cliente con deuda, mostrar el total que debe; tocarlo abre sus deudas; se elige cuánto cobrar (todo o una parte) y ese monto se agrega al carrito; el cobro salda la deuda (total o parcial) y entra en la caja abierta como cobro de deuda.
 - **Anulación:** cancelar una venta de la sesión de caja abierta, con motivo obligatorio.
 
 ## Non-goals (this slice)
@@ -51,7 +51,7 @@ Usar la caja como hoy y corregir a mano. Descarta el stock mal descontado y la c
 ### 1. What the user can do
 - Elegir "Servicio rápido" junto al buscador, escribir descripción y precio, y agregarlo al carrito. El cobro puede hacerse sin cliente, como "Consumidor final".
 - Elegir un cliente con deuda y ver el total que debe. Tocar el total para ver cada deuda (servicios, trabajos de taller y ventas "A cuenta" pendientes) con fecha, descripción, bici si tiene, y monto pendiente.
-- Tocar una deuda o todas, agregarlas al carrito y cobrarlas junto con otros productos. Puede cobrarse parcialmente; el saldo restante queda pendiente.
+- Agregar al carrito el total de la deuda o un monto menor, y cobrarlo solo o junto con otros productos. El monto salda primero las deudas más antiguas; el saldo restante queda pendiente.
 - Ver cada movimiento de la caja abierta con hora, tipo, origen, medio de pago, usuario y monto, y abrir la venta o el trabajo asociado.
 - Ver el resumen por medio de pago de la caja abierta, con cantidad de operaciones y monto de cada uno.
 - Registrar un movimiento manual de caja (ingreso o retiro) solo con motivo.
@@ -96,7 +96,7 @@ Reference for the human to approve before implementation: **not yet provided**. 
 ### BIKZEN-16 — deudas en el Puesto
 1. Al elegir un cliente con deuda, el Puesto muestra el total que debe.
 2. Al tocar el total se ven sus deudas una por una.
-3. Tocar una deuda la agrega al carrito como ítem de venta, sin descontar stock otra vez.
+3. El total de la deuda, o un monto menor, se agrega al carrito para cobrarlo, sin descontar stock otra vez.
 4. Al cobrar, la deuda queda saldada, o con saldo parcial si se cobró menos, y desaparece de la lista si queda en cero.
 5. El cobro aparece en la caja abierta como cobro de deuda, con cliente y medio de pago.
 
@@ -116,7 +116,10 @@ Reference for the human to approve before implementation: **not yet provided**. 
 - **A1 (BIKZEN-14, criterio 5):** la diferencia al cerrar se muestra como "sobrante" o "faltante" con el monto, como ya hace el cierre actual. Tomado sin confirmar.
 - **A2 (BIKZEN-16):** la lista de deudas incluye servicios de taller, trabajos y ventas "A cuenta" pendientes, como dice la historia. Si hay un tipo de deuda que no existe hoy en el modelo, queda fuera y se registra como bug.
 - **A3 (Anulación):** una venta anulada no puede volver a cobrarse; se crea una nueva venta si hace falta. Tomado sin confirmar.
-- **A4 (BIKZEN-16, pago parcial por deuda):** los pagos no están ligados a una venta, así que se asignan a las deudas más viejas primero (FIFO). El pendiente de cada deuda se calcula al leer. Tomado el 2026-12-22 para poder mostrar un monto por deuda; a confirmar por el dueño.
+- **A4 (BIKZEN-16, pago parcial por deuda):** los pagos no están ligados a una venta, así que se asignan a las deudas más viejas primero (FIFO). El pendiente de cada deuda se calcula al leer. Tomado el 2026-12-22 para poder mostrar un monto por deuda; confirmado por el dueño el 2026-12-23.
+
+## Amendments
+- **2026-12-23, approved by the owner:** BIKZEN-16 charges a debt by amount, oldest debts first, instead of picking one debt. Picking one would require storing which sale each payment belongs to. Changed: the BIKZEN-16 goal, section 1, criterion 3 and A4.
 
 ## Open decisions for the owner
 - Aprobar este spec (incluye la anulación y el servicio rápido como nuevas en alcance).
