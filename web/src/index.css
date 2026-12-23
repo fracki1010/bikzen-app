@@ -142,8 +142,9 @@ body {
   }
 }
 
+/* "backwards", not "both": a kept transform makes every fixed drawer inside follow the page, not the screen. */
 .animate-enter {
-  animation: enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
