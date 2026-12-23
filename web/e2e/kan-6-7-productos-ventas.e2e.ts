@@ -96,6 +96,7 @@ test('KAN-7 criterio 5: el detalle de una venta muestra productos, cantidades y 
 // KAN-7 criterio 6: sin ventas en el período elegido, mensaje claro.
 test('KAN-7 criterio 6: muestra mensaje claro cuando el período no tiene ventas', async ({ page }) => {
   await page.goto('/caja/ventas');
+  await page.getByLabel('Período').selectOption('Personalizado');
   const dates = page.locator('input[type="date"]');
   await dates.nth(0).fill('2000-01-01');
   await dates.nth(1).fill('2000-01-02');

@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChipFilter } from "../../components/ChipFilter";
 import { Drawer } from "../../components/Drawer";
@@ -7,7 +6,7 @@ import { apiJson } from "../../lib/api";
 import { firstOfMonth, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatQuantity } from "../../lib/quantity";
 import { formatMoney } from "../catalog/money";
-import { CancelledTag, CARD, date, ERR, LIST, methodLabel, ROW, time } from "./cashUi";
+import { BackLink, CancelledTag, CARD, date, ERR, LIST, methodLabel, ROW, time } from "./cashUi";
 import { PeriodFilter } from "./PeriodFilter";
 
 interface Sale {
@@ -66,10 +65,7 @@ export function SalesScreen() {
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
-      <Link to="/caja" className="flex min-h-11 w-fit items-center gap-2 rounded-xl px-2 text-on-surface hover:bg-surface-container">
-        <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-        <span className="text-headline-sm font-bold tracking-tight">Caja</span>
-      </Link>
+      <BackLink to="/caja" label="Caja" />
 
       <section aria-label="Filtros de ventas" className={CARD}>
         <h2 className="text-headline-sm font-semibold text-on-surface">Ventas</h2>

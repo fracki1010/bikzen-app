@@ -4,8 +4,8 @@ import { login } from './helpers';
 // BIKZEN-14 C1-C3: movements of a cash session. Read only: it opens the newest session and changes nothing.
 test('BIKZEN-14: la sesión de caja muestra sus movimientos y totales', async ({ page }) => {
   await login(page);
-  await page.goto('/caja');
-  await page.locator('a[href^="/caja/"]').first().click();
+  await page.goto('/caja/cajas');
+  await page.getByRole('region', { name: 'Sesiones de caja' }).getByRole('link').first().click();
 
   const movements = page.getByRole('region', { name: 'Movimientos' });
   await expect(movements).toBeVisible();

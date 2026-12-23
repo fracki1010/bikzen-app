@@ -69,13 +69,26 @@ describe("Ventas", () => {
     renderScreen();
     const rows = within(await list()).getAllByRole("button");
     expect(urls[0]).toContain("/api/sales?from=2026-03-01&to=2026-03-20");
-    expect(screen.getByRole("button", { name: "Este mes" }).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("Este mes");
     expect(rows).toHaveLength(4);
     // 01:30Z of the 11th is 22:30 of the 10th in Argentina.
     expect(rows[0]!.textContent).toContain("10/03/2026");
     expect(rows[0]!.textContent).toContain("10:30");
     expect(rows[0]!.textContent).toContain("Efectivo + Transferencia");
     expect(rows[0]!.textContent?.replace(/\s/g, "")).toContain("$1.000,00");
+  });
+
+  it("stops calling the range Hoy once the day is over", async () => {
+    renderScreen();
+    await list();
+    const period = screen.getByLabelText("Período") as HTMLSelectElement;
+    fireEvent.change(period, { target: { value: "Hoy" } });
+    await list();
+    expect(period.value).toBe("Hoy");
+    vi.setSystemTime(new Date("2026-03-21T15:00:00.000Z"));
+    fireEvent.click(chip("Efectivo"));
+    expect(period.value).toBe("Personalizado");
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("2026-03-20");
   });
 
   it("adds account sales, leaves cancelled ones out of the total and marks them", async () => {
@@ -134,6 +147,7 @@ describe("Ventas", () => {
     renderScreen();
     expect(await screen.findByText("No hay ventas en este período.")).toBeTruthy();
     const before = urls.length;
+    fireEvent.change(screen.getByLabelText("Período"), { target: { value: "Personalizado" } });
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "" } });
     expect(screen.getByRole("alert").textContent).toBe("Elige las dos fechas.");
     fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2025-03-01" } });

@@ -17,7 +17,7 @@ import { NewSupplyPage } from "./features/inventory/NewSupplyPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { EmpresasScreen } from "./features/superadmin/EmpresasScreen";
 import { PuestoScreen } from "./features/sales/PuestoScreen";
-import { CajaDetail, CajaScreen } from "./features/sales/CajaScreen";
+import { CajaDetail, CajaScreen, MovementsScreen, SessionsScreen } from "./features/sales/CajaScreen";
 import { SalesScreen } from "./features/sales/SalesScreen";
 import { DebtsScreen } from "./features/sales/DebtsScreen";
 import { MoreSheet, type MoreItem } from "./components/MoreSheet";
@@ -345,6 +345,8 @@ function SignedInShell({ role, onSignOut }: { role: "admin" | "staff"; onSignOut
         />
         <Route path="/caja" element={role === "admin" ? <CajaScreen /> : <Navigate to="/catalog" replace />} />
         <Route path="/caja/ventas" element={role === "admin" ? <SalesScreen /> : <Navigate to="/catalog" replace />} />
+        <Route path="/caja/movimientos" element={role === "admin" ? <MovementsScreen /> : <Navigate to="/catalog" replace />} />
+        <Route path="/caja/cajas" element={role === "admin" ? <SessionsScreen /> : <Navigate to="/catalog" replace />} />
         <Route path="/caja/:id" element={role === "admin" ? <CajaDetail /> : <Navigate to="/catalog" replace />} />
         <Route path="/deudas" element={role === "admin" ? <DebtsScreen /> : <Navigate to="/catalog" replace />} />
         <Route

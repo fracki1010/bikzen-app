@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { CajaDetail, CajaScreen } from "./CajaScreen";
+import { CajaDetail, CajaScreen, MovementsScreen, SessionsScreen } from "./CajaScreen";
 import { PuestoScreen } from "./PuestoScreen";
 
 const closed = { id: "s1", status: "closed", openedAt: "2026-03-05T12:00:00.000Z", openingCents: 1000, closedAt: "2026-03-05T20:00:00.000Z", countedCents: 5000, expectedCents: 5500, differenceCents: -500 };
@@ -41,6 +41,8 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/caja" element={<CajaScreen />} />
+          <Route path="/caja/movimientos" element={<MovementsScreen />} />
+          <Route path="/caja/cajas" element={<SessionsScreen />} />
           <Route path="/caja/:id" element={<CajaDetail />} />
           <Route path="/puesto" element={<PuestoScreen />} />
         </Routes>
@@ -58,21 +60,21 @@ afterEach(() => {
 const openClosing = async () => fireEvent.click(await screen.findByRole("button", { name: "Cerrar caja" }));
 
 describe("Caja", () => {
-  it("lists sessions as links with status and difference, above the cash panel", async () => {
+  it("lists sessions as links with status and difference, on their own screen", async () => {
     stub([open, closed]);
-    renderAt("/caja");
+    renderAt("/caja/cajas");
     const links = await within(screen.getByRole("region", { name: "Sesiones de caja" })).findAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/caja/s2", "/caja/s1"]);
     expect(links[0]?.textContent).toContain("Abierta");
     expect(links[1]?.textContent).toContain("Cerrada");
     expect(links[1]?.textContent).toContain("05/03/2026");
     expect(links[1]?.textContent).toContain("Diferencia");
-    expect(screen.getByRole("region", { name: "Caja" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Caja" })).toBeNull();
   });
 
   it("shows an empty state when there are no sessions", async () => {
     stub([]);
-    renderAt("/caja");
+    renderAt("/caja/cajas");
     expect(await screen.findByText("Todavía no hay sesiones de caja.")).toBeTruthy();
   });
 
@@ -88,7 +90,7 @@ describe("Caja", () => {
     expect(within(screen.getByRole("list", { name: "Lista de egresos" })).getByText("$ 2,50")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Lista de cobros" })).getByText("$ 9,00")).toBeTruthy();
     expect(screen.getByText("Diferencia")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Caja/ }).getAttribute("href")).toBe("/caja");
+    expect(screen.getByRole("link", { name: /Cajas/ }).getAttribute("href")).toBe("/caja/cajas");
   });
 
   it("lists every movement with its data, and opens the sale, the job or the customer", async () => {
@@ -156,27 +158,33 @@ describe("Caja", () => {
     expect(screen.getByText("Cuadra con lo esperado.")).toBeTruthy();
   });
 
-  it("shows every movement of the open cash, and asks for the count only in the closing drawer", async () => {
-    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 2000 };
-    const row = { createdAt: "2026-03-06T13:00:00.000Z", method: "cash", user: "Franco", description: null, source: null, origin: "cash", kind: "adjustment" };
-    const timeline = Array.from({ length: 30 }, (_, i) => ({ ...row, id: `m${i}`, amountCents: 100 }));
+  const openCash = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 2000 };
+
+  function stubOpenCash(timeline: unknown[] = []) {
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
         urls.push(url);
-        if (url.endsWith("/api/cash/current")) return json(current);
+        if (url.endsWith("/api/cash/current")) return json(openCash);
         if (url.endsWith("/api/cash/sessions/s2")) return json({ ...DETAIL, session: open, timeline, totalsByMethod: { cash: 3000 } });
         if (url.includes("/api/cash/sessions")) return json({ items: [open], nextCursor: null });
         return json([]);
       }),
     );
-    renderAt("/caja");
+    return urls;
+  }
 
-    expect(within(await screen.findByRole("list", { name: "Lista de movimientos" })).getAllByRole("listitem")).toHaveLength(30);
-    expect(screen.getByRole("list", { name: "Totales por medio de pago" }).textContent).toContain("30 operaciones");
+  it("keeps Caja to the open cash and three entries, and asks for the count only in the closing drawer", async () => {
+    const urls = stubOpenCash();
+    renderAt("/caja");
     const fields = ["Contar el efectivo", "Transferencia (opcional)", "Mercado Pago (opcional)", "Nota de cierre (opcional)"];
+    await screen.findByRole("button", { name: "Cerrar caja" });
     for (const label of fields) expect(screen.queryByLabelText(label), label).toBeNull();
+    const entries = within(screen.getByRole("list", { name: "Consultas de caja" })).getAllByRole("link");
+    expect(entries.map((link) => link.getAttribute("href"))).toEqual(["/caja/ventas", "/caja/movimientos", "/caja/cajas"]);
+    expect(screen.queryByLabelText("Período")).toBeNull();
+    expect(urls.some((url) => url.includes("/api/cash/sessions"))).toBe(false);
 
     await openClosing();
     const dialog = within(screen.getByRole("dialog", { name: "Cerrar caja" }));
@@ -190,25 +198,51 @@ describe("Caja", () => {
     expect(urls.some((url) => url.endsWith("/api/cash/close"))).toBe(false);
   });
 
-  it("asks for no movements while the cash is closed", async () => {
-    stub([closed]);
-    renderAt("/caja");
-    expect(await screen.findByLabelText("Efectivo inicial")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Movimientos" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cerrar caja" })).toBeNull();
+  it("lists every movement of the open cash by Argentine day, newest first, with the totals above", async () => {
+    const row = { method: "cash", user: "Franco", source: null, origin: "cash", kind: "adjustment", amountCents: 100 };
+    stubOpenCash([
+      { ...row, id: "m1", createdAt: "2026-03-06T13:00:00.000Z", description: "Primero" },
+      // 01:30Z of the 7th is 22:30 of the 6th in Argentina.
+      { ...row, id: "m2", createdAt: "2026-03-07T01:30:00.000Z", description: "Segundo" },
+      { ...row, id: "m3", createdAt: "2026-03-07T13:00:00.000Z", description: "Tercero" },
+    ]);
+    renderAt("/caja/movimientos");
+
+    const section = await screen.findByRole("region", { name: "Movimientos" });
+    expect(within(section).getAllByRole("list").map((list) => list.getAttribute("aria-label"))).toEqual([
+      "Totales por medio de pago",
+      "Movimientos del 07/03/2026",
+      "Movimientos del 06/03/2026",
+    ]);
+    const names = (day: string) =>
+      within(screen.getByRole("list", { name: `Movimientos del ${day}` })).getAllByRole("listitem").map((item) => /Primero|Segundo|Tercero/.exec(item.textContent ?? "")?.[0]);
+    expect(screen.getByRole("list", { name: "Totales por medio de pago" }).textContent).toContain("3 operaciones");
+    expect(names("07/03/2026")).toEqual(["Tercero"]);
+    expect(names("06/03/2026")).toEqual(["Segundo", "Primero"]);
+    expect(screen.queryByLabelText("Período")).toBeNull();
   });
 
-  it("filters the session list by status and asks the API for that status", async () => {
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.includes("/api/cash/sessions")) return json({ items: url.includes("status=closed") ? [closed] : [open, closed], nextCursor: null });
-      return json(null);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    renderAt("/caja");
-    await screen.findAllByRole("link");
-    fireEvent.click(screen.getByRole("button", { name: "Cerradas" }));
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("status=closed"))).toBe(true));
-    expect((await within(screen.getByRole("region", { name: "Sesiones de caja" })).findAllByRole("link")).map((l) => l.getAttribute("href"))).toEqual(["/caja/s1"]);
+  it("shows a long history whole", async () => {
+    const row = { method: "cash", user: null, source: null, origin: "cash", kind: "adjustment", amountCents: 100, createdAt: "2026-03-06T13:00:00.000Z" };
+    stubOpenCash(Array.from({ length: 120 }, (_, i) => ({ ...row, id: `m${i}` })));
+    renderAt("/caja/movimientos");
+    expect(within(await screen.findByRole("list", { name: "Movimientos del 06/03/2026" })).getAllByRole("listitem")).toHaveLength(120);
+  });
+
+  it("says the cash is closed in Movimientos and leads to Cajas", async () => {
+    stub([closed]);
+    renderAt("/caja/movimientos");
+    expect(await screen.findByText(/La caja está cerrada/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver cajas" }).getAttribute("href")).toBe("/caja/cajas");
+  });
+
+  it("says when the movements cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (url.endsWith("/api/cash/current") ? json(openCash) : new Response("{}", { status: 500 }))),
+    );
+    renderAt("/caja/movimientos");
+    expect((await screen.findByRole("alert")).textContent).toBe("No se pudieron cargar los movimientos.");
   });
 
   it("registers an adjustment with its direction, amount and reason", async () => {
@@ -423,11 +457,16 @@ describe("Caja", () => {
       }),
     );
     try {
-      renderAt("/caja");
-      await screen.findByRole("group", { name: "Rangos rápidos" });
+      renderAt("/caja/cajas");
+      const period = (await screen.findByLabelText("Período")) as HTMLSelectElement;
+      expect(period.value).toBe("Todas");
+      expect(urls.at(-1)).toMatch(/\/api\/cash\/sessions$/);
+      expect(screen.queryByLabelText("Desde")).toBeNull();
       const range = async (label: string) => {
-        fireEvent.click(screen.getByRole("button", { name: label }));
-        await waitFor(() => expect(urls.at(-1)).toContain("from="));
+        const before = urls.length;
+        fireEvent.change(period, { target: { value: label } });
+        await waitFor(() => expect(urls.length).toBeGreaterThan(before));
+        expect(period.value).toBe(label);
         return urls.at(-1) ?? "";
       };
       expect(await range("Hoy")).toContain("from=2026-03-15&to=2026-03-15");
@@ -435,6 +474,11 @@ describe("Caja", () => {
       expect(await range("Este mes")).toContain("from=2026-03-01&to=2026-03-15");
       expect(await range("Mes pasado")).toContain("from=2026-02-01&to=2026-02-28");
       expect(await range("Últimos 90 días")).toContain("from=2025-12-15&to=2026-03-15");
+      // The dates appear only for a custom period, and start from the one on screen.
+      expect(screen.queryByLabelText("Desde")).toBeNull();
+      fireEvent.change(period, { target: { value: "Personalizado" } });
+      fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-03-10" } });
+      await waitFor(() => expect(urls.at(-1)).toContain("from=2026-03-10&to=2026-03-15"));
     } finally {
       vi.useRealTimers();
     }

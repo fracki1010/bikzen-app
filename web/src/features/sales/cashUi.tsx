@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { ARG_TIME_ZONE, dayArg } from "../../lib/dateRanges";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
@@ -61,7 +62,15 @@ export const ERR = "text-body-sm text-error";
 export const LIST = "flex flex-col divide-y divide-outline-variant/30";
 export const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
 
-export const FILTER_CHIP = "min-h-11 rounded-full px-4 text-label-lg font-semibold transition-colors";
 export function CancelledTag() {
   return <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-label-md font-medium text-error">Anulada</span>;
+}
+
+export function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} className="flex min-h-11 w-fit items-center gap-2 rounded-xl px-2 text-on-surface hover:bg-surface-container">
+      <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+      <span className="text-headline-sm font-bold tracking-tight">{label}</span>
+    </Link>
+  );
 }

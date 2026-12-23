@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { firstOfMonth, lastOfPreviousMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
-import { FILTER_CHIP } from "./cashUi";
 
 const DATE_INPUT =
   "h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -18,57 +17,78 @@ const DATE_PRESETS: DatePreset[] = [
   { label: "Últimos 90 días", range: () => ({ from: shiftDays(todayArg(), -90), to: todayArg() }) },
 ];
 
-// Quick ranges and custom dates, shared by the cash sessions and the sales list. Dates are Argentine days.
+const CUSTOM = "Personalizado";
+
+// One selector for the period, shared by the cash sessions and the sales list. The dates appear only for a custom
+// period. Dates are Argentine days. `allLabel` adds a first option with no dates at all.
 export function PeriodFilter({
   from,
   to,
   onChange,
   initialPreset,
+  allLabel,
 }: {
   from: string;
   to: string;
   onChange: (range: { from: string; to: string }) => void;
-  initialPreset?: string;
+  initialPreset: string;
+  allLabel?: string;
 }) {
   const [picked, setPicked] = useState(initialPreset);
+  const presets = allLabel ? [{ label: allLabel, range: () => ({ from: "", to: "" }) }, ...DATE_PRESETS] : DATE_PRESETS;
+  const current = presets.find((preset) => preset.label === picked)?.range();
+  // "Hoy" left open past midnight is no longer today: it is shown as the dates it really is.
+  const selected = current && current.from === from && current.to === to ? picked : CUSTOM;
 
   return (
     <>
-      <div role="group" aria-label="Rangos rápidos" className="flex flex-wrap gap-2">
-        {DATE_PRESETS.map((preset) => {
-          const range = preset.range();
-          // Two presets can be the same days (the 1st of the month), so the one tapped decides.
-          const selected = picked === preset.label && range.from === from && range.to === to;
-          return (
-            <button
-              key={preset.label}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => {
-                onChange(range);
-                setPicked(preset.label);
+      <label className="flex items-center gap-3 text-label-lg text-on-surface">
+        Período
+        <select
+          value={selected}
+          onChange={(e) => {
+            setPicked(e.target.value);
+            const preset = presets.find((option) => option.label === e.target.value);
+            if (preset) onChange(preset.range());
+          }}
+          className={`${DATE_INPUT} min-w-0 flex-1`}
+        >
+          {presets.map((preset) => (
+            <option key={preset.label}>{preset.label}</option>
+          ))}
+          <option>{CUSTOM}</option>
+        </select>
+      </label>
+      {selected === CUSTOM && (
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
+            Desde
+            <input
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => {
+                setPicked(CUSTOM);
+                onChange({ from: e.target.value, to });
               }}
-              className={`${FILTER_CHIP} ${
-                selected ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <p className="text-label-md text-on-surface-variant">Rango personalizado</p>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
-          Desde
-          <input type="date" value={from} max={to || undefined} onChange={(e) => onChange({ from: e.target.value, to })} className={DATE_INPUT} />
-        </label>
-        <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
-          Hasta
-          <input type="date" value={to} min={from || undefined} onChange={(e) => onChange({ from, to: e.target.value })} className={DATE_INPUT} />
-        </label>
-      </div>
+              className={DATE_INPUT}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
+            Hasta
+            <input
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => {
+                setPicked(CUSTOM);
+                onChange({ from, to: e.target.value });
+              }}
+              className={DATE_INPUT}
+            />
+          </label>
+        </div>
+      )}
     </>
   );
 }

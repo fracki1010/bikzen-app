@@ -8,6 +8,7 @@ import { formatMoney } from "../catalog/money";
 import { CancelSaleForm } from "./CancelSaleForm";
 import { CashPanel } from "./CashPanel";
 import {
+  BackLink,
   CancelledTag,
   CARD,
   CashStatusPill,
@@ -15,7 +16,6 @@ import {
   DifferenceChip,
   differenceText,
   ERR,
-  FILTER_CHIP,
   LIST,
   type MethodCount,
   methodLabel,
@@ -43,8 +43,6 @@ interface SessionPage {
   items: Session[];
   nextCursor: string | null;
 }
-
-type StatusFilter = "all" | "open" | "closed";
 
 interface TimelineRow {
   id: string;
@@ -90,12 +88,11 @@ const KINDS: Record<TimelineRow["kind"], string> = {
   cancellation: "Anulación",
 };
 
-const STATUS_LABELS: Record<StatusFilter, string> = { all: "Todas", open: "Abiertas", closed: "Cerradas" };
+const ALL = "Todas";
 
 // Query string for one page. Empty filters are left out, so the bare endpoint is requested by default.
-function sessionsUrl(status: StatusFilter, from: string, to: string, cursor?: string): string {
+function sessionsUrl(from: string, to: string, cursor?: string): string {
   const params = new URLSearchParams();
-  if (status !== "all") params.set("status", status);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   if (cursor) params.set("cursor", cursor);
@@ -103,76 +100,52 @@ function sessionsUrl(status: StatusFilter, from: string, to: string, cursor?: st
   return `/api/cash/sessions${qs ? `?${qs}` : ""}`;
 }
 
+const ENTRIES = [
+  { to: "/caja/ventas", label: "Ver ventas" },
+  { to: "/caja/movimientos", label: "Movimientos" },
+  { to: "/caja/cajas", label: "Cajas" },
+];
+
+// Only what the open cash needs now; every list has its own screen.
 export function CajaScreen() {
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-
-  const sessions = useInfiniteQuery({
-    queryKey: ["cashSessions", status, from, to],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => apiJson<SessionPage>(sessionsUrl(status, from, to, pageParam)),
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
-  const items = sessions.data?.pages.flatMap((page) => page.items) ?? [];
-  const filtersActive = status !== "all" || from !== "" || to !== "";
-
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
       <CashPanel />
-      <Link
-        to="/caja/ventas"
-        className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest px-5 text-body-lg font-semibold text-on-surface shadow-card transition-transform duration-150 active:scale-[0.98]"
-      >
-        Ver ventas
-        <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
-      </Link>
-      <OpenSessionMovements />
-      <section aria-label="Sesiones de caja" className={CARD}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
-          {filtersActive && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatus("all");
-                setFrom("");
-                setTo("");
-              }}
-              className="min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
+      <ul aria-label="Consultas de caja" className="flex flex-col gap-3">
+        {ENTRIES.map(({ to, label }) => (
+          <li key={to}>
+            <Link
+              to={to}
+              className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest px-5 text-body-lg font-semibold text-on-surface shadow-card transition-transform duration-150 active:scale-[0.98]"
             >
-              Limpiar
-            </button>
-          )}
-        </div>
+              {label}
+              <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-        <div role="group" aria-label="Estado" className="flex flex-wrap gap-2">
-          {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((value) => {
-            const selected = status === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setStatus(value)}
-                className={`${FILTER_CHIP} ${
-                  selected ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-                }`}
-              >
-                {STATUS_LABELS[value]}
-              </button>
-            );
-          })}
-        </div>
+// Every cash session there was, newest first, with one filter by period.
+export function SessionsScreen() {
+  const [{ from, to }, setPeriod] = useState({ from: "", to: "" });
 
-        <PeriodFilter
-          from={from}
-          to={to}
-          onChange={(range) => {
-            setFrom(range.from);
-            setTo(range.to);
-          }}
-        />
+  const sessions = useInfiniteQuery({
+    queryKey: ["cashSessions", from, to],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => apiJson<SessionPage>(sessionsUrl(from, to, pageParam)),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const items = sessions.data?.pages.flatMap((page) => page.items) ?? [];
+
+  return (
+    <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
+      <BackLink to="/caja" label="Caja" />
+      <section aria-label="Sesiones de caja" className={CARD}>
+        <h2 className="text-headline-sm font-semibold text-on-surface">Cajas</h2>
+        <PeriodFilter from={from} to={to} initialPreset={ALL} allLabel={ALL} onChange={setPeriod} />
 
         {sessions.isPending && <p className="text-body-sm text-on-surface-variant">Cargando sesiones...</p>}
         {sessions.isError && (
@@ -182,7 +155,7 @@ export function CajaScreen() {
         )}
         {sessions.isSuccess && items.length === 0 && (
           <p className="text-body-md text-on-surface-variant">
-            {filtersActive ? "Ninguna sesión coincide con el filtro." : "Todavía no hay sesiones de caja."}
+            {from || to ? "Ninguna sesión coincide con el filtro." : "Todavía no hay sesiones de caja."}
           </p>
         )}
         <ul className="flex flex-col gap-3">
@@ -266,72 +239,105 @@ function Movements({
   totals,
   sales,
   sessionOpen,
+  byDay = false,
 }: {
   rows: TimelineRow[];
   totals: Record<string, number>;
   sales: SaleSummary[];
   sessionOpen: boolean;
+  // Newest first, under one heading per day, with the totals above.
+  byDay?: boolean;
 }) {
   const [selected, setSelected] = useState<{ saleId: string; isJob: boolean; jobText?: string | null } | null>(null);
   const closeSale = useCallback(() => setSelected(null), []);
   const sale = sales.find((x) => x.id === selected?.saleId);
   const isJob = selected?.isJob ?? false;
 
+  const days: [string, TimelineRow[]][] = [];
+  if (byDay) {
+    for (const row of [...rows].reverse()) {
+      const day = date(row.createdAt);
+      const last = days.at(-1);
+      if (last?.[0] === day) last[1].push(row);
+      else days.push([day, [row]]);
+    }
+  }
+
+  const renderRow = (row: TimelineRow) => {
+    const { source } = row;
+    // The id of a charge row is "<sale id>:<method>"; the source of a job row is the job, not its sale.
+    const charge = row.kind === "sale" || row.kind === "job" ? sales.find((x) => row.id.startsWith(`${x.id}:`)) : undefined;
+    const body = <MovementBody row={row} cancelled={charge?.status === "cancelled"} />;
+    return (
+      <li key={row.id}>
+        {source === null ? (
+          <div className={MOVEMENT}>
+            {body}
+          </div>
+        ) : source.type === "sale" ? (
+          <button type="button" aria-haspopup="dialog" onClick={() => setSelected({ saleId: source.id, isJob: false })} className={MOVEMENT_ACTION}>
+            {body}
+          </button>
+        ) : (
+          <Link to={source.type === "job" ? `/jobs/${source.id}` : `/customers/${source.id}`} className={MOVEMENT_ACTION}>
+            {body}
+          </Link>
+        )}
+        {row.kind === "job" && charge && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setSelected({ saleId: charge.id, isJob: true, jobText: row.description })}
+            className="-ml-3 min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
+          >
+            Ver cobro
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  const totalsList = rows.length > 0 && (
+    <ul aria-label="Totales por medio de pago" className="flex flex-col gap-2 rounded-xl bg-surface-container p-4">
+      {Object.entries(totals).map(([method, cents]) => {
+        const count = rows.filter((row) => row.method === method).length;
+        return (
+          <li key={method} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+            <span className="min-w-0">
+              <span className="block">{method === "account" ? "A cuenta (sin cobrar)" : methodLabel(method)}</span>
+              <span className="block text-body-sm text-on-surface-variant">{count === 1 ? "1 operación" : `${count} operaciones`}</span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums">{signedMoney(cents)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <section aria-label="Movimientos" className={CARD}>
-      <h3 className="text-label-lg text-on-surface">Movimientos</h3>
+      {byDay ? (
+        <h2 className="text-headline-sm font-semibold text-on-surface">Movimientos</h2>
+      ) : (
+        <h3 className="text-label-lg text-on-surface">Movimientos</h3>
+      )}
       {rows.length === 0 && <p className="text-body-md text-on-surface-variant">Sin movimientos.</p>}
-      <ul aria-label="Lista de movimientos" className={LIST}>
-        {rows.map((row) => {
-          const { source } = row;
-          // The id of a charge row is "<sale id>:<method>"; the source of a job row is the job, not its sale.
-          const charge = row.kind === "sale" || row.kind === "job" ? sales.find((x) => row.id.startsWith(`${x.id}:`)) : undefined;
-          const body = <MovementBody row={row} cancelled={charge?.status === "cancelled"} />;
-          return (
-            <li key={row.id}>
-              {source === null ? (
-                <div className={MOVEMENT}>
-                  {body}
-                </div>
-              ) : source.type === "sale" ? (
-                <button type="button" aria-haspopup="dialog" onClick={() => setSelected({ saleId: source.id, isJob: false })} className={MOVEMENT_ACTION}>
-                  {body}
-                </button>
-              ) : (
-                <Link to={source.type === "job" ? `/jobs/${source.id}` : `/customers/${source.id}`} className={MOVEMENT_ACTION}>
-                  {body}
-                </Link>
-              )}
-              {row.kind === "job" && charge && (
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => setSelected({ saleId: charge.id, isJob: true, jobText: row.description })}
-                  className="-ml-3 min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
-                >
-                  Ver cobro
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {rows.length > 0 && (
-        <ul aria-label="Totales por medio de pago" className="flex flex-col gap-2 rounded-xl bg-surface-container p-4">
-          {Object.entries(totals).map(([method, cents]) => {
-            const count = rows.filter((row) => row.method === method).length;
-            return (
-              <li key={method} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
-                <span className="min-w-0">
-                  <span className="block">{method === "account" ? "A cuenta (sin cobrar)" : methodLabel(method)}</span>
-                  <span className="block text-body-sm text-on-surface-variant">{count === 1 ? "1 operación" : `${count} operaciones`}</span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">{signedMoney(cents)}</span>
-              </li>
-            );
-          })}
+      {byDay && totalsList}
+      {byDay ? (
+        days.map(([day, dayRows]) => (
+          <div key={day} className="flex flex-col gap-1">
+            <h3 className="text-label-lg font-semibold text-on-surface-variant">{day}</h3>
+            <ul aria-label={`Movimientos del ${day}`} className={LIST}>
+              {dayRows.map(renderRow)}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <ul aria-label="Lista de movimientos" className={LIST}>
+          {rows.map(renderRow)}
         </ul>
       )}
+      {!byDay && totalsList}
 
       <Drawer open={sale !== undefined} title={isJob ? "Detalle del cobro" : "Detalle de la venta"} onClose={closeSale}>
         {sale && (
@@ -369,8 +375,8 @@ function Movements({
   );
 }
 
-// Every movement of the open cash session, on the cash screen itself. Nothing is shown while the cash is closed.
-function OpenSessionMovements() {
+// Every movement of the open cash session, by day and newest first.
+export function MovementsScreen() {
   const current = useQuery({
     queryKey: ["cashCurrent"],
     queryFn: () => apiJson<{ session: { id: string } } | null>("/api/cash/current"),
@@ -381,18 +387,35 @@ function OpenSessionMovements() {
     queryFn: () => apiJson<Detail>(`/api/cash/sessions/${id}`),
     enabled: id !== undefined,
   });
-  const d = detail.data;
+  const d = id === undefined ? undefined : detail.data;
 
-  if (id === undefined) return null;
-  if (detail.isPending) return <p className="text-body-sm text-on-surface-variant">Cargando movimientos...</p>;
-  if (!d) {
-    return (
-      <p role="alert" className={ERR}>
-        No se pudieron cargar los movimientos.
-      </p>
-    );
-  }
-  return d.timeline ? <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} sessionOpen /> : null;
+  return (
+    <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
+      <BackLink to="/caja" label="Caja" />
+      {current.data === null ? (
+        <section aria-label="Movimientos" className={CARD}>
+          <h2 className="text-headline-sm font-semibold text-on-surface">Movimientos</h2>
+          <p className="text-body-md text-on-surface-variant">
+            La caja está cerrada. Los movimientos de las cajas anteriores están en Cajas.
+          </p>
+          <Link
+            to="/caja/cajas"
+            className="flex min-h-12 items-center justify-center rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface"
+          >
+            Ver cajas
+          </Link>
+        </section>
+      ) : d?.timeline ? (
+        <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} sessionOpen={d.session.status === "open"} byDay />
+      ) : current.isError || detail.isError ? (
+        <p role="alert" className={ERR}>
+          No se pudieron cargar los movimientos.
+        </p>
+      ) : (
+        <p className="text-body-sm text-on-surface-variant">Cargando movimientos...</p>
+      )}
+    </div>
+  );
 }
 
 export function CajaDetail() {
@@ -407,10 +430,7 @@ export function CajaDetail() {
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
-      <Link to="/caja" className="flex min-h-11 w-fit items-center gap-2 rounded-xl px-2 text-on-surface hover:bg-surface-container">
-        <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-        <span className="text-headline-sm font-bold tracking-tight">Caja</span>
-      </Link>
+      <BackLink to="/caja/cajas" label="Cajas" />
 
       {detail.isPending && <p className="text-body-sm text-on-surface-variant">Cargando sesión...</p>}
       {detail.isError && (
