@@ -16,3 +16,4 @@ description: Entry point to the project's wiki.
 - [Bikzen test cycle report](ftd/ciclo-pruebas-bikzen-informe.md)
 - [KAN-5 end-to-end tests](ftd/kan-5-e2e.md)
 - [Sales list](ftd/ventas-listado.md)
+- [Origin of movements and closing by payment method](ftd/caja-origen-cierre.md)

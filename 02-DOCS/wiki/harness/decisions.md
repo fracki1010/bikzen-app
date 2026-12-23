@@ -70,3 +70,8 @@
 
 - Approved by the owner: a cancelled sale is shown and does not add, an account sale adds as sold, a split sale adds only the part of the chosen method, and debt payments are not listed.
 - The server returns every sale of the period (at most 366 days) and the browser filters and adds. No Firestore index is needed.
+
+## 2026-12-23: Closing by payment method
+
+- Approved by the owner: cash is always counted; transfer and Mercado Pago are optional and stay "Sin verificar" when empty; "A cuenta" is left out; the main difference is cash only; a closed session cannot be changed.
+- The origin of a movement is worked out from its kind. Only debt payments store it. Older records are not filled in.
