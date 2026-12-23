@@ -21,7 +21,7 @@ Complete what BIKZEN-14 still lacked: where each movement was made, who opened a
 - [x] Who opened and who closed
 - [x] Optional check of transfer and Mercado Pago, each with its difference
 - [x] Closing note, shown in the session detail
-- [ ] Read-only check in production after publishing
+- [x] Read-only check in production after publishing
 - [ ] A real closing seen in production (it writes, so it needs the owner)
 
 ## Evidence
@@ -30,10 +30,11 @@ Complete what BIKZEN-14 still lacked: where each movement was made, who opened a
 - Full run on 2026-12-23: functions 281/281, web 213/213, shared 7/7, lint, types and build clean, 0 known vulnerabilities in production dependencies.
 - Local build at 375 px with real movements, read only. The new fields were added to the response by hand, because the server is not published yet.
 - Independent review: nothing blocking. A count or note typed before another device closed the session no longer reaches the next closing.
+- Production on 2026-12-23, read only: the 19 movements show their origin, and the 3 older debt payments say it is not registered. The closing form shows transfer, Mercado Pago and the note. The expected transfer ($14,350.05) equals the total of the movements. Nothing was written.
 
 ## Notes
 - Three assertions in the Puesto and Debts tests now include `origin` in the request. One more field is sent; nothing else changed.
 - The invalid amount message gave "1.000,00" as an example, but amounts with a thousands dot are refused. The example is now "1000,00".
 
 ## Next
-Publish Functions first, then hosting, with the owner's yes.
+Published on 2026-12-23. BIKZEN-14 stays open until a real closing is seen.
