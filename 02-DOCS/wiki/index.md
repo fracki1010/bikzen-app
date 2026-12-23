@@ -15,3 +15,4 @@ description: Entry point to the project's wiki.
 ## ftd
 - [Bikzen test cycle report](ftd/ciclo-pruebas-bikzen-informe.md)
 - [KAN-5 end-to-end tests](ftd/kan-5-e2e.md)
+- [Sales list](ftd/ventas-listado.md)

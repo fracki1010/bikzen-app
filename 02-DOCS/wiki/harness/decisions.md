@@ -65,3 +65,8 @@
 - `npm run lint` runs oxlint with its correctness rules, the React hook rules and basic accessibility rules. `scripts/verify.sh` runs it first.
 - ESLint was not used: typescript-eslint does not support TypeScript 7 yet (it needs a version below 6.1).
 - Test style rules and "prefer a tag over a role" are off. Deliberate exceptions are disabled on their own line, with the reason.
+
+## 2026-12-23: Sales list
+
+- Approved by the owner: a cancelled sale is shown and does not add, an account sale adds as sold, a split sale adds only the part of the chosen method, and debt payments are not listed.
+- The server returns every sale of the period (at most 366 days) and the browser filters and adds. No Firestore index is needed.
