@@ -357,12 +357,18 @@ function Movements({
       </ul>
       {rows.length > 0 && (
         <ul aria-label="Totales por medio de pago" className="flex flex-col gap-2 rounded-xl bg-surface-container p-4">
-          {Object.entries(totals).map(([method, cents]) => (
-            <li key={method} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
-              <span>{method === "account" ? "A cuenta (sin cobrar)" : methodLabel(method)}</span>
-              <span className="font-semibold tabular-nums">{signedMoney(cents)}</span>
-            </li>
-          ))}
+          {Object.entries(totals).map(([method, cents]) => {
+            const count = rows.filter((row) => row.method === method).length;
+            return (
+              <li key={method} className="flex items-center justify-between gap-3 text-body-md text-on-surface">
+                <span className="min-w-0">
+                  <span className="block">{method === "account" ? "A cuenta (sin cobrar)" : methodLabel(method)}</span>
+                  <span className="block text-body-sm text-on-surface-variant">{count === 1 ? "1 operación" : `${count} operaciones`}</span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{signedMoney(cents)}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
 

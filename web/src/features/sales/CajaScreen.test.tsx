@@ -113,7 +113,8 @@ describe("Caja", () => {
     expect(within(rows[2]!).getByRole("link").getAttribute("href")).toBe("/customers/c1");
     for (const text of ["Ajuste", "Propina", "Sin usuario", "− $ 2,50"]) expect(rows[3]?.textContent).toContain(text);
     expect(within(rows[3]!).queryByRole("button")).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Totales por medio de pago" })).getByText("+ $ 36,50")).toBeTruthy();
+    const totals = within(screen.getByRole("list", { name: "Totales por medio de pago" })).getAllByRole("listitem");
+    expect(totals.map((total) => total.textContent)).toEqual(["Efectivo3 operaciones+ $ 36,50", "Transferencia1 operación+ $ 15,00"]);
 
     fireEvent.click(within(rows[0]!).getByRole("button"));
     const dialog = screen.getByRole("dialog", { name: "Detalle de la venta" });
