@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: main
-status: in-progress
+status: done
 ---
 
 # Caja by payment method, and the Hoy filter
@@ -19,16 +19,17 @@ Asked by the owner on 2026-12-23: Caja only shows cash. Show how much there is i
 ## Checklist (ticked only with observed proof under Evidence)
 - [x] Caja by payment method
 - [x] Hoy in Movimientos and Ventas
-- [ ] Published and checked in production
+- [x] Published and checked in production
 
 ## Evidence
 - New tests in `CajaScreen.test.tsx` and `SalesScreen.test.tsx`. Web 247/247, types, lint and build clean.
 - Local build with real data at 1440 and 375 px, every write blocked, none attempted: no horizontal overflow.
 - Independent review: no wrong amounts. Fixed: the other methods read as part of the drawer, so they have their own title.
+- Published on 2026-12-23 with the owner's yes (`a349b87`, web only). Production with the test user at 1440 and 375 px, every write blocked, none attempted: Caja shows transfer and Mercado Pago, and "Hoy" gives the same amount in Movimientos and Ventas. No errors.
 
 ## Notes
 - A sale from another day cancelled today shows only its cancellation under "Hoy", so a method can be negative.
 - "Hoy" is worked out when the screen refreshes: left open past midnight, it changes with the next touch.
 
 ## Next
-Publish the web with the owner's yes.
+Nothing pending.
