@@ -3,7 +3,9 @@ import { Link, useParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiJson } from "../../lib/api";
 import { BackLink } from "../../components/BackHeader";
+import { ChipFilter } from "../../components/ChipFilter";
 import { Drawer } from "../../components/Drawer";
+import { dayArg, todayArg } from "../../lib/dateRanges";
 import { formatQuantity } from "../../lib/quantity";
 import { formatMoney } from "../catalog/money";
 import { CancelSaleForm } from "./CancelSaleForm";
@@ -255,8 +257,8 @@ const MOVEMENT =
 const MOVEMENT_ACTION = `${MOVEMENT} rounded-xl transition-colors hover:bg-surface-container`;
 
 function Movements({
-  rows,
-  totals,
+  rows: allRows,
+  totals: allTotals,
   sales,
   sessionOpen,
   byDay = false,
@@ -265,9 +267,15 @@ function Movements({
   totals: Record<string, number>;
   sales: SaleSummary[];
   sessionOpen: boolean;
-  // Newest first, under one heading per day, with the totals above.
+  // Newest first, under one heading per day, with the "Hoy" filter and the totals above.
   byDay?: boolean;
 }) {
+  const [onlyToday, setOnlyToday] = useState(false);
+  const today = todayArg();
+  const rows = onlyToday ? allRows.filter((row) => dayArg(row.createdAt) === today) : allRows;
+  const totals = onlyToday
+    ? rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.method]: (sum[row.method] ?? 0) + row.amountCents }), {})
+    : allTotals;
   const [selected, setSelected] = useState<{ saleId: string; isJob: boolean; jobText?: string | null } | null>(null);
   const closeSale = useCallback(() => setSelected(null), []);
   const sale = sales.find((x) => x.id === selected?.saleId);
@@ -320,7 +328,7 @@ function Movements({
   const totalsList = rows.length > 0 && (
     <ul
       aria-label="Totales por medio de pago"
-      className={`flex flex-col gap-2 rounded-xl bg-surface-container p-4 ${byDay ? "lg:col-start-2 lg:row-start-3 lg:gap-3 lg:rounded-2xl lg:bg-surface-container-lowest lg:p-5 lg:shadow-card" : "lg:max-w-md"}`}
+      className={`flex flex-col gap-2 rounded-xl bg-surface-container p-4 ${byDay ? "lg:gap-3 lg:rounded-2xl lg:bg-surface-container-lowest lg:p-5 lg:shadow-card" : "lg:max-w-md"}`}
     >
       {Object.entries(totals).map(([method, cents]) => {
         const count = rows.filter((row) => row.method === method).length;
@@ -344,9 +352,21 @@ function Movements({
       ) : (
         <h3 className="text-label-lg text-on-surface">Movimientos</h3>
       )}
-      {byDay && totalsList}
+      {byDay && (
+        <div className="flex flex-col gap-4 empty:hidden lg:col-start-2 lg:row-start-3">
+          {allRows.length > 0 && (
+            <ChipFilter
+              label="Mostrar"
+              options={[{ value: "all", label: "Toda la caja" }, { value: "today", label: "Hoy" }]}
+              value={onlyToday ? "today" : "all"}
+              onChange={(value) => setOnlyToday(value === "today")}
+            />
+          )}
+          {totalsList}
+        </div>
+      )}
       <div className={byDay ? `${MAIN} gap-4` : "contents"}>
-        {rows.length === 0 && <p className="text-body-md text-on-surface-variant">Sin movimientos.</p>}
+        {rows.length === 0 && <p className="text-body-md text-on-surface-variant">{onlyToday ? "Sin movimientos hoy." : "Sin movimientos."}</p>}
         {byDay ? (
           days.map(([day, dayRows]) => (
             <div key={day} className="flex flex-col gap-1">

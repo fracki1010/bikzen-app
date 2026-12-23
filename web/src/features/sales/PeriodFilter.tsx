@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChipFilter } from "../../components/ChipFilter";
 import { firstOfMonth, lastOfPreviousMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 
 const DATE_INPUT =
@@ -27,12 +28,15 @@ export function PeriodFilter({
   onChange,
   initialPreset,
   allLabel,
+  quick,
 }: {
   from: string;
   to: string;
   onChange: (range: { from: string; to: string }) => void;
   initialPreset: string;
   allLabel?: string;
+  // Presets that are also one tap away, above the selector.
+  quick?: string[];
 }) {
   const [picked, setPicked] = useState(initialPreset);
   const presets = allLabel ? [{ label: allLabel, range: () => ({ from: "", to: "" }) }, ...DATE_PRESETS] : DATE_PRESETS;
@@ -40,17 +44,22 @@ export function PeriodFilter({
   // "Hoy" left open past midnight is no longer today: it is shown as the dates it really is.
   const selected = current && current.from === from && current.to === to ? picked : CUSTOM;
 
+  const pick = (label: string) => {
+    setPicked(label);
+    const preset = presets.find((option) => option.label === label);
+    if (preset) onChange(preset.range());
+  };
+
   return (
     <>
+      {quick && (
+        <ChipFilter label="Períodos rápidos" options={quick.map((label) => ({ value: label, label }))} value={selected} onChange={pick} />
+      )}
       <label className="flex items-center gap-3 text-label-lg text-on-surface">
         Período
         <select
           value={selected}
-          onChange={(e) => {
-            setPicked(e.target.value);
-            const preset = presets.find((option) => option.label === e.target.value);
-            if (preset) onChange(preset.range());
-          }}
+          onChange={(e) => pick(e.target.value)}
           className={`${DATE_INPUT} min-w-0 flex-1`}
         >
           {presets.map((preset) => (

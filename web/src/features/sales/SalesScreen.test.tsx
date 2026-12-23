@@ -78,6 +78,19 @@ describe("Ventas", () => {
     expect(rows[0]!.textContent?.replace(/\s/g, "")).toContain("$1.000,00");
   });
 
+  it("goes to today with one tap", async () => {
+    renderScreen();
+    await list();
+    fireEvent.click(screen.getByRole("button", { name: "Hoy" }));
+    await list();
+    expect(urls.at(-1)).toContain("from=2026-03-20&to=2026-03-20");
+    expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("Hoy");
+    expect(screen.getByRole("button", { name: "Hoy" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Período"), { target: { value: "Ayer" } });
+    await list();
+    for (const name of ["Hoy", "Este mes"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("stops calling the range Hoy once the day is over", async () => {
     renderScreen();
     await list();

@@ -233,6 +233,16 @@ export function CashPanel() {
             {current.data.expectedCents < 0 && (
               <span className="text-body-sm text-error">Los egresos superan el efectivo de esta sesión.</span>
             )}
+            {current.data.expectedByMethod && (
+              <div className="mt-3 border-t border-outline-variant/60 pt-3">
+                <p id="caja-otros-medios" className="text-label-md text-on-surface-variant">Cobrado por otros medios</p>
+                <ul aria-labelledby="caja-otros-medios" className="flex flex-col divide-y divide-outline-variant/60">
+                  {CHECKED_METHODS.map((method) => (
+                    <BreakdownLine key={method} label={methodLabel(method)} value={formatMoney(current.data?.expectedByMethod?.[method] ?? 0)} tone="in" />
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
 

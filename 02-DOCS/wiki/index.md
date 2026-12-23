@@ -22,4 +22,5 @@ description: Entry point to the project's wiki.
 - [Counter search finds services](ftd/puesto-busca-servicios.md)
 - [Minimum stock and Agotado](ftd/stock-minimo-y-agotado.md)
 - [Desktop layout](ftd/vista-escritorio.md)
+- [Caja by payment method and Hoy](ftd/caja-medios-y-hoy.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

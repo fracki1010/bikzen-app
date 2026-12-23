@@ -75,6 +75,7 @@ export function SalesScreen() {
             from={from}
             to={to}
             initialPreset="Este mes"
+            quick={["Hoy", "Este mes"]}
             onChange={(range) => {
               setPeriod(range);
               setVisible(PAGE);

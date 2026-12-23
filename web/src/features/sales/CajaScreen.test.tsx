@@ -222,6 +222,43 @@ describe("Caja", () => {
     expect(screen.queryByLabelText("Período")).toBeNull();
   });
 
+  it("filters the movements and their totals by today, in Argentine time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-07T02:00:00.000Z") });
+    try {
+      const row = { user: null, source: null, origin: "cash", kind: "adjustment", description: null };
+      stubOpenCash([
+        { ...row, id: "m1", method: "cash", amountCents: 700, createdAt: "2026-03-05T13:00:00.000Z" },
+        // A transfer from the day before, cancelled today: only the cancellation is of today.
+        { ...row, id: "m4", method: "transfer", kind: "sale", amountCents: 900, createdAt: "2026-03-05T14:00:00.000Z" },
+        // The rest is the 6th in Argentina, like now (23:00).
+        { ...row, id: "m2", method: "cash", amountCents: 500, createdAt: "2026-03-06T13:00:00.000Z" },
+        { ...row, id: "m5", method: "transfer", kind: "cancellation", amountCents: -900, createdAt: "2026-03-06T14:00:00.000Z" },
+        { ...row, id: "m3", method: "cash", amountCents: -200, createdAt: "2026-03-07T01:30:00.000Z" },
+      ]);
+      renderAt("/caja/movimientos");
+      fireEvent.click(await screen.findByRole("button", { name: "Hoy" }));
+      expect(screen.getByRole("list", { name: "Totales por medio de pago" }).textContent).toContain("+ $ 3,00");
+      expect(screen.getByRole("list", { name: "Totales por medio de pago" }).textContent).toContain("− $ 9,00");
+      expect(within(screen.getByRole("list", { name: "Movimientos del 06/03/2026" })).getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.queryByRole("list", { name: "Movimientos del 05/03/2026" })).toBeNull();
+      vi.setSystemTime(new Date("2026-03-08T15:00:00.000Z"));
+      fireEvent.click(screen.getByRole("button", { name: "Toda la caja" }));
+      expect(screen.getByRole("list", { name: "Movimientos del 05/03/2026" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Hoy" }));
+      expect(screen.getByText("Sin movimientos hoy.")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows what came in by each other payment method in Caja", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      json(url.endsWith("/api/cash/current") ? { ...openCash, expectedByMethod: { transfer: 120000, mercadopago: 0 } } : [])));
+    renderAt("/caja");
+    const items = within(await screen.findByRole("list", { name: "Cobrado por otros medios" })).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual(["Transferencia$ 1.200,00", "Mercado Pago$ 0,00"]);
+  });
+
   it("shows a long history whole", async () => {
     const row = { method: "cash", user: null, source: null, origin: "cash", kind: "adjustment", amountCents: 100, createdAt: "2026-03-06T13:00:00.000Z" };
     stubOpenCash(Array.from({ length: 120 }, (_, i) => ({ ...row, id: `m${i}` })));
