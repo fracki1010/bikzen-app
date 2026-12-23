@@ -20,7 +20,7 @@ interface SupplyDetailData {
 
 interface Movement {
   id: string;
-  type: "purchase" | "consumption" | "adjustment" | "sale";
+  type: "purchase" | "consumption" | "adjustment" | "sale" | "sale_cancelled";
   quantity: number;
   reason?: "count" | "breakage" | "expiry" | "other";
   createdAt: string;
@@ -48,6 +48,7 @@ const TYPE_LABELS: Record<Movement["type"], string> = {
   consumption: "Consumo",
   adjustment: "Ajuste",
   sale: "Venta",
+  sale_cancelled: "Venta anulada",
 };
 
 const REASON_LABELS: Record<NonNullable<Movement["reason"]>, string> = {

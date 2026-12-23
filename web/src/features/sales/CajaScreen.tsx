@@ -7,6 +7,7 @@ import { formatDate } from "../../lib/format";
 import { formatQuantity } from "../../lib/quantity";
 import { lastOfPreviousMonth, firstOfMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatMoney } from "../catalog/money";
+import { CancelSaleForm } from "./CancelSaleForm";
 import { CashPanel } from "./CashPanel";
 import { CashStatusPill, DifferenceChip, differenceText } from "./cashUi";
 
@@ -30,7 +31,7 @@ type StatusFilter = "all" | "open" | "closed";
 
 interface TimelineRow {
   id: string;
-  kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment";
+  kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment" | "cancellation";
   createdAt: string;
   description: string | null;
   method: string;
@@ -44,6 +45,7 @@ interface SaleSummary {
   paymentMethod: string;
   totalCents: number;
   createdAt: string;
+  status?: "confirmed" | "cancelled";
   lines?: { name: string; quantity: number; totalCents: number }[];
 }
 
@@ -74,6 +76,7 @@ const KINDS: Record<TimelineRow["kind"], string> = {
   debt_payment: "Cobro de deuda",
   expense: "Compra de insumos",
   adjustment: "Ajuste",
+  cancellation: "Anulación",
 };
 
 const date = (iso: string) => formatDate(iso.slice(0, 10));
@@ -266,12 +269,19 @@ function signedMoney(cents: number) {
   return `${cents < 0 ? "−" : "+"} ${formatMoney(Math.abs(cents))}`;
 }
 
+function CancelledTag() {
+  return <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-label-md font-medium text-error">Anulada</span>;
+}
+
 // What the row shows, the same whether or not it opens something.
-function MovementBody({ row }: { row: TimelineRow }) {
+function MovementBody({ row, cancelled }: { row: TimelineRow; cancelled: boolean }) {
   return (
     <>
       <span className="flex min-w-0 flex-col text-left">
-        <span className="font-semibold text-on-surface">{KINDS[row.kind]}</span>
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-on-surface">
+          {KINDS[row.kind]}
+          {cancelled && <CancelledTag />}
+        </span>
         {row.description && <span className="break-words text-body-sm text-on-surface">{row.description}</span>}
         <span className="break-words text-body-sm text-on-surface-variant">
           {time(row.createdAt)} · {methodLabel(row.method)} · {row.user ?? "Sin usuario"}
@@ -290,10 +300,21 @@ function MovementBody({ row }: { row: TimelineRow }) {
 const MOVEMENT = "flex min-h-11 w-full items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
 const MOVEMENT_ACTION = `${MOVEMENT} rounded-xl transition-colors hover:bg-surface-container`;
 
-function Movements({ rows, totals, sales }: { rows: TimelineRow[]; totals: Record<string, number>; sales: SaleSummary[] }) {
-  const [saleId, setSaleId] = useState<string | null>(null);
-  const closeSale = useCallback(() => setSaleId(null), []);
-  const sale = sales.find((x) => x.id === saleId);
+function Movements({
+  rows,
+  totals,
+  sales,
+  sessionOpen,
+}: {
+  rows: TimelineRow[];
+  totals: Record<string, number>;
+  sales: SaleSummary[];
+  sessionOpen: boolean;
+}) {
+  const [selected, setSelected] = useState<{ saleId: string; isJob: boolean } | null>(null);
+  const closeSale = useCallback(() => setSelected(null), []);
+  const sale = sales.find((x) => x.id === selected?.saleId);
+  const isJob = selected?.isJob ?? false;
 
   return (
     <section aria-label="Movimientos" className={CARD}>
@@ -302,20 +323,33 @@ function Movements({ rows, totals, sales }: { rows: TimelineRow[]; totals: Recor
       <ul aria-label="Lista de movimientos" className={LIST}>
         {rows.map((row) => {
           const { source } = row;
+          // The id of a charge row is "<sale id>:<method>"; the source of a job row is the job, not its sale.
+          const charge = row.kind === "sale" || row.kind === "job" ? sales.find((x) => row.id.startsWith(`${x.id}:`)) : undefined;
+          const body = <MovementBody row={row} cancelled={charge?.status === "cancelled"} />;
           return (
             <li key={row.id}>
               {source === null ? (
                 <div className={MOVEMENT}>
-                  <MovementBody row={row} />
+                  {body}
                 </div>
               ) : source.type === "sale" ? (
-                <button type="button" aria-haspopup="dialog" onClick={() => setSaleId(source.id)} className={MOVEMENT_ACTION}>
-                  <MovementBody row={row} />
+                <button type="button" aria-haspopup="dialog" onClick={() => setSelected({ saleId: source.id, isJob: false })} className={MOVEMENT_ACTION}>
+                  {body}
                 </button>
               ) : (
                 <Link to={source.type === "job" ? `/jobs/${source.id}` : `/customers/${source.id}`} className={MOVEMENT_ACTION}>
-                  <MovementBody row={row} />
+                  {body}
                 </Link>
+              )}
+              {row.kind === "job" && charge && (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setSelected({ saleId: charge.id, isJob: true })}
+                  className="-ml-3 min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
+                >
+                  Ver cobro
+                </button>
               )}
             </li>
           );
@@ -332,7 +366,7 @@ function Movements({ rows, totals, sales }: { rows: TimelineRow[]; totals: Recor
         </ul>
       )}
 
-      <Drawer open={sale !== undefined} title="Detalle de la venta" onClose={closeSale}>
+      <Drawer open={sale !== undefined} title={isJob ? "Detalle del cobro" : "Detalle de la venta"} onClose={closeSale}>
         {sale && (
           <div className="flex flex-col gap-3">
             <p className="text-body-sm text-on-surface-variant">
@@ -352,6 +386,13 @@ function Movements({ rows, totals, sales }: { rows: TimelineRow[]; totals: Recor
               <span>Total</span>
               <span className="tabular-nums">{formatMoney(sale.totalCents)}</span>
             </p>
+            {sale.status === "cancelled" ? (
+              <p role="status" className="text-body-md font-semibold text-error">
+                {isJob ? "Cobro anulado" : "Venta anulada"}
+              </p>
+            ) : (
+              sessionOpen && <CancelSaleForm key={sale.id} saleId={sale.id} isJob={isJob} />
+            )}
           </div>
         )}
       </Drawer>
@@ -417,7 +458,7 @@ export function CajaDetail() {
             )}
           </section>
 
-          {d.timeline && <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} />}
+          {d.timeline && <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} sessionOpen={s.status === "open"} />}
 
           <section aria-label="Ventas por forma de pago" className={CARD}>
             <h3 className="text-label-lg text-on-surface">Ventas por forma de pago</h3>
@@ -452,8 +493,9 @@ export function CajaDetail() {
             <ul aria-label="Lista de ventas" className={LIST}>
               {d.sales.map((x) => (
                 <li key={x.id} className={ROW}>
-                  <span className="text-on-surface-variant">
+                  <span className="flex flex-wrap items-center gap-2 text-on-surface-variant">
                     {time(x.createdAt)} · {methodLabel(x.paymentMethod)}
+                    {x.status === "cancelled" && <CancelledTag />}
                   </span>
                   <span className="font-semibold tabular-nums">{formatMoney(x.totalCents)}</span>
                 </li>
