@@ -75,3 +75,8 @@
 
 - Approved by the owner: cash is always counted; transfer and Mercado Pago are optional and stay "Sin verificar" when empty; "A cuenta" is left out; the main difference is cash only; a closed session cannot be changed.
 - The origin of a movement is worked out from its kind. Only debt payments store it. Older records are not filled in.
+
+## 2026-12-23: Supplies used in a quick service
+
+- Approved by the owner: the customer pays only the service price; the stock goes down when charging; without enough stock nothing is charged; cancelling gives it back; only administrators see the cost.
+- Units Litro and Kilo keep stock and cost in liters or kilos. Costs are whole cents per unit, so a cost per milliliter would round badly.
