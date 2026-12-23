@@ -127,6 +127,7 @@ export function CajaScreen() {
         Ver ventas
         <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
       </Link>
+      <OpenSessionMovements />
       <section aria-label="Sesiones de caja" className={CARD}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
@@ -366,6 +367,32 @@ function Movements({
       </Drawer>
     </section>
   );
+}
+
+// Every movement of the open cash session, on the cash screen itself. Nothing is shown while the cash is closed.
+function OpenSessionMovements() {
+  const current = useQuery({
+    queryKey: ["cashCurrent"],
+    queryFn: () => apiJson<{ session: { id: string } } | null>("/api/cash/current"),
+  });
+  const id = current.data?.session.id;
+  const detail = useQuery({
+    queryKey: ["cashSession", id],
+    queryFn: () => apiJson<Detail>(`/api/cash/sessions/${id}`),
+    enabled: id !== undefined,
+  });
+  const d = detail.data;
+
+  if (id === undefined) return null;
+  if (detail.isPending) return <p className="text-body-sm text-on-surface-variant">Cargando movimientos...</p>;
+  if (!d) {
+    return (
+      <p role="alert" className={ERR}>
+        No se pudieron cargar los movimientos.
+      </p>
+    );
+  }
+  return d.timeline ? <Movements rows={d.timeline} totals={d.totalsByMethod ?? {}} sales={d.sales} sessionOpen /> : null;
 }
 
 export function CajaDetail() {

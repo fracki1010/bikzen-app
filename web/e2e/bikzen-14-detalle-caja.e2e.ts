@@ -23,8 +23,9 @@ test.describe('BIKZEN-14: detalle de la caja', () => {
 
   test('C5: el cierre permite contar el efectivo contra lo esperado', async ({ page }) => {
     const cash = page.getByRole('region', { name: 'Caja' });
-    await expect(cash.getByText('Contar el efectivo')).toBeVisible();
-    await expect(cash.getByRole('button', { name: 'Cerrar caja' })).toBeVisible();
+    // Opens the drawer only; nothing is confirmed, so the session stays open.
+    await cash.getByRole('button', { name: 'Cerrar caja' }).click();
+    await expect(page.getByRole('dialog', { name: 'Cerrar caja' }).getByText('Contar el efectivo')).toBeVisible();
   });
 
   test('C6: el historial de cajas se puede exportar a PDF o Excel', async ({ page }) => {

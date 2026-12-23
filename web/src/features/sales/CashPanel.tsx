@@ -45,9 +45,6 @@ const FIELD =
 const PRIMARY_BUTTON =
   "min-h-12 w-full rounded-2xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary-container shadow-sm transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
 
-const QUIET_BUTTON =
-  "min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98] disabled:opacity-50";
-
 async function failureMessage(response: Response, fallback: string): Promise<never> {
   const body = (await response.json().catch(() => null)) as { message?: string } | null;
   throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? fallback);
@@ -80,6 +77,9 @@ export function CashPanel() {
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<CashSession | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [closingOpen, setClosingOpen] = useState(false);
+  // Session the typed count belongs to: another device can close it and open a new one meanwhile.
+  const [countedSession, setCountedSession] = useState<string | null>(null);
 
   const current = useQuery({
     queryKey: ["cashCurrent"],
@@ -124,6 +124,7 @@ export function CashPanel() {
       // Left over when another device closed the session first; it must not reach the next closing.
       setReceived({});
       setNote("");
+      setClosingOpen(false);
       await refresh();
     },
     onError: (err) => setError(err instanceof ApiRequestError ? err.message : "No se pudo abrir la caja."),
@@ -140,13 +141,34 @@ export function CashPanel() {
       setAmount("");
       setReceived({});
       setNote("");
+      setClosingOpen(false);
       await refresh();
       setClosed(session);
     },
-    onError: (err) => setError(err instanceof ApiRequestError ? err.message : "No se pudo cerrar la caja."),
+    onError: (err) => {
+      setError(err instanceof ApiRequestError ? err.message : "No se pudo cerrar la caja.");
+      // It may have been closed already, from another device or by a request whose answer was lost.
+      void refresh();
+    },
   });
 
   const closeAdjust = useCallback(() => setAdjustOpen(false), []);
+  // What was typed is kept, so dismissing the drawer by mistake loses nothing.
+  const dismissClosing = useCallback(() => {
+    setError(null);
+    setClosingOpen(false);
+  }, []);
+
+  function openClosing(sessionId: string) {
+    if (countedSession !== sessionId) {
+      setAmount("");
+      setReceived({});
+      setNote("");
+      setCountedSession(sessionId);
+    }
+    setError(null);
+    setClosingOpen(true);
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -178,6 +200,12 @@ export function CashPanel() {
   const session = current.data?.session ?? null;
   const typedCents = amount.trim() === "" ? null : parseMoneyToCents(amount);
   const expected = current.data?.expectedCents ?? null;
+  const closingVisible = closingOpen && session !== null && session.id === countedSession;
+  const alert = error && (
+    <p role="alert" className="text-body-sm text-error">
+      {error}
+    </p>
+  );
 
   return (
     <section aria-label="Caja" className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 shadow-card">
@@ -280,11 +308,17 @@ export function CashPanel() {
         <AdjustmentForm onSaved={closeAdjust} />
       </Drawer>
 
-      {!current.isPending && !current.isError && (
+      {session && (
+        <button type="button" aria-haspopup="dialog" onClick={() => openClosing(session.id)} className={PRIMARY_BUTTON}>
+          Cerrar caja
+        </button>
+      )}
+
+      {current.data === null && (
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
             <label htmlFor="caja-monto" className="text-label-lg text-on-surface">
-              {session ? "Contar el efectivo" : "Efectivo inicial"}
+              Efectivo inicial
             </label>
             <input
               id="caja-monto"
@@ -294,59 +328,78 @@ export function CashPanel() {
               placeholder="0,00"
               className={FIELD}
             />
-            {session && typedCents !== null && expected !== null && (
-              <CountPreview countedCents={typedCents} expectedCents={expected} />
-            )}
           </div>
-          {session &&
-            CHECKED_METHODS.map((method) => {
-              const text = received[method] ?? "";
-              const cents = text.trim() === "" ? null : parseMoneyToCents(text);
-              const expectedCents = current.data?.expectedByMethod?.[method] ?? 0;
-              return (
-                <div key={method} className="flex flex-col gap-2">
-                  <label htmlFor={`caja-${method}`} className="text-label-lg text-on-surface">
-                    {methodLabel(method)} (opcional)
-                  </label>
-                  <input
-                    id={`caja-${method}`}
-                    inputMode="decimal"
-                    value={text}
-                    onChange={(e) => setReceived((before) => ({ ...before, [method]: e.target.value }))}
-                    placeholder="0,00"
-                    aria-describedby={`caja-${method}-esperado`}
-                    className={FIELD}
-                  />
-                  <p id={`caja-${method}-esperado`} className="text-body-sm text-on-surface-variant">
-                    Esperado {formatMoney(expectedCents)}
-                    {cents === null && ". Si lo dejás vacío queda sin verificar."}
-                  </p>
-                  {cents !== null && <CountPreview countedCents={cents} expectedCents={expectedCents} />}
-                </div>
-              );
-            })}
-          {session && (
-            <label className="flex flex-col gap-2 text-label-lg text-on-surface">
-              Nota de cierre (opcional)
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={MAX_NOTE}
-                rows={2}
-                className="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </label>
-          )}
-          {error && (
-            <p role="alert" className="text-body-sm text-error">
-              {error}
-            </p>
-          )}
-          <button type="submit" disabled={busy} className={session ? QUIET_BUTTON : PRIMARY_BUTTON}>
-            {session ? "Cerrar caja" : "Abrir caja"}
+          <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+            Abrir caja
           </button>
         </form>
       )}
+
+      {!closingVisible && alert}
+
+      <Drawer open={closingVisible} title="Cerrar caja" onClose={dismissClosing}>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="caja-contado" className="text-label-lg text-on-surface">
+              Contar el efectivo
+            </label>
+            <input
+              id="caja-contado"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0,00"
+              aria-describedby="caja-contado-esperado"
+              className={FIELD}
+            />
+            {/* The drawer covers the expected cash of the panel. */}
+            <p id="caja-contado-esperado" className="text-body-sm text-on-surface-variant">
+              Esperado {formatMoney(expected ?? 0)}
+            </p>
+            {typedCents !== null && expected !== null && <CountPreview countedCents={typedCents} expectedCents={expected} />}
+          </div>
+          {CHECKED_METHODS.map((method) => {
+            const text = received[method] ?? "";
+            const cents = text.trim() === "" ? null : parseMoneyToCents(text);
+            const expectedCents = current.data?.expectedByMethod?.[method] ?? 0;
+            return (
+              <div key={method} className="flex flex-col gap-2">
+                <label htmlFor={`caja-${method}`} className="text-label-lg text-on-surface">
+                  {methodLabel(method)} (opcional)
+                </label>
+                <input
+                  id={`caja-${method}`}
+                  inputMode="decimal"
+                  value={text}
+                  onChange={(e) => setReceived((before) => ({ ...before, [method]: e.target.value }))}
+                  placeholder="0,00"
+                  aria-describedby={`caja-${method}-esperado`}
+                  className={FIELD}
+                />
+                <p id={`caja-${method}-esperado`} className="text-body-sm text-on-surface-variant">
+                  Esperado {formatMoney(expectedCents)}
+                  {cents === null && ". Si lo dejás vacío queda sin verificar."}
+                </p>
+                {cents !== null && <CountPreview countedCents={cents} expectedCents={expectedCents} />}
+              </div>
+            );
+          })}
+          <label className="flex flex-col gap-2 text-label-lg text-on-surface">
+            Nota de cierre (opcional)
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={MAX_NOTE}
+              rows={2}
+              className="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </label>
+          {alert}
+          <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+            Confirmar cierre
+          </button>
+        </form>
+      </Drawer>
     </section>
   );
 }

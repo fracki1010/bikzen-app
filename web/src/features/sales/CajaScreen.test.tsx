@@ -55,6 +55,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const openClosing = async () => fireEvent.click(await screen.findByRole("button", { name: "Cerrar caja" }));
+
 describe("Caja", () => {
   it("lists sessions as links with status and difference, above the cash panel", async () => {
     stub([open, closed]);
@@ -146,11 +148,54 @@ describe("Caja", () => {
     expect(within(breakdown).getByText("+ $ 9,00")).toBeTruthy();
     expect(within(breakdown).getByText("− $ 2,50")).toBeTruthy();
 
+    await openClosing();
     const input = screen.getByLabelText("Contar el efectivo");
     fireEvent.change(input, { target: { value: "47,50" } });
     expect(screen.getByText("Faltan $ 9,00")).toBeTruthy();
     fireEvent.change(input, { target: { value: "56,50" } });
     expect(screen.getByText("Cuadra con lo esperado.")).toBeTruthy();
+  });
+
+  it("shows every movement of the open cash, and asks for the count only in the closing drawer", async () => {
+    const current = { session: open, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 2000 };
+    const row = { createdAt: "2026-03-06T13:00:00.000Z", method: "cash", user: "Franco", description: null, source: null, origin: "cash", kind: "adjustment" };
+    const timeline = Array.from({ length: 30 }, (_, i) => ({ ...row, id: `m${i}`, amountCents: 100 }));
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        if (url.endsWith("/api/cash/current")) return json(current);
+        if (url.endsWith("/api/cash/sessions/s2")) return json({ ...DETAIL, session: open, timeline, totalsByMethod: { cash: 3000 } });
+        if (url.includes("/api/cash/sessions")) return json({ items: [open], nextCursor: null });
+        return json([]);
+      }),
+    );
+    renderAt("/caja");
+
+    expect(within(await screen.findByRole("list", { name: "Lista de movimientos" })).getAllByRole("listitem")).toHaveLength(30);
+    expect(screen.getByRole("list", { name: "Totales por medio de pago" }).textContent).toContain("30 operaciones");
+    const fields = ["Contar el efectivo", "Transferencia (opcional)", "Mercado Pago (opcional)", "Nota de cierre (opcional)"];
+    for (const label of fields) expect(screen.queryByLabelText(label), label).toBeNull();
+
+    await openClosing();
+    const dialog = within(screen.getByRole("dialog", { name: "Cerrar caja" }));
+    for (const label of fields) expect(dialog.getByLabelText(label), label).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Contar el efectivo"), { target: { value: "20" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Dismissing it by mistake does not lose the count, and closes nothing.
+    await openClosing();
+    expect((screen.getByLabelText("Contar el efectivo") as HTMLInputElement).value).toBe("20");
+    expect(urls.some((url) => url.endsWith("/api/cash/close"))).toBe(false);
+  });
+
+  it("asks for no movements while the cash is closed", async () => {
+    stub([closed]);
+    renderAt("/caja");
+    expect(await screen.findByLabelText("Efectivo inicial")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Movimientos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cerrar caja" })).toBeNull();
   });
 
   it("filters the session list by status and asks the API for that status", async () => {
@@ -226,8 +271,9 @@ describe("Caja", () => {
       }),
     );
     renderAt("/caja");
-    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: String(countedCents / 100) } });
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    await openClosing();
+    fireEvent.change(screen.getByLabelText("Contar el efectivo"), { target: { value: String(countedCents / 100) } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cierre" }));
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain(`Contado $ ${countedCents / 100},00, esperado $ 55,00`);
     expect(status.textContent).toContain(text);
@@ -249,17 +295,18 @@ describe("Caja", () => {
       }),
     );
     renderAt("/caja");
-    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: "55" } });
+    await openClosing();
+    fireEvent.change(screen.getByLabelText("Contar el efectivo"), { target: { value: "55" } });
     const transfer = screen.getByLabelText("Transferencia (opcional)");
     fireEvent.change(transfer, { target: { value: "abc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cierre" }));
     expect(screen.getByRole("alert").textContent).toContain("Transferencia");
     expect(bodies).toHaveLength(0);
 
     fireEvent.change(transfer, { target: { value: "1000,00" } });
     expect(screen.getByText("Faltan $ 200,00")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Nota de cierre (opcional)"), { target: { value: " Faltó cambio " } });
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cierre" }));
     await screen.findByRole("status");
     expect(bodies).toEqual([{ countedCents: 5500, methodCounts: { transfer: 100000 }, note: "Faltó cambio" }]);
   });
@@ -284,15 +331,46 @@ describe("Caja", () => {
       }),
     );
     const client = renderAt("/caja").client;
-    fireEvent.change(await screen.findByLabelText("Contar el efectivo"), { target: { value: "1" } });
+    await openClosing();
+    fireEvent.change(screen.getByLabelText("Contar el efectivo"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Transferencia (opcional)"), { target: { value: "50" } });
     fireEvent.change(screen.getByLabelText("Nota de cierre (opcional)"), { target: { value: "Vieja" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar caja" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cierre" }));
     await screen.findByRole("alert");
     await client.invalidateQueries();
     fireEvent.click(await screen.findByRole("button", { name: "Abrir caja" }));
+    // The drawer of the previous closing does not come back on its own.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openClosing();
     expect(((await screen.findByLabelText("Transferencia (opcional)")) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Nota de cierre (opcional)") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("does not reopen the drawer, or keep its count, when another device closed the cash and opened a new one", async () => {
+    let session: typeof open | null = open;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/cash/current")) {
+          return json(session && { session, cashSalesCents: 0, cashPaymentsCents: 0, expensesCents: 0, adjustmentsCents: 0, expectedCents: 0 });
+        }
+        if (url.includes("/api/cash/sessions")) return json({ items: [], nextCursor: null });
+        return json([]);
+      }),
+    );
+    const client = renderAt("/caja").client;
+    await openClosing();
+    fireEvent.change(screen.getByLabelText("Contar el efectivo"), { target: { value: "20" } });
+
+    session = null;
+    await client.invalidateQueries();
+    await screen.findByRole("button", { name: "Abrir caja" });
+    session = { ...open, id: "s3" };
+    await client.invalidateQueries();
+    await screen.findByRole("button", { name: "Cerrar caja" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openClosing();
+    expect((screen.getByLabelText("Contar el efectivo") as HTMLInputElement).value).toBe("");
   });
 
   it("shows who opened and closed, the check of each method, the note and the origin of each movement", async () => {
