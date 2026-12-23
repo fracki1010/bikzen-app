@@ -69,14 +69,16 @@ export function StockPanel() {
       <BrandHeader />
 
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
-        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Stock</h1>
+        <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Stock</h1>
 
-        <Link
-          to="/stock/new"
-          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
-        >
-          Nuevo insumo
-        </Link>
+          <Link
+            to="/stock/new"
+            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99] lg:px-6"
+          >
+            Nuevo insumo
+          </Link>
+        </div>
 
         {supplies.isPending && <LoadingState rows={3} />}
         {supplies.isError && (
@@ -87,7 +89,7 @@ export function StockPanel() {
 
         {supplies.isSuccess && (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:items-end">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="buscar-insumo" className="text-label-lg text-on-surface-variant">
                   Buscar insumo

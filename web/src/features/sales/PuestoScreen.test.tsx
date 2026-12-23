@@ -102,6 +102,82 @@ describe("PuestoScreen", () => {
     expect((results.getByRole("button", { name: "Agregar" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  describe("search on desktop", () => {
+    const CHAIN = { ...SUPPLIES[0], id: "cadena", name: "Cadena", stockQuantity: 0 };
+    const search = () => screen.getByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    const pressEnter = (text: string) => {
+      fireEvent.change(search(), { target: { value: text } });
+      fireEvent.keyDown(search(), { key: "Enter" });
+    };
+    const openCounter = async (desktop: boolean, supplies: unknown[] = [CHAIN, ...SUPPLIES]) => {
+      const base = accountFetch();
+      vi.stubGlobal("matchMedia", () => ({ matches: desktop }));
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/supplies")) return jsonResponse(supplies);
+        if (url.endsWith("/api/services")) return jsonResponse([{ id: "s1", name: "Lavado", salePriceCents: 5000 }]);
+        if (url.endsWith("/api/services/s1")) return jsonResponse({ id: "s1", name: "Lavado", salePriceCents: 5000, recipe: [] });
+        return base(url, init);
+      }));
+      renderScreen();
+      // Both lists answered: typing now finds products and services.
+      fireEvent.change(search(), { target: { value: "a" } });
+      await screen.findByText("Lavado");
+      await screen.findByText("Cable de freno");
+      fireEvent.change(search(), { target: { value: "" } });
+    };
+    const sale = () => within(screen.getByRole("region", { name: "Venta" }));
+
+    it("starts in the search with the products listed, and Enter adds the first one in stock", async () => {
+      await openCounter(true);
+      expect(document.activeElement).toBe(search());
+      expect(within(screen.getByRole("list", { name: "Resultados de búsqueda" })).getByText("Cable de freno")).toBeTruthy();
+      pressEnter("ca");
+      expect(sale().getByText("Cable de freno")).toBeTruthy();
+      expect(sale().queryByText("Cadena")).toBeNull();
+    });
+
+    it("Enter adds nothing without text or when the only match ran out", async () => {
+      await openCounter(true);
+      pressEnter("");
+      pressEnter("cadena");
+      expect(sale().getByText("0 productos")).toBeTruthy();
+    });
+
+    it("Enter on a service opens its form, like its button", async () => {
+      await openCounter(true);
+      pressEnter("lavado");
+      const dialog = await screen.findByRole("dialog", { name: "Servicio rápido" });
+      expect((within(dialog).getByLabelText("Descripción del servicio") as HTMLInputElement).value).toBe("Lavado");
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Agregar al carrito" }));
+      expect(sale().getByText("Lavado")).toBeTruthy();
+      expect(document.activeElement).toBe(search());
+    });
+
+    it("goes back to the search after charging", async () => {
+      await openCounter(true);
+      pressEnter("cable");
+      chargeButton().focus();
+      fireEvent.click(chargeButton());
+      await waitFor(() => expect(document.activeElement).toBe(search()));
+    });
+
+    it("a held Enter adds nothing", async () => {
+      await openCounter(true);
+      fireEvent.change(search(), { target: { value: "cable" } });
+      fireEvent.keyDown(search(), { key: "Enter", repeat: true });
+      expect(sale().getByText("0 productos")).toBeTruthy();
+    });
+
+    it("changes nothing on a phone", async () => {
+      await openCounter(false);
+      expect(document.activeElement).not.toBe(search());
+      expect(screen.queryByRole("list", { name: "Resultados de búsqueda" })).toBeNull();
+      pressEnter("cable");
+      expect(sale().getByText("0 productos")).toBeTruthy();
+    });
+  });
+
   it("totals the lines and sells them with the chosen payment method", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return jsonResponse({ id: "sale-1", totalCents: 1800 + 675 }, 201);

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "../../components/FieldError";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { parseQuantity, toInputQuantity } from "../../lib/quantity";
+import { BackHeader } from "../../components/BackHeader";
 import { photoProblem, uploadPhoto } from "../photos/uploadPhoto";
 
 interface ServiceOption {
@@ -211,15 +211,7 @@ export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string;
   return (
     <>
       {!embedded && (
-        <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-          <Link
-            to={`/bikes/${bikeId}`}
-            className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-          >
-            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-            <span className="text-headline-sm font-bold tracking-tight">Bici</span>
-          </Link>
-        </header>
+        <BackHeader to={`/bikes/${bikeId}`} label="Bici" />
       )}
 
       <form
@@ -228,7 +220,7 @@ export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string;
         className={
           embedded
             ? "flex flex-col gap-5 pb-2"
-            : "flex flex-col gap-5 px-4 pt-4 pb-36 lg:mx-auto lg:max-w-2xl lg:pb-32"
+            : "flex flex-col gap-5 px-4 pt-4 pb-36 lg:max-w-3xl lg:pb-6"
         }
       >
         {!embedded && <h1 className="text-headline-lg text-on-surface">Registrar trabajo</h1>}
@@ -463,7 +455,7 @@ export function JobForm({ bikeId, embedded = false, onSaved }: { bikeId: string;
 
         <div
           className={
-            embedded ? "pt-2" : "fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60"
+            embedded ? "pt-2" : "fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:[&>button]:w-auto lg:[&>button]:px-8"
           }
         >
           <button

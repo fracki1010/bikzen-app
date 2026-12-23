@@ -11,7 +11,7 @@ export function CustomerDesk({ role }: { role?: Role }) {
   const selected = Boolean(customerId);
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-6">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
       <div className={selected ? "hidden lg:block" : undefined}>
         <CustomerPanel />
       </div>
@@ -21,7 +21,7 @@ export function CustomerDesk({ role }: { role?: Role }) {
         ) : (
           <section
             aria-label="Ficha del cliente"
-            className="hidden min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-outline-variant bg-surface-container-lowest p-6 text-center lg:flex"
+            className="hidden min-h-[60dvh] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-outline-variant bg-surface-container-lowest p-6 text-center lg:mx-4 lg:mt-4 lg:flex"
           >
             <div className="flex size-12 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
               <span className="material-symbols-outlined" aria-hidden="true">group</span>

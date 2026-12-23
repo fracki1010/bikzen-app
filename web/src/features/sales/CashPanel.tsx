@@ -4,7 +4,7 @@ import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { formatMoney, parseMoneyToCents } from "../catalog/money";
 import { Drawer } from "../../components/Drawer";
 import { AdjustmentForm } from "./AdjustmentForm";
-import { CashStatusPill, CHECKED_METHODS, differenceText, methodLabel } from "./cashUi";
+import { CashStatusPill, CHECKED_METHODS, differenceText, MAIN, methodLabel, PAGE_TITLE, SIDE } from "./cashUi";
 
 interface CashSession {
   id: string;
@@ -208,134 +208,138 @@ export function CashPanel() {
   );
 
   return (
-    <section aria-label="Caja" className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 shadow-card">
-      <header className="flex items-center justify-between gap-3">
-        <h2 className="text-headline-sm font-semibold text-on-surface">Caja</h2>
+    <section aria-label="Caja" className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 shadow-card lg:contents">
+      <header className="flex items-center justify-between gap-3 lg:col-span-2 lg:row-start-2 lg:justify-start">
+        <h2 className={PAGE_TITLE}>Caja</h2>
         {!current.isPending && !current.isError && <CashStatusPill open={session !== null} />}
       </header>
 
-      {current.isPending && <p className="text-body-sm text-on-surface-variant">Cargando caja...</p>}
-      {current.isError && (
-        <p role="alert" className="text-body-sm text-error">
-          No se pudo cargar la caja.
-        </p>
-      )}
+      <div className={`${MAIN} gap-5 xl:grid xl:grid-cols-2 xl:gap-x-8 xl:*:col-span-2`}>
+        {current.isPending && <p className="text-body-sm text-on-surface-variant">Cargando caja...</p>}
+        {current.isError && (
+          <p role="alert" className="text-body-sm text-error">
+            No se pudo cargar la caja.
+          </p>
+        )}
 
-      {current.data && (
-        <div className="flex flex-col gap-1 rounded-xl bg-surface-container p-4">
-          <span className="text-label-md text-on-surface-variant">Debería haber en el cajón</span>
-          <span
-            className={`text-headline-lg font-bold tabular-nums ${current.data.expectedCents < 0 ? "text-error" : "text-on-surface"}`}
-          >
-            {formatMoney(current.data.expectedCents)}
-          </span>
-          {current.data.expectedCents < 0 && (
-            <span className="text-body-sm text-error">Los egresos superan el efectivo de esta sesión.</span>
-          )}
-        </div>
-      )}
+        {current.data && (
+          <div className="flex flex-col gap-1 rounded-xl bg-surface-container p-4 xl:col-span-1! xl:justify-center">
+            <span className="text-label-md text-on-surface-variant">Debería haber en el cajón</span>
+            <span
+              className={`text-headline-lg font-bold tabular-nums ${current.data.expectedCents < 0 ? "text-error" : "text-on-surface"}`}
+            >
+              {formatMoney(current.data.expectedCents)}
+            </span>
+            {current.data.expectedCents < 0 && (
+              <span className="text-body-sm text-error">Los egresos superan el efectivo de esta sesión.</span>
+            )}
+          </div>
+        )}
 
-      {current.data && (
-        <ul aria-label="Desglose de caja" className="flex flex-col divide-y divide-outline-variant/30">
-          <BreakdownLine label="Inicial" value={formatMoney(current.data.session.openingCents)} tone="in" />
-          <BreakdownLine label="Ventas en efectivo" value={signed(current.data.cashSalesCents, "+")} tone="in" />
-          <BreakdownLine label="Cobros de deuda en efectivo" value={signed(current.data.cashPaymentsCents, "+")} tone="in" />
-          <BreakdownLine label="Egresos (compras)" value={signed(current.data.expensesCents, "−")} tone="out" />
-          <BreakdownLine
-            label="Ajustes"
-            value={
-              current.data.adjustmentsCents < 0
-                ? signed(current.data.adjustmentsCents, "−")
-                : signed(current.data.adjustmentsCents, "+")
-            }
-            tone={current.data.adjustmentsCents < 0 ? "out" : "in"}
-          />
-        </ul>
-      )}
-
-      {current.data === null && (
-        <p className="text-body-md text-on-surface-variant">La caja está cerrada. Abrila para empezar a vender.</p>
-      )}
-
-      {pending.data && pending.data.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h3 className="text-label-lg text-on-surface">Egresos pendientes ({pending.data.length})</h3>
-          <ul aria-label="Egresos pendientes" className="flex flex-col gap-2">
-            {pending.data.map((expense) => (
-              <li
-                key={expense.id}
-                className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3.5 text-body-md text-on-surface"
-              >
-                <span className="flex flex-col">
-                  <span className="font-semibold tabular-nums">{formatMoney(expense.amountCents)}</span>
-                  <span className="text-body-sm text-on-surface-variant">
-                    {new Date(expense.createdAt).toLocaleDateString("es-AR")}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  disabled={!session || assign.isPending}
-                  onClick={() => assign.mutate(expense.id)}
-                  className="min-h-11 shrink-0 rounded-full bg-surface-container-high px-4 text-label-lg font-semibold text-on-surface disabled:opacity-50"
-                >
-                  Asignar
-                </button>
-              </li>
-            ))}
+        {current.data && (
+          <ul aria-label="Desglose de caja" className="flex flex-col divide-y divide-outline-variant/30 xl:col-span-1!">
+            <BreakdownLine label="Inicial" value={formatMoney(current.data.session.openingCents)} tone="in" />
+            <BreakdownLine label="Ventas en efectivo" value={signed(current.data.cashSalesCents, "+")} tone="in" />
+            <BreakdownLine label="Cobros de deuda en efectivo" value={signed(current.data.cashPaymentsCents, "+")} tone="in" />
+            <BreakdownLine label="Egresos (compras)" value={signed(current.data.expensesCents, "−")} tone="out" />
+            <BreakdownLine
+              label="Ajustes"
+              value={
+                current.data.adjustmentsCents < 0
+                  ? signed(current.data.adjustmentsCents, "−")
+                  : signed(current.data.adjustmentsCents, "+")
+              }
+              tone={current.data.adjustmentsCents < 0 ? "out" : "in"}
+            />
           </ul>
-          {!session && <p className="text-body-sm text-on-surface-variant">Abrí la caja para asignarlos.</p>}
-        </div>
-      )}
+        )}
 
-      {closed && (
-        <p role="status" className="rounded-xl bg-surface-container p-4 text-body-sm text-on-surface">
-          Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}.
-          <span className="block font-semibold">{differenceText(closed.differenceCents ?? 0)}</span>
-        </p>
-      )}
+        {current.data === null && (
+          <p className="text-body-md text-on-surface-variant">La caja está cerrada. Abrila para empezar a vender.</p>
+        )}
 
-      {session && (
-        <button
-          type="button"
-          onClick={() => setAdjustOpen(true)}
-          className="min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98]"
-        >
-          Registrar ajuste
-        </button>
-      )}
+        {pending.data && pending.data.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-label-lg text-on-surface">Egresos pendientes ({pending.data.length})</h3>
+            <ul aria-label="Egresos pendientes" className="flex flex-col gap-2">
+              {pending.data.map((expense) => (
+                <li
+                  key={expense.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3.5 text-body-md text-on-surface"
+                >
+                  <span className="flex flex-col">
+                    <span className="font-semibold tabular-nums">{formatMoney(expense.amountCents)}</span>
+                    <span className="text-body-sm text-on-surface-variant">
+                      {new Date(expense.createdAt).toLocaleDateString("es-AR")}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!session || assign.isPending}
+                    onClick={() => assign.mutate(expense.id)}
+                    className="min-h-11 shrink-0 rounded-full bg-surface-container-high px-4 text-label-lg font-semibold text-on-surface disabled:opacity-50"
+                  >
+                    Asignar
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!session && <p className="text-body-sm text-on-surface-variant">Abrí la caja para asignarlos.</p>}
+          </div>
+        )}
+
+        {closed && (
+          <p role="status" className="rounded-xl bg-surface-container p-4 text-body-sm text-on-surface">
+            Caja cerrada. Contado {formatMoney(closed.countedCents ?? 0)}, esperado {formatMoney(closed.expectedCents ?? 0)}.
+            <span className="block font-semibold">{differenceText(closed.differenceCents ?? 0)}</span>
+          </p>
+        )}
+      </div>
+
+      <div className={`${SIDE} gap-5 lg:gap-3`}>
+        {session && (
+          <button
+            type="button"
+            onClick={() => setAdjustOpen(true)}
+            className="min-h-12 w-full rounded-2xl bg-surface-container px-4 text-label-lg font-semibold text-on-surface transition-transform duration-150 active:scale-[0.98]"
+          >
+            Registrar ajuste
+          </button>
+        )}
+
+        {session && (
+          <button type="button" aria-haspopup="dialog" onClick={() => openClosing(session.id)} className={PRIMARY_BUTTON}>
+            Cerrar caja
+          </button>
+        )}
+
+        {current.data === null && (
+          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="caja-monto" className="text-label-lg text-on-surface">
+                Efectivo inicial
+              </label>
+              <input
+                id="caja-monto"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0,00"
+                className={FIELD}
+              />
+            </div>
+            <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+              Abrir caja
+            </button>
+          </form>
+        )}
+
+        {!closingVisible && alert}
+      </div>
 
       <Drawer open={adjustOpen} title="Ajuste de caja" onClose={closeAdjust}>
         <AdjustmentForm onSaved={closeAdjust} />
       </Drawer>
-
-      {session && (
-        <button type="button" aria-haspopup="dialog" onClick={() => openClosing(session.id)} className={PRIMARY_BUTTON}>
-          Cerrar caja
-        </button>
-      )}
-
-      {current.data === null && (
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="caja-monto" className="text-label-lg text-on-surface">
-              Efectivo inicial
-            </label>
-            <input
-              id="caja-monto"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
-              className={FIELD}
-            />
-          </div>
-          <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
-            Abrir caja
-          </button>
-        </form>
-      )}
-
-      {!closingVisible && alert}
 
       <Drawer open={closingVisible} title="Cerrar caja" onClose={dismissClosing}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">

@@ -122,8 +122,12 @@ export function CustomerPicker({
           No se pudieron cargar los clientes.
         </p>
       )}
+      {/* Before typing, desktop shows three suggestions: the sale panel has to fit beside the search. */}
       {matches.length > 0 && (
-        <ul aria-label={`Resultados de ${label}`} className="flex flex-col gap-1.5">
+        <ul
+          aria-label={`Resultados de ${label}`}
+          className={`flex flex-col gap-1.5 ${term.trim() === "" ? "lg:[&>li:nth-child(n+4)]:hidden" : ""}`}
+        >
           {matches.map((c) => (
             <li key={c.id}>
               <button

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 import { formatQuantity } from "../../lib/quantity";
 import { quantityLabel, stockLabel, UNITS, type SupplyUnit } from "../../lib/units";
+import { BackHeader } from "../../components/BackHeader";
 import { formatMoney } from "../catalog/money";
 import { SupplySettingsForm } from "./SupplySettings";
 import { SalePriceForm } from "../sales/SalePriceForm";
@@ -108,15 +109,7 @@ export function SupplyDetail() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to="/stock"
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Stock</span>
-        </Link>
-      </header>
+      <BackHeader to="/stock" label="Stock" />
 
       {supply.isPending && (
         <div className="px-4 pt-4">
@@ -146,7 +139,7 @@ export function SupplyDetail() {
             </p>
           </section>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 lg:flex lg:[&>button]:px-6">
             <button
               type="button"
               onClick={() => setDrawer("purchase")}

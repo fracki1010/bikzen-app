@@ -27,14 +27,14 @@ export function Drawer({
 
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape and the close button do the same
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-on-surface/40" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-on-surface/40 lg:items-center" onClick={onClose}>
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the click from closing the drawer */}
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface shadow-xl"
+        className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface lg:rounded-2xl shadow-xl"
       >
         <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
           <h2 id={titleId} className="text-headline-sm font-semibold text-on-surface">

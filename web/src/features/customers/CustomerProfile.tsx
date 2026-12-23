@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../lib/api";
 import { Drawer } from "../../components/Drawer";
+import { BackHeader } from "../../components/BackHeader";
 import { formatMoney } from "../catalog/money";
 import type { Role } from "../catalog/CatalogScreen";
 import { NewBikeDrawerForm } from "./BikeForms";
@@ -64,17 +65,9 @@ export function CustomerProfile({ role }: { role?: Role }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2 lg:hidden">
-        <Link
-          to="/customers"
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
-            arrow_back
-          </span>
-          <span className="text-headline-sm font-bold tracking-tight">Clientes</span>
-        </Link>
-      </header>
+      <div className="contents lg:hidden">
+        <BackHeader to="/customers" label="Clientes" />
+      </div>
 
       <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
         <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
@@ -82,7 +75,7 @@ export function CustomerProfile({ role }: { role?: Role }) {
           <p className="text-body-lg text-on-surface-variant">{formatPhone(customer.data.phone)}</p>
           <Link
             to={`/customers/${customerId}/edit`}
-            className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-primary text-label-lg font-semibold text-primary"
+            className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-primary lg:self-start lg:px-6 text-label-lg font-semibold text-primary"
           >
             Editar cliente
           </Link>
@@ -103,7 +96,7 @@ export function CustomerProfile({ role }: { role?: Role }) {
         <button
           type="button"
           onClick={() => setAddingBike(true)}
-          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg lg:self-start lg:px-6 font-semibold text-on-primary transition-transform active:scale-[0.99]"
         >
           Agregar bicicleta
         </button>

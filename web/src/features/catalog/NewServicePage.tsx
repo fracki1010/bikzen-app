@@ -1,13 +1,14 @@
 import type { SupplyUnit } from "../../lib/units";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { costCents, profitCents, salePriceCents } from "@bikzen/shared";
 import { FieldError } from "../../components/FieldError";
 import { LoadingState } from "../../components/LoadingState";
 import { formatMoney, parseMoneyToCents, toInputMoney } from "./money";
 import { parseQuantity, toInputQuantity } from "../../lib/quantity";
+import { BackHeader } from "../../components/BackHeader";
 
 interface SupplyOption {
   id: string;
@@ -141,17 +142,9 @@ function ServiceForm({
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to={backTo}
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">{backLabel}</span>
-        </Link>
-      </header>
+      <BackHeader to={backTo} label={backLabel} />
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36 lg:max-w-3xl lg:pb-6">
         <h1 className="text-headline-lg text-on-surface">{title}</h1>
 
         <section className="flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-card">
@@ -274,7 +267,7 @@ function ServiceForm({
               </div>
             ))}
             <FieldError id="receta-error" message={fieldErrors.recipe} />
-            <button type="button" onClick={addRow} className={SECONDARY}>
+            <button type="button" onClick={addRow} className={`${SECONDARY} lg:self-start lg:px-6`}>
               Agregar insumo
             </button>
           </div>
@@ -328,7 +321,7 @@ function ServiceForm({
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:[&>button]:w-auto lg:[&>button]:px-8">
           <button
             type="submit"
             disabled={saving}

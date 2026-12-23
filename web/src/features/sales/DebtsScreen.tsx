@@ -98,9 +98,9 @@ export function DebtsScreen() {
   });
 
   return (
-    <main className="max-w-md mx-auto px-4 pt-5 pb-6">
+    <div className="max-w-md mx-auto px-4 pt-5 pb-6 lg:mx-0 lg:max-w-3xl lg:pt-4">
       <div className="mb-5">
-        <h1 className="font-headline-md text-headline-md text-on-surface">Deudas de clientes</h1>
+        <h1 className="font-headline-md text-headline-md text-on-surface lg:text-headline-lg lg:font-semibold">Deudas de clientes</h1>
       </div>
 
       {debtors.isPending && <LoadingState />}
@@ -223,7 +223,7 @@ export function DebtsScreen() {
         )}
       </Drawer>
 
-      <p className="mt-6 text-center font-body-sm text-body-sm text-on-surface-variant">
+      <p className="mt-6 text-center lg:text-left font-body-sm text-body-sm text-on-surface-variant">
         Los pagos registrados se descuentan automáticamente del saldo pendiente.
       </p>
 
@@ -235,6 +235,6 @@ export function DebtsScreen() {
           Pago registrado correctamente
         </div>
       )}
-    </main>
+    </div>
   );
 }

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { apiFetch, apiJson, ApiRequestError } from "../../lib/api";
 import { PhotoGallery } from "../photos/PhotoGallery";
 import { PricingEditor } from "./PricingEditor";
 import { formatDate } from "../../lib/format";
 import { LoadingState } from "../../components/LoadingState";
+import { BackHeader } from "../../components/BackHeader";
 import { formatMoney } from "../catalog/money";
 import type { Role } from "../catalog/CatalogScreen";
 
@@ -49,15 +50,7 @@ export function JobDetail({ role }: { role: Role }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to={backTo}
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Bici</span>
-        </Link>
-      </header>
+      <BackHeader to={backTo} label="Bici" />
 
       {job.isPending && (
         <div className="px-4 pt-4">
@@ -71,7 +64,7 @@ export function JobDetail({ role }: { role: Role }) {
       )}
 
       {job.isSuccess && (
-        <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:mx-auto lg:max-w-3xl">
+        <div className="flex flex-col gap-5 px-4 pt-4 pb-6 lg:max-w-3xl">
           <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">
             Trabajo del {formatDate(job.data.date)}
           </h1>
@@ -164,7 +157,7 @@ function DetailEditor({ jobId, initial }: { jobId: string; initial: string }) {
         type="button"
         disabled={saving}
         onClick={save}
-        className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary disabled:opacity-50"
+        className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container text-label-lg font-semibold text-on-primary lg:self-start lg:px-6 disabled:opacity-50"
       >
         Guardar detalle
       </button>

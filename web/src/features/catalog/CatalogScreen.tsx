@@ -70,16 +70,18 @@ export function CatalogScreen({ role }: { role: Role }) {
     <>
       <BrandHeader />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
-        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Catálogo</h1>
+        <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Catálogo</h1>
 
-        {role === "admin" && (
-          <Link
-            to="/catalog/services/new"
-            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
-          >
-            Nuevo servicio
-          </Link>
-        )}
+          {role === "admin" && (
+            <Link
+              to="/catalog/services/new"
+              className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99] lg:px-6"
+            >
+              Nuevo servicio
+            </Link>
+          )}
+        </div>
 
         {services.data.length > 0 && (
           <div className="flex flex-col gap-1.5">

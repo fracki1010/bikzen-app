@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PhotoGallery } from "../photos/PhotoGallery";
 import { Link, useParams } from "react-router";
+import { BackLink } from "../../components/BackHeader";
 import { Drawer } from "../../components/Drawer";
 import { JobForm } from "./JobForm";
 import { apiFetch } from "../../lib/api";
@@ -115,19 +116,15 @@ export function BikeDetail() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-md items-center justify-between px-4 py-2 lg:max-w-none">
-          <Link
-            to="/bikes"
-            className="-ml-2 flex min-h-11 min-w-11 items-center gap-2 rounded-lg px-2 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-          >
-            <span className="material-symbols-outlined text-on-surface" aria-hidden="true">arrow_back</span>
-            <span className="text-headline-sm font-bold tracking-tight text-on-surface">Bicicletas</span>
-          </Link>
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md/95 backdrop-blur-sm lg:static lg:bg-transparent lg:backdrop-blur-none">
+        <div className="mx-auto flex max-w-md items-center justify-between px-4 py-2 lg:max-w-none lg:pt-4 lg:pb-0">
+          <div className="-ml-2 lg:ml-0">
+            <BackLink to="/bikes" label="Bicicletas" />
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3 pb-36 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:pb-8">
+      <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-3 pb-36 lg:grid lg:pt-4 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:pb-8">
         <div className="flex flex-col gap-4">
         <section className="flex flex-col pt-1 pb-1">
           <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">
@@ -155,7 +152,7 @@ export function BikeDetail() {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3">
+        <section className="grid grid-cols-2 gap-3 lg:flex lg:flex-wrap lg:*:flex-auto">
           <button
             type="button"
             onClick={() => setRegistering(true)}

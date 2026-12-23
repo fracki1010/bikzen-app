@@ -66,15 +66,17 @@ export function CustomerPanel() {
     <>
       <BrandHeader />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
-        <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Clientes</h1>
+        <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">Clientes</h1>
 
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99]"
-        >
-          Nuevo cliente
-        </button>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="flex min-h-11 items-center justify-center rounded-xl bg-primary-container px-4 text-label-lg font-semibold text-on-primary transition-transform active:scale-[0.99] lg:px-6"
+          >
+            Nuevo cliente
+          </button>
+        </div>
 
         <Drawer open={creating} title="Nuevo cliente" onClose={() => setCreating(false)}>
           {creating && (

@@ -1,9 +1,10 @@
 import { UNITS, type SupplyUnit } from "../../lib/units";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { apiJson, ApiRequestError } from "../../lib/api";
 import { FieldError } from "../../components/FieldError";
+import { BackHeader } from "../../components/BackHeader";
 import { parseMoneyToCents } from "../catalog/money";
 import { parseSettings, SettingsFields, type SettingsErrors, type SettingsText } from "./SupplySettings";
 
@@ -60,17 +61,9 @@ export function NewSupplyPage() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex items-center bg-surface/85 backdrop-blur-md px-4 py-2">
-        <Link
-          to="/stock"
-          className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 py-1 text-on-surface transition-transform duration-150 hover:bg-surface-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-          <span className="text-headline-sm font-bold tracking-tight">Stock</span>
-        </Link>
-      </header>
+      <BackHeader to="/stock" label="Stock" />
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 px-4 pt-4 pb-36 lg:max-w-3xl lg:pb-6">
         <h1 className="text-headline-lg text-on-surface">Nuevo insumo</h1>
         <p className="text-body-md text-on-surface-variant">Empieza agotado. Cargá el stock desde su ficha, con una compra o un ajuste.</p>
 
@@ -161,7 +154,7 @@ export function NewSupplyPage() {
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:bottom-0 lg:left-60">
+        <div className="fixed inset-x-0 bottom-[72px] z-40 bg-surface/90 px-4 py-3 backdrop-blur-sm lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:[&>button]:w-auto lg:[&>button]:px-8">
           <button
             type="submit"
             disabled={saving}

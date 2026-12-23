@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { ARG_TIME_ZONE, dayArg } from "../../lib/dateRanges";
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
@@ -58,19 +57,19 @@ export const date = (iso: string) => formatDate(dayArg(iso));
 export const time = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: ARG_TIME_ZONE });
 
 export const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-card";
+// Cash screens on desktop: title on top, the main list on the left, totals, filters or actions on the right.
+// The section keeps its card on phones; on desktop it dissolves and MAIN and SIDE carry the card.
+export const PAGE_GRID =
+  "flex flex-col gap-5 px-4 pt-4 pb-32 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-6 lg:gap-y-4 lg:pb-6";
+const DESKTOP_CARD = "flex flex-col empty:hidden lg:rounded-2xl lg:bg-surface-container-lowest lg:p-5 lg:shadow-card";
+export const MAIN = `${DESKTOP_CARD} lg:col-start-1 lg:row-span-2 lg:row-start-3`;
+export const SIDE = `${DESKTOP_CARD} lg:col-start-2 lg:row-start-3`;
+export const PAGE_TITLE =
+  "text-headline-sm font-semibold text-on-surface lg:col-span-2 lg:row-start-2 lg:text-headline-lg lg:font-semibold lg:tracking-tight";
 export const ERR = "text-body-sm text-error";
 export const LIST = "flex flex-col divide-y divide-outline-variant/30";
 export const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
 
 export function CancelledTag() {
   return <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-label-md font-medium text-error">Anulada</span>;
-}
-
-export function BackLink({ to, label }: { to: string; label: string }) {
-  return (
-    <Link to={to} className="flex min-h-11 w-fit items-center gap-2 rounded-xl px-2 text-on-surface hover:bg-surface-container">
-      <span className="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
-      <span className="text-headline-sm font-bold tracking-tight">{label}</span>
-    </Link>
-  );
 }

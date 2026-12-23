@@ -56,7 +56,7 @@ export function BikesPanel() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md lg:hidden">
         <div className="flex min-h-[56px] w-full items-center justify-between px-4 py-2">
           <div className="flex items-center gap-2.5">
             <span className="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">pedal_bike</span>
@@ -72,7 +72,7 @@ export function BikesPanel() {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28 lg:max-w-none lg:pb-6">
+      <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-3 pb-28 lg:max-w-none lg:pt-4 lg:pb-6">
         <div className="mb-4">
           <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">Bicicletas</h1>
         </div>

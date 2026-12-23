@@ -123,7 +123,7 @@ export function BikeSharePanel({ bikeId, bikeName }: { bikeId: string; bikeName:
           </div>
 
           {share.data.enabled ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 xl:grid-cols-2">
               <button type="button" onClick={() => copy(shareUrl(share.data.token!))} className={BUTTON_SECONDARY}>
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
                 <span>Copiar link</span>
