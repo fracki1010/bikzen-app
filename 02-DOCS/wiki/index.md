@@ -17,4 +17,5 @@ description: Entry point to the project's wiki.
 - [KAN-5 end-to-end tests](ftd/kan-5-e2e.md)
 - [Sales list](ftd/ventas-listado.md)
 - [Origin of movements and closing by payment method](ftd/caja-origen-cierre.md)
+- [Open cash history and closing drawer](ftd/caja-historial-y-panel-de-cierre.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)
