@@ -8,6 +8,8 @@ export type ApiErrorCode =
   | "CASH_CLOSED"
   | "CASH_ALREADY_OPEN"
   | "ALREADY_ASSIGNED"
+  | "ALREADY_CANCELLED"
+  | "DEBT_ALREADY_PAID"
   | "STORAGE_UNAVAILABLE";
 
 // Errors that map to the public envelope { code, message }.

@@ -194,6 +194,7 @@ export async function listBikeServices(db: Firestore, tenantId: string, bikeId: 
     .where("serviceBikeIds", "array-contains", bikeId)
     .get();
   return snap.docs
+    .filter((doc) => doc.get("status") !== "cancelled")
     .flatMap((doc) =>
       bikeServiceEntries(
         { id: doc.id, createdAt: doc.get("createdAt") as string, lines: doc.get("lines") as unknown[] },

@@ -55,8 +55,9 @@ export function cashCentsOf(sale: Record<string, unknown>): number {
   return sale.paymentMethod === MIXED ? (sale.cashCents as number) : (sale.totalCents as number);
 }
 
-// Cents of a stored sale that were left on the customer's account.
+// Cents of a stored sale that were left on the customer's account. A cancelled sale is no longer owed.
 export function accountCentsOf(sale: Record<string, unknown>): number {
+  if (sale.status === "cancelled") return 0;
   return sale.paymentMethod === MIXED ? (sale.accountCents as number) : (sale.totalCents as number);
 }
 

@@ -318,6 +318,7 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
       totalCents: doc.data().totalCents as number,
       parts: partsOf(doc.data()),
       customerId: (doc.data().customerId as string | undefined) ?? null,
+      status: doc.data().status === "cancelled" ? ("cancelled" as const) : ("confirmed" as const),
       lines: ((doc.data().lines ?? []) as DocumentData[]).map((line) => ({
         name: (line.name ?? line.description ?? "") as string,
         quantity: line.quantity as number,
@@ -329,6 +330,7 @@ export async function getCashSessionDetail(db: Firestore, tenantId: string, sess
   // Each part counts toward its own method, so a split sale appears under every method it used.
   const salesByMethod: Record<string, number> = {};
   for (const sale of sales) {
+    if (sale.status === "cancelled") continue;
     for (const part of sale.parts) salesByMethod[part.method] = (salesByMethod[part.method] ?? 0) + part.amountCents;
   }
 

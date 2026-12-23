@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { isQuantity, roundQuantity } from "@bikzen/shared";
 import {
+  cancelSale,
   chargeJob,
   JOB_CHARGE_METHODS,
   recordSale,
@@ -16,6 +17,7 @@ import { actorOf, requireAdmin } from "./guards.js";
 
 const MAX_LINES = 50;
 const MAX_DESCRIPTION_LENGTH = 200;
+const MAX_REASON = 120;
 
 function parseSale(body: Record<string, unknown>): SaleInput {
   const sale = parseSaleBase(body);
@@ -98,6 +100,13 @@ export function salesRoutes(db: Firestore): Router {
     }
     const input = { paymentMethod: method as JobChargeMethod };
     res.status(201).json(await chargeJob(db, res.locals.user.tenantId, String(req.params.id), input, actorOf(res)));
+  });
+
+  router.post("/sales/:id/cancel", requireAdmin, async (req, res) => {
+    const reason = parseText((req.body ?? {}).reason, "reason", true) as string;
+    if (reason.length > MAX_REASON) invalid(`reason must be at most ${MAX_REASON} characters`);
+    await cancelSale(db, res.locals.user.tenantId, String(req.params.id), reason, actorOf(res));
+    res.json({ id: String(req.params.id), status: "cancelled" });
   });
 
   router.post("/sales", requireAdmin, async (req, res) => {

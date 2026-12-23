@@ -9,7 +9,7 @@ export interface Actor {
 
 export interface CashTimelineRow {
   id: string;
-  kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment";
+  kind: "sale" | "job" | "debt_payment" | "expense" | "adjustment" | "cancellation";
   createdAt: string;
   description: string | null;
   method: string;
@@ -42,15 +42,34 @@ export function cashTimeline(input: {
     const names = ((data.lines ?? []) as { name?: string; description?: string }[]).flatMap(
       (line) => line.name ?? line.description ?? [],
     );
-    return partsOf(data).map((part) => ({
-      id: `${id}:${part.method}`,
-      kind: jobId ? "job" : "sale",
-      description: names.join(", ") || null,
-      method: part.method,
-      amountCents: part.amountCents,
-      source: jobId ? { type: "job", id: jobId } : { type: "sale", id },
-      ...common(data),
-    }));
+    const source = jobId ? ({ type: "job", id: jobId } as const) : ({ type: "sale", id } as const);
+    const rows = partsOf(data).map(
+      (part): CashTimelineRow => ({
+        id: `${id}:${part.method}`,
+        kind: jobId ? "job" : "sale",
+        description: names.join(", ") || null,
+        method: part.method,
+        amountCents: part.amountCents,
+        source,
+        ...common(data),
+      }),
+    );
+    if (data.status !== "cancelled") return rows;
+    // The cash part of a cancellation is a stored cash movement (below), so only the other parts are derived here.
+    const cancelled = rows
+      .filter((row) => row.method !== "cash")
+      .map(
+        (row): CashTimelineRow => ({
+          ...row,
+          id: `${row.id}:cancelled`,
+          kind: "cancellation",
+          description: data.cancelReason as string,
+          amountCents: -row.amountCents,
+          createdAt: data.cancelledAt as string,
+          user: (data.cancelledBy as Actor | undefined)?.name ?? null,
+        }),
+      );
+    return [...rows, ...cancelled];
   });
 
   const payments = input.customerPayments.map(
@@ -67,13 +86,15 @@ export function cashTimeline(input: {
 
   const movements = input.cashMovements.map(({ id, data }): CashTimelineRow => {
     const cents = data.amountCents as number;
+    const saleId = data.saleId as string | undefined;
+    const jobId = data.jobId as string | undefined;
     return {
       id,
-      kind: data.type as "expense" | "adjustment",
+      kind: saleId ? "cancellation" : (data.type as "expense" | "adjustment"),
       description: (data.reason as string | undefined) ?? null,
       method: "cash",
       amountCents: data.type === "adjustment" && data.direction === "in" ? cents : -cents,
-      source: null,
+      source: jobId ? { type: "job", id: jobId } : saleId ? { type: "sale", id: saleId } : null,
       ...common(data),
     };
   });

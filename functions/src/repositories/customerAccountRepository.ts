@@ -71,6 +71,7 @@ export async function getCustomerBalance(db: Firestore, tenantId: string, custom
   ]);
   const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
   const sales = salesSnap.docs
+    .filter((doc) => doc.data().status !== "cancelled")
     .map((doc) => ({ id: doc.id, totalCents: accountCentsOf(doc.data()), createdAt: doc.data().createdAt as string }))
     .sort(newestFirst);
   const payments = paymentsSnap.docs

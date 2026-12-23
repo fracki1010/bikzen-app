@@ -4,7 +4,7 @@ import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
 import type { Actor } from "./cashTimeline.js";
 import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository.js";
-import { type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
+import { accountCentsOf, partsOf, type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
 import { markDebtChargeInTx, owedCentsInTx } from "./customerAccountRepository.js";
 
 export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
@@ -278,4 +278,83 @@ export async function chargeJob(
   });
 
   return { id: saleRef.id, totalCents };
+}
+
+// Cancels a sale of the open cash session, in one transaction. The sale stays stored and counted, marked as cancelled;
+// its cash leaves the drawer as an "out" adjustment, so the expected cash drops exactly once.
+// A cancelled job charge leaves the job ready to be charged again. Its stock is not touched: it went down with the job.
+export async function cancelSale(
+  db: Firestore,
+  tenantId: string,
+  saleId: string,
+  reason: string,
+  cancelledBy: Actor,
+): Promise<void> {
+  const saleRef = db.doc(`tenants/${tenantId}/sales/${saleId}`);
+  const movements = db.collection(`tenants/${tenantId}/supplyMovements`);
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(saleRef);
+    if (!snap.exists) throw new ApiError(404, "NOT_FOUND", "Sale not found");
+    const sale = snap.data() ?? {};
+    if (saleStatusOf(sale) === "cancelled") throw new ApiError(409, "ALREADY_CANCELLED", "This sale is already cancelled");
+    const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
+    if (sale.cashSessionId !== cashSessionId) {
+      throw new ApiError(409, "CASH_CLOSED", "Only sales of the open cash session can be cancelled");
+    }
+
+    // The stock that comes back is what the sale's own movements took, not what the lines or the supply say today.
+    const taken = (await tx.get(movements.where("saleId", "==", saleId))).docs.map((doc) => doc.data());
+    const supplies = await Promise.all(
+      taken.map((movement) => tx.get(db.doc(`tenants/${tenantId}/supplies/${movement.supplyId as string}`))),
+    );
+
+    const accountCents = accountCentsOf(sale);
+    const customerId = sale.customerId as string | null;
+    const cancelledAt = new Date().toISOString();
+    if (accountCents > 0 && customerId) {
+      // Payments are not tied to a sale: without this check the customer would end up with money in their favor.
+      const owed = await owedCentsInTx(tx, db, tenantId, customerId);
+      if (owed < accountCents) {
+        throw new ApiError(409, "DEBT_ALREADY_PAID", "The customer already paid part of this sale");
+      }
+      markDebtChargeInTx(tx, db, tenantId, customerId, cancelledAt);
+    }
+
+    taken.forEach((movement, index) => {
+      const supply = supplies[index]!;
+      const quantity = movement.quantity as number;
+      if (!supply.exists) return;
+      tx.update(supply.ref, { stockQuantity: roundQuantity((supply.data()?.stockQuantity as number) + quantity) });
+      tx.set(movements.doc(), {
+        supplyId: supply.id,
+        type: "sale_cancelled",
+        quantity,
+        cancelledSaleId: saleId,
+        createdAt: cancelledAt,
+        tenantId,
+      });
+    });
+
+    const jobId = sale.jobId as string | undefined;
+    const cashCents = partsOf(sale).find((part) => part.method === "cash")?.amountCents ?? 0;
+    if (cashCents > 0) {
+      tx.set(db.collection(`tenants/${tenantId}/cashMovements`).doc(), {
+        type: "adjustment",
+        direction: "out",
+        amountCents: cashCents,
+        reason,
+        saleId,
+        ...(jobId ? { jobId } : {}),
+        cashSessionId,
+        status: "assigned",
+        createdAt: cancelledAt,
+        createdBy: cancelledBy,
+        tenantId,
+      });
+    }
+
+    tx.update(saleRef, { status: "cancelled" satisfies SaleStatus, cancelReason: reason, cancelledAt, cancelledBy });
+    if (jobId) tx.update(db.doc(`tenants/${tenantId}/jobs/${jobId}`), { chargedSaleId: null });
+  });
 }
