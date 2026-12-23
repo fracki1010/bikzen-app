@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiJson, ApiRequestError } from "../../lib/api";
 import { parseMoneyToCents } from "../catalog/money";
 import { FieldError } from "../../components/FieldError";
+import { UNITS, type SupplyUnit } from "../../lib/units";
 import { parseQuantity } from "../../lib/quantity";
 
 type AdjustmentReason = "count" | "breakage" | "expiry" | "other";
@@ -21,7 +22,15 @@ const SUBMIT =
   "flex h-12 min-h-11 w-full items-center justify-center rounded-xl bg-primary-container text-label-lg text-on-primary shadow-card transition-all duration-150 hover:bg-primary active:scale-[0.98] disabled:opacity-50";
 
 // Both forms live inside the supply detail drawer. On success they refresh the supply and call onSaved with a confirmation message.
-export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved: (message: string) => void }) {
+export function PurchaseForm({
+  supplyId,
+  unit = "unit",
+  onSaved,
+}: {
+  supplyId: string;
+  unit?: SupplyUnit;
+  onSaved: (message: string) => void;
+}) {
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState("");
   const [totalPaid, setTotalPaid] = useState("");
@@ -61,7 +70,7 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="compra-cantidad" className="text-label-lg text-on-surface">
-          Cantidad comprada
+          Cantidad comprada{unit !== "unit" && ` (en ${UNITS[unit].many})`}
         </label>
         <input
           id="compra-cantidad"
@@ -117,7 +126,15 @@ export function PurchaseForm({ supplyId, onSaved }: { supplyId: string; onSaved:
   );
 }
 
-export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (message: string) => void }) {
+export function AdjustForm({
+  supplyId,
+  unit = "unit",
+  onSaved,
+}: {
+  supplyId: string;
+  unit?: SupplyUnit;
+  onSaved: (message: string) => void;
+}) {
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState<AdjustmentReason | "">("");
@@ -153,7 +170,7 @@ export function AdjustForm({ supplyId, onSaved }: { supplyId: string; onSaved: (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="ajuste-cantidad" className="text-label-lg text-on-surface">
-          Cantidad del ajuste
+          Cantidad del ajuste{unit !== "unit" && ` (en ${UNITS[unit].many})`}
         </label>
         <input
           id="ajuste-cantidad"

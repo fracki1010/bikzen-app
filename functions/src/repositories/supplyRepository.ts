@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 
-export type SupplyUnit = "unit" | "cm";
+// Stock, cost and purchases are in this unit; a liter or a kilo is used in thousandths (1 ml, 1 g).
+export type SupplyUnit = "unit" | "cm" | "l" | "kg";
 
 export interface SupplyInput {
   name: string;

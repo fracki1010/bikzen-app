@@ -22,12 +22,14 @@ export interface SupplyLineInput {
   quantity: number;
 }
 
-// A service sold at the counter. It involves no stock; the bike is optional and feeds its history.
+// A service sold at the counter. The bike is optional and feeds its history.
 export interface ServiceLineInput {
   kind: "service";
   description: string;
   unitPriceCents: number;
   bikeId?: string;
+  // Spent doing the service: they leave the stock but are not charged on top of its price.
+  supplies?: SupplyLineInput[];
 }
 
 export type SaleLineInput = SupplyLineInput | ServiceLineInput;
@@ -86,6 +88,16 @@ export async function recordSale(
     }
   }
 
+  // Stock taken by each supply: what is sold plus what the services spent.
+  const usedBySupply = new Map<string, number>();
+  for (const { supplyId, quantity } of serviceLines.flatMap((line) => line.supplies ?? [])) {
+    usedBySupply.set(supplyId, roundQuantity((usedBySupply.get(supplyId) ?? 0) + quantity));
+  }
+  const takenBySupply = new Map(usedBySupply);
+  for (const { supplyId, quantity } of supplyLines) {
+    takenBySupply.set(supplyId, roundQuantity((takenBySupply.get(supplyId) ?? 0) + quantity));
+  }
+
   const usesAccount = input.payments
     ? input.payments.some((part) => part.method === "account")
     : input.paymentMethod === "account";
@@ -107,12 +119,10 @@ export async function recordSale(
     const cashSessionId = await requireOpenCashSession(tx, db, tenantId);
 
     // Read every supply and bike first: Firestore transactions require all reads before writes.
-    const reads = await Promise.all(
-      supplyLines.map(async (line) => ({
-        line,
-        snap: await tx.get(db.doc(`tenants/${tenantId}/supplies/${line.supplyId}`)),
-      })),
+    const snaps = await Promise.all(
+      [...takenBySupply.keys()].map((id) => tx.get(db.doc(`tenants/${tenantId}/supplies/${id}`))),
     );
+    const snapById = new Map(snaps.map((snap) => [snap.id, snap]));
     // A service can only be done on a bike of the customer the sale is for (R8).
     for (const line of serviceLines) {
       if (!line.bikeId) continue;
@@ -123,27 +133,28 @@ export async function recordSale(
       }
     }
 
-    const saleLines = reads.map(({ line, snap }) => {
-      if (!snap.exists) throw new ApiError(404, "NOT_FOUND", `Supply ${line.supplyId} not found`);
-      const data = snap.data() ?? {};
+    for (const snap of snaps) {
+      if (!snap.exists) throw new ApiError(404, "NOT_FOUND", `Supply ${snap.id} not found`);
+    }
+    const saleLines = supplyLines.map((line) => {
+      const data = snapById.get(line.supplyId)!.data() ?? {};
       const salePriceCents = data.salePriceCents as number | null | undefined;
       if (salePriceCents === null || salePriceCents === undefined) {
         throw new ApiError(400, "VALIDATION", `${data.name} has no sale price`);
       }
-      const stock = data.stockQuantity as number;
-      if (stock < line.quantity) {
-        throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${data.name}`);
-      }
       return {
         kind: "supply" as const,
-        ref: snap.ref,
         supplyId: line.supplyId,
         name: data.name as string,
         quantity: line.quantity,
         unitPriceCents: salePriceCents,
         lineTotalCents: Math.round(salePriceCents * line.quantity),
-        newStock: roundQuantity(stock - line.quantity),
       };
+    });
+    const stockUpdates = snaps.map((snap) => {
+      const newStock = roundQuantity((snap.data()?.stockQuantity as number) - takenBySupply.get(snap.id)!);
+      if (newStock < 0) throw new ApiError(409, "INSUFFICIENT_STOCK", `Not enough stock of ${snap.data()?.name}`);
+      return { ref: snap.ref, newStock };
     });
 
     const storedServiceLines = serviceLines.map((line) => ({
@@ -177,8 +188,18 @@ export async function recordSale(
       }
     }
 
+    stockUpdates.forEach(({ ref, newStock }) => tx.update(ref, { stockQuantity: newStock }));
+    usedBySupply.forEach((quantity, supplyId) => {
+      tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
+        supplyId,
+        type: "consumption",
+        quantity: -quantity,
+        saleId: saleRef.id,
+        createdAt,
+        tenantId,
+      });
+    });
     saleLines.forEach((line) => {
-      tx.update(line.ref, { stockQuantity: line.newStock });
       tx.set(db.collection(`tenants/${tenantId}/supplyMovements`).doc(), {
         supplyId: line.supplyId,
         type: "sale",
@@ -208,7 +229,7 @@ export async function recordSale(
       status: "confirmed" satisfies SaleStatus,
       // Top-level copy of the bikes used by service lines, so the bike history can query it.
       serviceBikeIds: [...new Set(serviceLines.flatMap((line) => (line.bikeId ? [line.bikeId] : [])))],
-      lines: [...saleLines.map(({ ref: _ref, newStock: _newStock, ...line }) => line), ...storedServiceLines],
+      lines: [...saleLines, ...storedServiceLines],
       customerId: fields.accountCents > 0 ? (input.customerId ?? null) : null,
       totalCents: total,
       cashSessionId,
@@ -305,10 +326,13 @@ export async function cancelSale(
     }
 
     // The stock that comes back is what the sale's own movements took, not what the lines or the supply say today.
-    const taken = (await tx.get(movements.where("saleId", "==", saleId))).docs.map((doc) => doc.data());
-    const supplies = await Promise.all(
-      taken.map((movement) => tx.get(db.doc(`tenants/${tenantId}/supplies/${movement.supplyId as string}`))),
-    );
+    // Added up by supply: one can be both sold and spent in the same sale. Consumption is stored negative.
+    const taken = new Map<string, number>();
+    for (const doc of (await tx.get(movements.where("saleId", "==", saleId))).docs) {
+      const { supplyId, quantity } = doc.data() as SupplyLineInput;
+      taken.set(supplyId, roundQuantity((taken.get(supplyId) ?? 0) + Math.abs(quantity)));
+    }
+    const supplies = await Promise.all([...taken.keys()].map((id) => tx.get(db.doc(`tenants/${tenantId}/supplies/${id}`))));
 
     const accountCents = accountCentsOf(sale);
     const customerId = sale.customerId as string | null;
@@ -322,9 +346,8 @@ export async function cancelSale(
       markDebtChargeInTx(tx, db, tenantId, customerId, cancelledAt);
     }
 
-    taken.forEach((movement, index) => {
-      const supply = supplies[index]!;
-      const quantity = movement.quantity as number;
+    supplies.forEach((supply) => {
+      const quantity = taken.get(supply.id)!;
       if (!supply.exists) return;
       tx.update(supply.ref, { stockQuantity: roundQuantity((supply.data()?.stockQuantity as number) + quantity) });
       tx.set(movements.doc(), {

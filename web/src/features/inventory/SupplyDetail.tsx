@@ -6,13 +6,14 @@ import { LoadingState } from "../../components/LoadingState";
 import { Drawer } from "../../components/Drawer";
 import { AdjustForm, PurchaseForm } from "./SupplyMovementForms";
 import { formatQuantity } from "../../lib/quantity";
+import { quantityLabel, UNITS, type SupplyUnit } from "../../lib/units";
 import { formatMoney } from "../catalog/money";
 import { SalePriceForm } from "../sales/SalePriceForm";
 
 interface SupplyDetailData {
   id: string;
   name: string;
-  unit: "unit" | "cm";
+  unit: SupplyUnit;
   stockQuantity: number;
   unitCostCents: number;
   salePriceCents: number | null;
@@ -67,10 +68,6 @@ async function getJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path);
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
   return (await response.json()) as T;
-}
-
-function stockLabel(quantity: number, unit: "unit" | "cm"): string {
-  return unit === "cm" ? `${formatQuantity(quantity)} cm` : `${formatQuantity(quantity)} u.`;
 }
 
 // Admin-only: the route guard in App keeps staff away from this screen.
@@ -142,7 +139,7 @@ export function SupplyDetail() {
           <section className="flex flex-col gap-1 rounded-xl bg-surface-container-lowest p-5 shadow-card">
             <h1 className="text-headline-lg font-semibold tracking-tight text-on-surface">{supply.data.name}</h1>
             <p className="text-headline-sm font-semibold text-on-surface">
-              {stockLabel(supply.data.stockQuantity, supply.data.unit)}
+              {quantityLabel(supply.data.stockQuantity, supply.data.unit)}
             </p>
           </section>
 
@@ -164,7 +161,7 @@ export function SupplyDetail() {
           </div>
 
           {supply.data && (
-            <SalePriceForm supplyId={supplyId} salePriceCents={supply.data.salePriceCents} onSaved={onSaved} />
+            <SalePriceForm supplyId={supplyId} unit={supply.data.unit} salePriceCents={supply.data.salePriceCents} onSaved={onSaved} />
           )}
 
           <section className="flex flex-col gap-3">
@@ -182,7 +179,7 @@ export function SupplyDetail() {
               <>
                 <p className="text-body-md text-on-surface-variant">
                   {usage.data.bikeCount} {usage.data.bikeCount === 1 ? "bicicleta" : "bicicletas"} ·{" "}
-                  {stockLabel(usage.data.totalQuantity, supply.data.unit)} en total
+                  {quantityLabel(usage.data.totalQuantity, supply.data.unit)} en total
                 </p>
                 <ul aria-label="Uso por trabajo" className="flex flex-col gap-2.5">
                   {usage.data.rows.map((row) => (
@@ -201,7 +198,7 @@ export function SupplyDetail() {
                         </span>
                       </span>
                       <span className="shrink-0 text-label-lg font-semibold text-on-surface">
-                        {stockLabel(row.quantity, supply.data.unit)}
+                        {quantityLabel(row.quantity, supply.data.unit)}
                       </span>
                     </li>
                   ))}
@@ -234,6 +231,7 @@ export function SupplyDetail() {
                       className={`text-label-lg font-semibold ${movement.quantity < 0 ? "text-error" : "text-primary"}`}
                     >
                       {movement.quantity > 0 ? `+${formatQuantity(movement.quantity)}` : formatQuantity(movement.quantity)}
+                      {supply.data.unit !== "unit" && ` ${UNITS[supply.data.unit].short}`}
                     </span>
                   </li>
                 ))}
@@ -246,7 +244,7 @@ export function SupplyDetail() {
             <h2 className="text-label-lg font-semibold text-on-surface-variant">Resumen</h2>
             <dl className="flex flex-col gap-2 text-body-md">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-on-surface-variant">Costo unitario</dt>
+                <dt className="text-on-surface-variant">{supply.data.unit === "unit" ? "Costo unitario" : `Costo por ${UNITS[supply.data.unit].one}`}</dt>
                 <dd className="font-semibold text-on-surface">{formatMoney(supply.data.unitCostCents)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
@@ -262,8 +260,8 @@ export function SupplyDetail() {
       )}
 
       <Drawer open={drawer !== null} title={drawer ? DRAWER_TITLES[drawer] : ""} onClose={closeDrawer}>
-        {drawer === "purchase" && <PurchaseForm supplyId={supplyId} onSaved={onSaved} />}
-        {drawer === "adjust" && <AdjustForm supplyId={supplyId} onSaved={onSaved} />}
+        {drawer === "purchase" && <PurchaseForm supplyId={supplyId} unit={supply.data?.unit} onSaved={onSaved} />}
+        {drawer === "adjust" && <AdjustForm supplyId={supplyId} unit={supply.data?.unit} onSaved={onSaved} />}
       </Drawer>
     </>
   );

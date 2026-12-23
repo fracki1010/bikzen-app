@@ -22,10 +22,10 @@ import {
 import { invalid, isInt, parseText } from "./validation.js";
 import { actorOf, requireAdmin } from "./guards.js";
 
-const UNITS: readonly SupplyUnit[] = ["unit", "cm"];
+const UNITS: readonly SupplyUnit[] = ["unit", "cm", "l", "kg"];
 
 function parseUnit(value: unknown): SupplyUnit {
-  if (typeof value !== "string" || !UNITS.includes(value as SupplyUnit)) invalid("unit must be 'unit' or 'cm'");
+  if (typeof value !== "string" || !UNITS.includes(value as SupplyUnit)) invalid(`unit must be one of: ${UNITS.join(", ")}`);
   return value as SupplyUnit;
 }
 

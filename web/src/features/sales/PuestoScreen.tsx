@@ -9,26 +9,25 @@ import { parseMoneyToCents } from "../catalog/money";
 import { CustomerDebts } from "./CustomerDebts";
 import { formatMoney } from "../catalog/money";
 import { parseQuantity, formatQuantity, toInputQuantity } from "../../lib/quantity";
+import { parseSmallQuantity, quantityLabel, smallQuantityLabel, UNITS } from "../../lib/units";
 import { LoadingState } from "../../components/LoadingState";
 import { CustomerPicker, type PickerCustomer } from "./CustomerPicker";
 import { JobChargePanel } from "./JobChargePanel";
 import { SplitPaymentEditor } from "./SplitPaymentEditor";
+import { UsedSuppliesEditor, type UsableSupply, type UsedSupplyRow } from "./UsedSuppliesEditor";
 import { splitState, type PaymentRow } from "./splitPayments";
 
-interface SupplyForSale {
-  id: string;
-  name: string;
-  unit: "unit" | "cm";
-  stockQuantity: number;
+interface SupplyForSale extends UsableSupply {
   salePriceCents: number | null;
 }
 
-// A quick service sold at the counter. It has no stock; it only adds its price to the sale.
+// A quick service sold at the counter. It adds its price to the sale; the supplies it used only leave the stock.
 interface ServiceDraft {
   key: string;
   description: string;
   unitPriceCents: number;
   bikeId?: string;
+  supplies: { supplyId: string; quantity: number }[];
 }
 
 const SERVICE_FIELD =
@@ -91,6 +90,7 @@ export function PuestoScreen() {
   const [serviceDescription, setServiceDescription] = useState("");
   const [servicePrice, setServicePrice] = useState("");
   const [serviceBikeId, setServiceBikeId] = useState("");
+  const [serviceSupplies, setServiceSupplies] = useState<UsedSupplyRow[]>([]);
   const [showDebts, setShowDebts] = useState(false);
   // Debt of the chosen customer added to this charge (cents). Charged together with the cart, in the same sale.
   const [debtCents, setDebtCents] = useState(0);
@@ -105,11 +105,10 @@ export function PuestoScreen() {
 
   const supplies = useQuery({
     queryKey: ["supplies"],
-    queryFn: async () => {
-      const list = await apiJson<SupplyForSale[]>("/api/supplies");
-      return list.filter((s) => s.salePriceCents !== null);
-    },
+    queryFn: () => apiJson<SupplyForSale[]>("/api/supplies"),
   });
+  // Only supplies with a sale price are sold; any of them can be used in a service.
+  const forSale = useMemo(() => (supplies.data ?? []).filter((s) => s.salePriceCents !== null), [supplies.data]);
 
   // Nothing is charged without an open cash session: the API refuses it, and the counter says so first.
   const cash = useQuery({
@@ -123,8 +122,8 @@ export function PuestoScreen() {
   const results = useMemo(() => {
     const text = term.trim().toLowerCase();
     if (text === "") return [];
-    return (supplies.data ?? []).filter((s) => s.name.toLowerCase().includes(text)).slice(0, SEARCH_LIMIT);
-  }, [supplies.data, term]);
+    return forSale.filter((s) => s.name.toLowerCase().includes(text)).slice(0, SEARCH_LIMIT);
+  }, [forSale, term]);
 
   // Every product in the cart is shown, even with an unusable quantity; only valid lines are charged.
   const cartLines = useMemo(() => {
@@ -157,6 +156,10 @@ export function PuestoScreen() {
 
   async function chargeError(response: Response, fallback: string): Promise<ApiRequestError> {
     const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+    if (body?.code === "INSUFFICIENT_STOCK" && services.some((service) => service.supplies.length > 0)) {
+      void queryClient.invalidateQueries({ queryKey: ["supplies"] });
+      return new ApiRequestError(response.status, body.code, "El stock no alcanza para esta venta. Revisá las cantidades y los insumos usados.");
+    }
     if (body?.code !== "DEBT_ALREADY_PAID") return new ApiRequestError(response.status, "UNKNOWN", body?.message ?? fallback);
     // The debt in the cart is out of date: only the debt is taken out, and the debts are read again.
     setDebtCents(0);
@@ -181,6 +184,7 @@ export function PuestoScreen() {
           description: service.description,
           unitPriceCents: service.unitPriceCents,
           bikeId: service.bikeId,
+          ...(service.supplies.length > 0 ? { supplies: service.supplies } : {}),
         })),
       ];
       const payBody = split?.parts ? { payments: split.parts } : { paymentMethod: payment };
@@ -219,9 +223,32 @@ export function PuestoScreen() {
     },
   });
 
+  // Stock left to sell, after what the services already in the sale use.
+  function availableToSell(supplyId: string): number {
+    const used = services.flatMap((service) => service.supplies).filter((item) => item.supplyId === supplyId);
+    return roundQuantity((byId.get(supplyId)?.stockQuantity ?? 0) - used.reduce((sum, item) => sum + item.quantity, 0));
+  }
+
+  // Stock left for the service being filled in: the products in the sale count too.
+  function availableForService(supplyId: string): number {
+    return roundQuantity(availableToSell(supplyId) - (lines.find((line) => line.supply.id === supplyId)?.quantity ?? 0));
+  }
+
+  // Null while a supply has no usable quantity or not enough stock: the service cannot be added yet.
+  function usedSupplies(): ServiceDraft["supplies"] | null {
+    const used = serviceSupplies.map(({ supplyId, text }) => {
+      const supply = byId.get(supplyId);
+      return { supplyId, quantity: (supply && parseSmallQuantity(text, supply.unit)) ?? 0 };
+    });
+    return used.every((item) => item.quantity > 0 && item.quantity <= availableForService(item.supplyId)) ? used : null;
+  }
+
+  const serviceReady = serviceDescription.trim() !== "" && Boolean(parseMoneyToCents(servicePrice)) && usedSupplies() !== null;
+
   function addService() {
     const unitPriceCents = parseMoneyToCents(servicePrice);
-    if (serviceDescription.trim() === "" || !unitPriceCents) return;
+    const used = usedSupplies();
+    if (serviceDescription.trim() === "" || !unitPriceCents || !used) return;
     setDone(null);
     setServices((current) => [
       ...current,
@@ -230,11 +257,13 @@ export function PuestoScreen() {
         description: serviceDescription.trim(),
         unitPriceCents,
         bikeId: serviceBikeId || undefined,
+        supplies: used,
       },
     ]);
     setServiceDescription("");
     setServicePrice("");
     setServiceBikeId("");
+    setServiceSupplies([]);
     setServiceOpen(false);
   }
 
@@ -331,7 +360,7 @@ export function PuestoScreen() {
             No se pudieron cargar los insumos.
           </p>
         )}
-        {supplies.data && supplies.data.length === 0 && (
+        {supplies.data && forSale.length === 0 && (
           <p className="text-body-md text-on-surface-variant">
             Ningún insumo tiene precio de venta. Cargalo desde la ficha del insumo en Stock.
           </p>
@@ -376,7 +405,8 @@ export function PuestoScreen() {
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate text-body-lg font-semibold text-on-surface">{supply.name}</span>
                       <span className="text-body-sm text-on-surface-variant">
-                        {formatMoney(supply.salePriceCents ?? 0)} · Stock: {formatQuantity(supply.stockQuantity)}
+                        {formatMoney(supply.salePriceCents ?? 0)} · Stock:{" "}
+                        {supply.unit === "unit" ? formatQuantity(supply.stockQuantity) : quantityLabel(supply.stockQuantity, supply.unit)}
                       </span>
                     </div>
                     <button
@@ -413,7 +443,8 @@ export function PuestoScreen() {
             <ul className="flex flex-col gap-3">
               {cartLines.map(({ supply, text, quantity }) => {
                 const invalid = quantity === null || quantity <= 0;
-                const overStock = quantity !== null && quantity > supply.stockQuantity;
+                const available = availableToSell(supply.id);
+                const overStock = quantity !== null && quantity > available;
                 const subtotal = invalid ? null : Math.round((supply.salePriceCents ?? 0) * quantity);
                 return (
                   <li key={supply.id} className="flex flex-col gap-3 rounded-xl bg-surface-container p-4">
@@ -421,7 +452,7 @@ export function PuestoScreen() {
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate text-body-lg font-semibold text-on-surface">{supply.name}</span>
                         <span className="text-body-sm text-on-surface-variant">
-                          {formatMoney(supply.salePriceCents ?? 0)} c/u
+                          {formatMoney(supply.salePriceCents ?? 0)} {supply.unit === "unit" ? "c/u" : `por ${UNITS[supply.unit].one}`}
                         </span>
                       </div>
                       <span className="shrink-0 text-headline-sm font-bold text-on-surface">
@@ -475,7 +506,7 @@ export function PuestoScreen() {
                     {invalid && <p className="text-body-sm text-error">Ingresá una cantidad mayor a cero.</p>}
                     {overStock && (
                       <p className="text-body-sm text-error">
-                        Stock insuficiente: pediste {formatQuantity(quantity)} y hay {formatQuantity(supply.stockQuantity)}.
+                        Stock insuficiente: pediste {formatQuantity(quantity)} y hay {formatQuantity(available)}.
                       </p>
                     )}
                   </li>
@@ -486,13 +517,14 @@ export function PuestoScreen() {
           {services.length > 0 && (
             <ul aria-label="Servicios en la venta" className="flex flex-col gap-3">
               {services.map((service) => (
-                <li key={service.key} className="flex items-start justify-between gap-3 rounded-xl bg-surface-container p-4">
+                <li key={service.key} className="flex flex-col gap-1 rounded-xl bg-surface-container p-4">
+                  <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-body-lg font-semibold text-on-surface">{service.description}</span>
                     <span className="text-body-sm text-on-surface-variant">Servicio</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold tabular-nums">{formatMoney(service.unitPriceCents)}</span>
+                    <span className="font-semibold whitespace-nowrap tabular-nums">{formatMoney(service.unitPriceCents)}</span>
                     <button
                       type="button"
                       aria-label={`Quitar servicio ${service.description}`}
@@ -502,6 +534,17 @@ export function PuestoScreen() {
                       Quitar
                     </button>
                   </div>
+                  </div>
+                  {service.supplies.map(({ supplyId, quantity }) => {
+                    const supply = byId.get(supplyId);
+                    return (
+                      supply && (
+                        <span key={supplyId} className="text-body-sm text-on-surface-variant">
+                          Usa {smallQuantityLabel(quantity, supply.unit)} de {supply.name}
+                        </span>
+                      )
+                    );
+                  })}
                 </li>
               ))}
             </ul>
@@ -572,9 +615,15 @@ export function PuestoScreen() {
                 </select>
               </label>
             )}
+            <UsedSuppliesEditor
+              supplies={supplies.data ?? []}
+              rows={serviceSupplies}
+              available={availableForService}
+              onChange={setServiceSupplies}
+            />
             <button
               type="submit"
-              disabled={serviceDescription.trim() === "" || !parseMoneyToCents(servicePrice)}
+              disabled={!serviceReady}
               className="min-h-11 rounded-xl bg-primary px-4 text-label-lg font-semibold text-on-primary disabled:opacity-50"
             >
               Agregar al carrito

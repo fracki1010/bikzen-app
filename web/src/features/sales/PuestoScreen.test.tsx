@@ -319,6 +319,102 @@ describe("PuestoScreen quick service", () => {
   });
 });
 
+describe("PuestoScreen supplies used in a quick service", () => {
+  const OIL = { id: "aceite", name: "Aceite", unit: "l", stockQuantity: 0.02, unitCostCents: 1000000, salePriceCents: null };
+
+  async function openService(postResponse = () => jsonResponse({ id: "sale-1", totalCents: 150000 }, 201)) {
+    const base = accountFetch(postResponse);
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      url.includes("/api/supplies") ? jsonResponse([...SUPPLIES, OIL]) : base(url, init),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    return () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
+  }
+
+  function fillService(description: string) {
+    fireEvent.click(screen.getByRole("button", { name: "Servicio rápido" }));
+    fireEvent.change(screen.getByLabelText("Descripción del servicio"), { target: { value: description } });
+    fireEvent.change(screen.getByLabelText("Precio del servicio"), { target: { value: "1500" } });
+  }
+
+  function use(name: string) {
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar insumo usado" }), { target: { value: name } });
+    fireEvent.click(within(screen.getByRole("list", { name: "Insumos encontrados" })).getByRole("button", { name: new RegExp(name) }));
+  }
+
+  const addButton = () => screen.getByRole("button", { name: "Agregar al carrito" }) as HTMLButtonElement;
+
+  it("takes milliliters, shows what is left and its cost, and charges only the service price", async () => {
+    const posts = await openService();
+    fillService("Engrase");
+    use("Aceite");
+    expect(screen.getByText(/^Falta la cantidad\./)).toBeTruthy();
+    expect(addButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "5 ml de Aceite" }));
+    expect(screen.getByText("Quedan 0,015 l · Costo $ 50,00")).toBeTruthy();
+    use("Pastilla");
+    fireEvent.click(screen.getByRole("button", { name: "½ u. de Pastilla" }));
+    expect(screen.getByText("Costo de insumos: $ 50,75")).toBeTruthy();
+    fireEvent.click(addButton());
+
+    const services = within(screen.getByRole("list", { name: "Servicios en la venta" }));
+    expect(services.getByText("Usa 5 ml de Aceite")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar $ 1.500,00" }));
+    await screen.findByRole("status");
+    expect(posts()[0].lines).toEqual([
+      {
+        kind: "service",
+        description: "Engrase",
+        unitPriceCents: 150000,
+        supplies: [
+          { supplyId: "aceite", quantity: 0.005 },
+          { supplyId: "pastilla", quantity: 0.5 },
+        ],
+      },
+    ]);
+  });
+
+  it("counts what the sale already takes and does not add more than what is left", async () => {
+    await openService();
+    addSupply("Cable");
+    fireEvent.change(screen.getByLabelText("Cantidad de Cable de freno"), { target: { value: "4" } });
+    fillService("Cambio de cable");
+    use("Cable");
+    const field = screen.getByLabelText("Cantidad usada de Cable de freno en u.");
+    fireEvent.change(field, { target: { value: "1,5" } });
+    expect(screen.getByText("Stock insuficiente: quedan 1 u.")).toBeTruthy();
+    expect(addButton().disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "1" } });
+    expect(addButton().disabled).toBe(false);
+    fireEvent.click(addButton());
+    // What the service uses is no longer available to sell.
+    fireEvent.change(screen.getByLabelText("Cantidad de Cable de freno"), { target: { value: "5" } });
+    expect(screen.getByText("Stock insuficiente: pediste 5 y hay 4.")).toBeTruthy();
+  });
+
+  it("refuses fractions of a milliliter", async () => {
+    await openService();
+    fillService("Engrase");
+    use("Aceite");
+    fireEvent.change(screen.getByLabelText("Cantidad usada de Aceite en ml"), { target: { value: "2,5" } });
+    expect(screen.getByText("Ingresá una cantidad mayor a cero, en ml enteros.")).toBeTruthy();
+    expect(addButton().disabled).toBe(true);
+  });
+
+  it("says in Spanish that the stock is not enough when the server refuses, and keeps the sale", async () => {
+    await openService(() => jsonResponse({ code: "INSUFFICIENT_STOCK", message: "Not enough stock of Aceite" }, 409));
+    fillService("Engrase");
+    use("Aceite");
+    fireEvent.click(screen.getByRole("button", { name: "5 ml de Aceite" }));
+    fireEvent.click(addButton());
+    fireEvent.click(chargeButton());
+    expect((await screen.findByRole("alert")).textContent).toContain("El stock no alcanza");
+    expect(screen.getByRole("list", { name: "Servicios en la venta" })).toBeTruthy();
+  });
+});
+
 describe("PuestoScreen customer debts", () => {
   it("opens the customer's open debts from the balance and shows what is still owed", async () => {
     vi.stubGlobal("fetch", accountFetch());

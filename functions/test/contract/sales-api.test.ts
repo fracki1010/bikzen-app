@@ -206,3 +206,69 @@ describe("account and mercadopago sales", () => {
     expect(res.body.code).toBe("CASH_CLOSED");
   });
 });
+
+describe("supplies spent in a quick service", () => {
+  const service = (supplies: unknown, extra: object = {}) => ({ kind: "service", description: "Engrase", unitPriceCents: 5000, supplies, ...extra });
+  const sell = (lines: unknown[]) => call("POST", "/api/sales", "admin-t", { paymentMethod: "cash", lines });
+  const movementsOf = async (supplyId: string) =>
+    (await db.collection(`tenants/${T}/supplyMovements`).where("supplyId", "==", supplyId).get()).docs
+      .map((doc) => doc.data())
+      .filter((movement) => movement.reason !== "other")
+      .map((movement) => [movement.type, movement.quantity])
+      .sort();
+  let oil: string;
+
+  beforeEach(async () => {
+    const created = await call("POST", "/api/supplies", "admin-t", { name: "Aceite", unit: "l", unitCostCents: 1000000, stockQuantity: 0.02 });
+    expect(created.status).toBe(201);
+    oil = created.body.id;
+  });
+
+  it("takes the stock without charging it, even for a supply with no sale price", async () => {
+    const res = await sell([service([{ supplyId: oil, quantity: 0.005 }])]);
+    expect(res.status).toBe(201);
+    expect(res.body.totalCents).toBe(5000);
+    expect(await stockOf(oil)).toBe(0.015);
+    expect(await movementsOf(oil)).toEqual([["consumption", -0.005]]);
+    const sale = (await db.doc(`tenants/${T}/sales/${res.body.id}`).get()).data();
+    expect(sale?.lines).toHaveLength(1);
+    // The cost of what was spent is not copied to the sale, which the bike history shows to staff.
+    expect(JSON.stringify(sale)).not.toContain("1000000");
+  });
+
+  it("adds up the same supply sold and spent, and gives it all back once when cancelled", async () => {
+    const res = await sell([{ supplyId: cable, quantity: 1 }, service([{ supplyId: cable, quantity: 1.5 }]), service([{ supplyId: cable, quantity: 0.5 }, { supplyId: oil, quantity: 0.02 }])]);
+    expect(res.status).toBe(201);
+    expect(res.body.totalCents).toBe(900 + 5000 + 5000);
+    expect(await stockOf(cable)).toBe(2);
+    expect(await stockOf(oil)).toBe(0);
+
+    expect((await call("POST", `/api/sales/${res.body.id}/cancel`, "admin-t", { reason: "Error" })).status).toBe(200);
+    expect(await stockOf(cable)).toBe(5);
+    expect(await stockOf(oil)).toBe(0.02);
+    expect(await movementsOf(cable)).toEqual([["consumption", -2], ["sale", 1], ["sale_cancelled", 3]]);
+  });
+
+  it("records nothing when what is sold plus what is spent is more than the stock", async () => {
+    const res = await sell([{ supplyId: cable, quantity: 4 }, service([{ supplyId: cable, quantity: 1.001 }])]);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("INSUFFICIENT_STOCK");
+    expect(await stockOf(cable)).toBe(5);
+    expect((await db.collection(`tenants/${T}/sales`).get()).size).toBe(0);
+  });
+
+  it("rejects wrong lists and quantities", async () => {
+    const bad = [
+      "x",
+      [{ supplyId: oil }],
+      [{ supplyId: oil, quantity: 0 }],
+      [{ supplyId: oil, quantity: -1 }],
+      [{ supplyId: oil, quantity: 0.0005 }],
+      [{ quantity: 1 }],
+      [{ supplyId: oil, quantity: 0.001 }, { supplyId: oil, quantity: 0.001 }],
+    ];
+    for (const supplies of bad) expect((await sell([service(supplies)])).status, JSON.stringify(supplies)).toBe(400);
+    expect((await sell([service([{ supplyId: "missing", quantity: 1 }])])).status).toBe(404);
+    expect(await stockOf(oil)).toBe(0.02);
+  });
+});

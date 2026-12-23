@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiRequestError } from "../../lib/api";
 import { parseMoneyToCents } from "../catalog/money";
+import { UNITS, type SupplyUnit } from "../../lib/units";
 import { FieldError } from "../../components/FieldError";
 
 const FIELD =
@@ -13,10 +14,12 @@ const BUTTON =
 // Sets or clears the sale price of a supply. Clearing it takes the supply off the counter.
 export function SalePriceForm({
   supplyId,
+  unit,
   salePriceCents,
   onSaved,
 }: {
   supplyId: string;
+  unit: SupplyUnit;
   salePriceCents: number | null;
   onSaved: (message: string) => void;
 }) {
@@ -61,11 +64,11 @@ export function SalePriceForm({
     <form onSubmit={onSubmit} noValidate aria-label="Precio de venta" className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-5 shadow-card">
       <h2 className="text-headline-sm font-semibold text-on-surface">Precio de venta</h2>
       <p className="text-body-sm text-on-surface-variant">
-        {salePriceCents === null ? "No se vende en el puesto." : "Se vende en el puesto a este precio por unidad."}
+        {salePriceCents === null ? "No se vende en el puesto." : `Se vende en el puesto a este precio por ${UNITS[unit].one}.`}
       </p>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="insumo-precio-venta" className="text-label-lg text-on-surface">
-          Precio de venta por unidad
+          Precio de venta por {UNITS[unit].one}
         </label>
         <input
           id="insumo-precio-venta"

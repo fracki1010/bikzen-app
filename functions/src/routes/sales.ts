@@ -11,6 +11,7 @@ import {
   type JobChargeMethod,
   type PaymentMethod,
   type SaleInput,
+  type SupplyLineInput,
 } from "../repositories/salesRepository.js";
 import type { PaymentPart } from "../repositories/paymentParts.js";
 import { dayEnd, dayStart, invalid, isCalendarDate, isInt, parseText } from "./validation.js";
@@ -60,6 +61,7 @@ function parseSaleBase(body: Record<string, unknown>): SaleInput {
         description,
         unitPriceCents: line.unitPriceCents as number,
         bikeId: bikeId || undefined,
+        supplies: parseUsedSupplies(line.supplies, `lines[${index}].supplies`),
       };
     }
     const supplyId = parseText(line.supplyId, `lines[${index}].supplyId`, true) as string;
@@ -85,6 +87,23 @@ function parseSaleBase(body: Record<string, unknown>): SaleInput {
   // Optional for other methods: the customer is still needed to check that a service bike is theirs.
   const customerId = parseText(body.customerId, "customerId", false);
   return { lines, paymentMethod, ...(customerId ? { customerId } : {}) };
+}
+
+// Supplies spent in a quick service, in the unit of each supply. Optional: absent means none.
+function parseUsedSupplies(raw: unknown, field: string): SupplyLineInput[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) invalid(`${field} must be a list`);
+  if (raw.length > MAX_LINES) invalid(`${field} has at most ${MAX_LINES} supplies`);
+  const supplies = raw.map((item, index) => {
+    const used = (item ?? {}) as Record<string, unknown>;
+    const supplyId = parseText(used.supplyId, `${field}[${index}].supplyId`, true) as string;
+    if (!isQuantity(used.quantity) || used.quantity <= 0) {
+      invalid(`${field}[${index}].quantity must be a positive number with at most three decimals`);
+    }
+    return { supplyId, quantity: roundQuantity(used.quantity) };
+  });
+  if (new Set(supplies.map((used) => used.supplyId)).size !== supplies.length) invalid(`${field} cannot repeat a supply`);
+  return supplies;
 }
 
 function parseParts(raw: unknown): PaymentPart[] {

@@ -1,3 +1,4 @@
+import { UNITS, type SupplyUnit } from "../../lib/units";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
@@ -15,7 +16,7 @@ export function NewSupplyPage() {
   const queryClient = useQueryClient();
 
   const [name, setName] = useState("");
-  const [unit, setUnit] = useState<"unit" | "cm">("unit");
+  const [unit, setUnit] = useState<SupplyUnit>("unit");
   const [unitCost, setUnitCost] = useState("");
   const [stock, setStock] = useState("0");
   const [salePrice, setSalePrice] = useState("");
@@ -95,17 +96,20 @@ export function NewSupplyPage() {
             <select
               id="insumo-unidad"
               value={unit}
-              onChange={(e) => setUnit(e.target.value as "unit" | "cm")}
+              onChange={(e) => setUnit(e.target.value as SupplyUnit)}
               className={FIELD}
             >
-              <option value="unit">Unidad</option>
-              <option value="cm">Centímetro</option>
+              {Object.entries(UNITS).map(([value, { option }]) => (
+                <option key={value} value={value}>
+                  {option}
+                </option>
+              ))}
             </select>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="insumo-costo" className="text-label-lg text-on-surface">
-              Costo unitario
+              {unit === "unit" ? "Costo unitario" : `Costo por ${UNITS[unit].one}`}
             </label>
             <div className="relative flex items-center">
               <span className="pointer-events-none absolute left-3.5 text-body-lg text-on-surface-variant">$</span>
@@ -126,7 +130,7 @@ export function NewSupplyPage() {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="insumo-stock" className="text-label-lg text-on-surface">
-              Stock inicial
+              Stock inicial{unit !== "unit" && ` (en ${UNITS[unit].many})`}
             </label>
             <input
               id="insumo-stock"
@@ -143,7 +147,7 @@ export function NewSupplyPage() {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="insumo-precio-venta-alta" className="text-label-lg text-on-surface">
-              Precio de venta (opcional)
+              Precio de venta{unit !== "unit" && ` por ${UNITS[unit].one}`} (opcional)
             </label>
             <div className="relative flex items-center">
               <span className="pointer-events-none absolute left-3.5 text-body-lg text-on-surface-variant">$</span>

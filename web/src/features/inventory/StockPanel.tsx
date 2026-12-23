@@ -5,12 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../lib/api";
 import { BrandHeader } from "../../components/BrandHeader";
 import { LoadingState } from "../../components/LoadingState";
-import { formatQuantity } from "../../lib/quantity";
+import { quantityLabel, type SupplyUnit } from "../../lib/units";
 
 interface SupplyStock {
   id: string;
   name: string;
-  unit: "unit" | "cm";
+  unit: SupplyUnit;
   unitCostCents: number;
   stockQuantity: number;
 }
@@ -123,7 +123,7 @@ export function StockPanel() {
                   >
                     <span className="text-body-lg font-medium text-on-surface">{supply.name}</span>
                     <span className="shrink-0 text-label-lg font-semibold text-on-surface-variant">
-                      {formatQuantity(supply.stockQuantity)} {supply.unit === "cm" ? "cm" : "u."}
+                      {quantityLabel(supply.stockQuantity, supply.unit)}
                     </span>
                   </Link>
                 </li>

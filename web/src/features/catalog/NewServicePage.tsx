@@ -1,3 +1,4 @@
+import type { SupplyUnit } from "../../lib/units";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
@@ -11,7 +12,7 @@ import { parseQuantity, toInputQuantity } from "../../lib/quantity";
 interface SupplyOption {
   id: string;
   name: string;
-  unit: "unit" | "cm";
+  unit: SupplyUnit;
   unitCostCents: number;
 }
 

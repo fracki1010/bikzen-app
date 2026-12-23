@@ -79,7 +79,7 @@ describe("supply endpoints", () => {
   it("rejects an unknown unit and a negative cost with VALIDATION (AC9)", async () => {
     const badUnit = await call("POST", "/api/supplies", "admin-t1", {
       name: "Tape",
-      unit: "kg",
+      unit: "gallon",
       unitCostCents: 100,
       stockQuantity: 1,
     });
