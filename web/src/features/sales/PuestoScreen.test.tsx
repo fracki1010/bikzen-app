@@ -353,7 +353,7 @@ describe("PuestoScreen debt charge", () => {
 
     expect(screen.getByText("Deuda anterior: $ 10,00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cobrar $ 10,00" })).toBeTruthy();
-    expect(chargeButton().disabled).toBe(true);
+    expect(chargeButton().disabled).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Servicio rápido" }));
     fireEvent.change(screen.getByLabelText("Descripción del servicio"), { target: { value: "Cambio de cubierta" } });
@@ -370,5 +370,63 @@ describe("PuestoScreen debt charge", () => {
       expect(body.customerId).toBe(CUSTOMERS[0]!.id);
       expect(body.lines).toEqual([{ kind: "service", description: "Cambio de cubierta", unitPriceCents: 150000 }]);
     });
+  });
+
+  async function addDebt(fetchMock: ReturnType<typeof accountFetch>) {
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
+    fireEvent.change(screen.getByPlaceholderText("Nombre o teléfono"), { target: { value: "Ana" } });
+    fireEvent.click(within(screen.getByRole("list", { name: "Resultados de Cliente" })).getByRole("button", { name: /Ana/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Saldo:/ }));
+    await screen.findByRole("list", { name: "Deudas del cliente" });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar al carrito" }));
+    return () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+  }
+
+  it("charges a debt alone as a customer payment, not as a sale", async () => {
+    const posts = await addDebt(accountFetch(() => jsonResponse({ id: "p1", ids: ["p1"] }, 201)));
+    choosePayment("Transferencia");
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar $ 10,00" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Deuda cobrada por $ 10,00.");
+    expect(posts()).toEqual([["/api/customers/c-ana/payments", { payments: [{ method: "transfer", amountCents: 1000 }] }]]);
+    expect(screen.queryByText(/Deuda anterior/)).toBeNull();
+    expect(chargeButton().disabled).toBe(true);
+  });
+
+  it("charges a debt alone split in two methods", async () => {
+    const posts = await addDebt(accountFetch(() => jsonResponse({ id: "p1", ids: ["p1", "p2"] }, 201)));
+    fireEvent.click(screen.getByRole("button", { name: "Dividir pago" }));
+    const charge = () => screen.getByRole("button", { name: "Cobrar $ 10,00" }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText("Monto de la parte 1"), { target: { value: "4" } });
+    expect(charge().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Monto de la parte 2"), { target: { value: "6" } });
+    fireEvent.click(charge());
+    await screen.findByText("Deuda cobrada por $ 10,00.");
+    expect(posts()).toEqual([
+      ["/api/customers/c-ana/payments", { payments: [{ method: "cash", amountCents: 400 }, { method: "transfer", amountCents: 600 }] }],
+    ]);
+  });
+
+  it("does not charge a debt on account", async () => {
+    const posts = await addDebt(accountFetch());
+    choosePayment("A cuenta");
+    expect(chargeButton().disabled).toBe(true);
+    expect(screen.getByText("Una deuda no se puede cobrar a cuenta. Elegí otra forma de pago.")).toBeTruthy();
+    expect(posts()).toEqual([]);
+  });
+
+  it("does not charge the debt alone while the cart has a product with an invalid quantity", async () => {
+    await addDebt(accountFetch());
+    addSupply("cable");
+    fireEvent.change(screen.getByRole("textbox", { name: "Cantidad de Cable de freno" }), { target: { value: "" } });
+    expect(chargeButton().disabled).toBe(true);
+  });
+
+  it("keeps the debt in the charge when the payment fails", async () => {
+    await addDebt(accountFetch(() => jsonResponse({ code: "INTERNAL" }, 500)));
+    fireEvent.click(chargeButton());
+    expect((await screen.findByRole("alert")).textContent).toBe("No se pudo registrar el cobro de la deuda.");
+    expect(screen.getByText("Deuda anterior: $ 10,00")).toBeTruthy();
   });
 });

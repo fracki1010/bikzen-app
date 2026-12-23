@@ -19,7 +19,8 @@ test('BIKZEN-14: la sesión de caja muestra sus movimientos y totales', async ({
   await expect(rows.first()).toContainText(/\d{2}:\d{2}.* · .+ · .+[+−] \$/);
   await expect(movements.getByRole('list', { name: 'Totales por medio de pago' })).toBeVisible();
 
-  const sale = movements.getByRole('button').first();
+  // By name: job rows have a button too ("Ver cobro").
+  const sale = movements.getByRole('button', { name: /^Venta/ }).first();
   if (await sale.count()) {
     await sale.click();
     await expect(page.getByRole('dialog', { name: 'Detalle de la venta' }).getByText('Total', { exact: true })).toBeVisible();

@@ -82,7 +82,7 @@ export function PuestoScreen() {
   const [payment, setPayment] = useState<PaymentMethod>("cash");
   const [customer, setCustomer] = useState<PickerCustomer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ totalCents: number } | null>(null);
+  const [done, setDone] = useState<{ totalCents: number; debtOnly: boolean } | null>(null);
   const [mode, setMode] = useState<"sale" | "job">("sale");
   // Split payment: the same total paid in several methods. Off by default; one method covers the sale.
   const [splitting, setSplitting] = useState(false);
@@ -151,9 +151,23 @@ export function PuestoScreen() {
   const split = splitting ? splitState(rows, chargeTotalCents) : null;
   // Any "account" part (single or split) needs a customer before charging.
   const needsCustomer = splitting ? rows.some((row) => row.method === "account") : payment === "account";
+  const debtOnAccount = debtCents > 0 && needsCustomer;
+  // A debt with nothing else in the cart is a customer payment, not a sale.
+  const debtOnly = debtCents > 0 && cartCount === 0;
 
   const sell = useMutation({
     mutationFn: async () => {
+      if (debtOnly) {
+        const response = await apiFetch(`/api/customers/${customer?.id}/payments`, {
+          method: "POST",
+          body: JSON.stringify({ payments: split?.parts ?? [{ method: payment, amountCents: debtCents }] }),
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { message?: string } | null;
+          throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar el cobro de la deuda.");
+        }
+        return { totalCents: debtCents, debtOnly };
+      }
       const lineBody = [
         ...lines.map((line) => ({ supplyId: line.supply.id, quantity: line.quantity })),
         ...services.map((service) => ({
@@ -178,7 +192,8 @@ export function PuestoScreen() {
         const body = (await response.json().catch(() => null)) as { message?: string } | null;
         throw new ApiRequestError(response.status, "UNKNOWN", body?.message ?? "No se pudo registrar la venta.");
       }
-      return (await response.json()) as { id: string; totalCents: number };
+      const sale = (await response.json()) as { totalCents: number };
+      return { totalCents: sale.totalCents, debtOnly };
     },
     onSuccess: async (result) => {
       setError(null);
@@ -187,10 +202,12 @@ export function PuestoScreen() {
       setDebtCents(0);
       setSplitting(false);
       setRows([]);
-      setDone({ totalCents: result.totalCents });
+      setDone(result);
       await queryClient.invalidateQueries({ queryKey: ["supplies"] });
       await queryClient.invalidateQueries({ queryKey: ["cashCurrent"] });
       await queryClient.invalidateQueries({ queryKey: ["customerBalance"] });
+      await queryClient.invalidateQueries({ queryKey: ["customerBalances"] });
+      await queryClient.invalidateQueries({ queryKey: ["customerDebts"] });
       await queryClient.invalidateQueries({ queryKey: ["sales"] });
     },
     onError: (err) => {
@@ -248,7 +265,7 @@ export function PuestoScreen() {
 
   // Only valid lines and services are charged; invalid quantities stay visible in the cart but count for nothing.
   const chargeDisabled =
-    cashClosed || lines.length + services.length === 0 || sell.isPending || (splitting ? split?.parts == null : false) || (needsCustomer && !customer);
+    cashClosed || debtOnAccount || (lines.length + services.length === 0 && !debtOnly) || sell.isPending || (splitting ? split?.parts == null : false) || (needsCustomer && !customer);
 
   function toggleSplitting() {
     if (splitting) {
@@ -497,6 +514,7 @@ export function PuestoScreen() {
             <CustomerDebts
               customerId={customer.id}
               onAddToCart={(amount) => {
+                setDone(null);
                 setDebtCents(amount);
                 setShowDebts(false);
               }}
@@ -634,6 +652,9 @@ export function PuestoScreen() {
               La caja está cerrada. <Link to="/caja" className="font-semibold underline">Abrila en Caja</Link> para cobrar.
             </p>
           )}
+          {debtOnAccount && (
+            <p className="text-body-sm text-error">Una deuda no se puede cobrar a cuenta. Elegí otra forma de pago.</p>
+          )}
           {needsCustomer && !customer && (
             <p className="text-body-sm text-on-surface-variant">Elegí un cliente para cobrar a cuenta.</p>
           )}
@@ -645,7 +666,7 @@ export function PuestoScreen() {
           )}
           {done && (
             <p role="status" className="text-body-sm text-on-surface">
-              Venta registrada por {formatMoney(done.totalCents)}.
+              {done.debtOnly ? "Deuda cobrada" : "Venta registrada"} por {formatMoney(done.totalCents)}.
             </p>
           )}
 
