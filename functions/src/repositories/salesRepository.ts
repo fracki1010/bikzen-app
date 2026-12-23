@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { roundQuantity } from "@bikzen/shared";
 import { ApiError } from "../errors.js";
 import { requireOpenCashSession } from "./cashRepository.js";
@@ -356,5 +356,60 @@ export async function cancelSale(
 
     tx.update(saleRef, { status: "cancelled" satisfies SaleStatus, cancelReason: reason, cancelledAt, cancelledBy });
     if (jobId) tx.update(db.doc(`tenants/${tenantId}/jobs/${jobId}`), { chargedSaleId: null });
+  });
+}
+
+export interface SaleListItem {
+  id: string;
+  createdAt: string;
+  status: SaleStatus;
+  totalCents: number;
+  payments: PaymentPart[];
+  isJob: boolean;
+  lines: { name: string; quantity: number; unitPriceCents: number; totalCents: number }[];
+}
+
+// A job charge is stored without lines: they come from the job, with its discount or surcharge as one more line.
+function jobSaleLines(job: DocumentData): SaleListItem["lines"] {
+  const single = (name: string, cents: number) => ({ name, quantity: 1, unitPriceCents: cents, totalCents: cents });
+  const lines = ((job.lines ?? []) as { name: string; salePriceCents: number }[]).map((line) =>
+    single(line.name, line.salePriceCents),
+  );
+  const adjustment = (job.adjustmentCents ?? 0) as number;
+  if (adjustment !== 0) lines.push(single((job.adjustmentReason as string | null) ?? "Ajuste", adjustment));
+  return lines;
+}
+
+// Every sale of the period, newest first: counter sales and job charges. Debt payments are not sales.
+export async function listSales(db: Firestore, tenantId: string, fromIso: string, toIso: string): Promise<SaleListItem[]> {
+  const snap = await db
+    .collection(`tenants/${tenantId}/sales`)
+    .where("createdAt", ">=", fromIso)
+    .where("createdAt", "<=", toIso)
+    .orderBy("createdAt", "desc")
+    .get();
+  const jobIds = [...new Set(snap.docs.flatMap((doc) => (doc.data().jobId as string | undefined) ?? []))];
+  const jobs = jobIds.length > 0 ? await db.getAll(...jobIds.map((id) => db.doc(`tenants/${tenantId}/jobs/${id}`))) : [];
+  const jobLines = new Map(jobs.map((job) => [job.id, jobSaleLines(job.data() ?? {})]));
+
+  return snap.docs.map((doc) => {
+    const sale = doc.data();
+    const jobId = sale.jobId as string | undefined;
+    return {
+      id: doc.id,
+      createdAt: sale.createdAt as string,
+      status: saleStatusOf(sale),
+      totalCents: sale.totalCents as number,
+      payments: partsOf(sale),
+      isJob: jobId !== undefined,
+      lines: jobId
+        ? (jobLines.get(jobId) ?? [])
+        : ((sale.lines ?? []) as DocumentData[]).map((line) => ({
+            name: (line.name ?? line.description ?? "") as string,
+            quantity: line.quantity as number,
+            unitPriceCents: line.unitPriceCents as number,
+            totalCents: line.lineTotalCents as number,
+          })),
+    };
   });
 }

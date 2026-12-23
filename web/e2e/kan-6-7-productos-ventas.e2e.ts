@@ -75,28 +75,29 @@ test.fixme('KAN-6 criterio 8: no crea un producto con nombre repetido', async ({
 
 // KAN-7 criterio 1: listado de ventas, la más reciente primero, con fecha, total y medio de pago.
 test('KAN-7 criterio 1: hay un listado de ventas con fecha, total y medio de pago', async ({ page }) => {
-  await page.goto('/caja');
+  await page.goto('/caja/ventas');
   await expect(page.getByRole('list', { name: /ventas/i })).toBeVisible();
 });
 
 // KAN-7 criterio 3: filtro por medio de pago.
 test('KAN-7 criterio 3: se puede filtrar ventas por medio de pago', async ({ page }) => {
-  await page.goto('/caja');
+  await page.goto('/caja/ventas');
   await expect(page.getByLabel(/medio de pago|forma de pago/i)).toBeVisible();
 });
 
 // KAN-7 criterio 5: abrir una venta muestra productos, cantidades y precios.
 test('KAN-7 criterio 5: el detalle de una venta muestra productos, cantidades y precios', async ({ page }) => {
-  await page.goto('/caja');
-  await page.locator('a[href^="/caja/"]').first().click();
+  await page.goto('/caja/ventas');
+  await page.getByRole('list', { name: 'Ventas' }).getByRole('button').first().click();
   await expect(page.getByRole('list', { name: /productos|lineas|líneas/i })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
 });
 
 // KAN-7 criterio 6: sin ventas en el período elegido, mensaje claro.
 test('KAN-7 criterio 6: muestra mensaje claro cuando el período no tiene ventas', async ({ page }) => {
-  await page.goto('/caja');
+  await page.goto('/caja/ventas');
   const dates = page.locator('input[type="date"]');
   await dates.nth(0).fill('2000-01-01');
   await dates.nth(1).fill('2000-01-02');
-  await expect(page.getByText('Ninguna sesión coincide con el filtro.')).toBeVisible();
+  await expect(page.getByText('No hay ventas en este período.')).toBeVisible();
 });

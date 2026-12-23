@@ -3,13 +3,25 @@ import { Link, useParams } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiJson } from "../../lib/api";
 import { Drawer } from "../../components/Drawer";
-import { formatDate } from "../../lib/format";
 import { formatQuantity } from "../../lib/quantity";
-import { lastOfPreviousMonth, firstOfMonth, previousMonthStart, shiftDays, todayArg } from "../../lib/dateRanges";
 import { formatMoney } from "../catalog/money";
 import { CancelSaleForm } from "./CancelSaleForm";
 import { CashPanel } from "./CashPanel";
-import { CashStatusPill, DifferenceChip, differenceText } from "./cashUi";
+import {
+  CancelledTag,
+  CARD,
+  CashStatusPill,
+  date,
+  DifferenceChip,
+  differenceText,
+  ERR,
+  FILTER_CHIP,
+  LIST,
+  methodLabel,
+  ROW,
+  time,
+} from "./cashUi";
+import { PeriodFilter } from "./PeriodFilter";
 
 interface Session {
   id: string;
@@ -60,16 +72,6 @@ interface Detail {
   adjustments: { id: string; direction: "in" | "out"; amountCents: number; reason: string; createdAt: string }[];
 }
 
-const METHODS: Record<string, string> = {
-  cash: "Efectivo",
-  transfer: "Transferencia",
-  mercadopago: "Mercado Pago",
-  account: "A cuenta",
-  card: "Tarjeta",
-  mixed: "Pago dividido",
-};
-const methodLabel = (m: string) => METHODS[m] ?? m;
-
 const KINDS: Record<TimelineRow["kind"], string> = {
   sale: "Venta",
   job: "Trabajo",
@@ -79,32 +81,7 @@ const KINDS: Record<TimelineRow["kind"], string> = {
   cancellation: "Anulación",
 };
 
-const date = (iso: string) => formatDate(iso.slice(0, 10));
-const time = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-
-const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-card";
-const ERR = "text-body-sm text-error";
-const LIST = "flex flex-col divide-y divide-outline-variant/30";
-const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
-
-const FILTER_CHIP = "min-h-11 rounded-full px-4 text-label-lg font-semibold transition-colors";
-const DATE_INPUT =
-  "h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
-
 const STATUS_LABELS: Record<StatusFilter, string> = { all: "Todas", open: "Abiertas", closed: "Cerradas" };
-
-interface DatePreset {
-  label: string;
-  range: () => { from: string; to: string };
-}
-
-const DATE_PRESETS: DatePreset[] = [
-  { label: "Hoy", range: () => ({ from: todayArg(), to: todayArg() }) },
-  { label: "Ayer", range: () => ({ from: shiftDays(todayArg(), -1), to: shiftDays(todayArg(), -1) }) },
-  { label: "Este mes", range: () => ({ from: firstOfMonth(todayArg()), to: todayArg() }) },
-  { label: "Mes pasado", range: () => ({ from: previousMonthStart(todayArg()), to: lastOfPreviousMonth(todayArg()) }) },
-  { label: "Últimos 90 días", range: () => ({ from: shiftDays(todayArg(), -90), to: todayArg() }) },
-];
 
 // Query string for one page. Empty filters are left out, so the bare endpoint is requested by default.
 function sessionsUrl(status: StatusFilter, from: string, to: string, cursor?: string): string {
@@ -121,7 +98,6 @@ export function CajaScreen() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [presetLabel, setPresetLabel] = useState<string | null>(null);
 
   const sessions = useInfiniteQuery({
     queryKey: ["cashSessions", status, from, to],
@@ -135,6 +111,13 @@ export function CajaScreen() {
   return (
     <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
       <CashPanel />
+      <Link
+        to="/caja/ventas"
+        className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest px-5 text-body-lg font-semibold text-on-surface shadow-card transition-transform duration-150 active:scale-[0.98]"
+      >
+        Ver ventas
+        <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+      </Link>
       <section aria-label="Sesiones de caja" className={CARD}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-headline-sm font-semibold text-on-surface">Sesiones</h2>
@@ -145,7 +128,6 @@ export function CajaScreen() {
                 setStatus("all");
                 setFrom("");
                 setTo("");
-                setPresetLabel(null);
               }}
               className="min-h-11 rounded-full px-3 text-label-lg font-medium text-primary hover:bg-surface-container"
             >
@@ -173,41 +155,14 @@ export function CajaScreen() {
           })}
         </div>
 
-        <div role="group" aria-label="Rangos rápidos" className="flex flex-wrap gap-2">
-          {DATE_PRESETS.map((preset) => {
-            const selected = presetLabel === preset.label;
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  const range = preset.range();
-                  setFrom(range.from);
-                  setTo(range.to);
-                  setPresetLabel(preset.label);
-                }}
-                className={`${FILTER_CHIP} ${
-                  selected ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="text-label-md text-on-surface-variant">Rango personalizado</p>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
-            Desde
-            <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPresetLabel(null); }} className={DATE_INPUT} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-label-md text-on-surface-variant">
-            Hasta
-            <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPresetLabel(null); }} className={DATE_INPUT} />
-          </label>
-        </div>
+        <PeriodFilter
+          from={from}
+          to={to}
+          onChange={(range) => {
+            setFrom(range.from);
+            setTo(range.to);
+          }}
+        />
 
         {sessions.isPending && <p className="text-body-sm text-on-surface-variant">Cargando sesiones...</p>}
         {sessions.isError && (
@@ -267,10 +222,6 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "er
 
 function signedMoney(cents: number) {
   return `${cents < 0 ? "−" : "+"} ${formatMoney(Math.abs(cents))}`;
-}
-
-function CancelledTag() {
-  return <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-label-md font-medium text-error">Anulada</span>;
 }
 
 // What the row shows, the same whether or not it opens something.

@@ -1,8 +1,12 @@
 // Calendar dates (YYYY-MM-DD) in Argentina time, where the business operates.
-const ARG_TIME_ZONE = "America/Argentina/Buenos_Aires";
+export const ARG_TIME_ZONE = "America/Argentina/Buenos_Aires";
+
+export function dayArg(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ARG_TIME_ZONE }).format(new Date(iso));
+}
 
 export function todayArg(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ARG_TIME_ZONE }).format(new Date());
+  return dayArg(new Date().toISOString());
 }
 
 export function shiftDays(ymd: string, days: number): string {

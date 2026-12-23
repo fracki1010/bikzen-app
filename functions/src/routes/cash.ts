@@ -11,7 +11,7 @@ import {
   recordCashAdjustment,
   type CashSessionFilter,
 } from "../repositories/cashRepository.js";
-import { invalid } from "./validation.js";
+import { dayEnd, dayStart, invalid, isCalendarDate } from "./validation.js";
 import { actorOf, requireAdmin } from "./guards.js";
 
 // Largest amount accepted, in cents (10,000 million pesos). Keeps sums well inside safe integers.
@@ -26,25 +26,7 @@ function parseCents(value: unknown, field: string): number {
   return value;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-// Rejects impossible calendar dates such as 2026-02-31, which Date would silently roll over.
-function isCalendarDate(value: string): boolean {
-  if (!DATE.test(value)) return false;
-  const [y, m, d] = value.split("-").map(Number) as [number, number, number];
-  const probe = new Date(Date.UTC(y, m - 1, d));
-  return probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
-}
-const ARGENTINA_OFFSET = "-03:00"; // Argentina has no daylight saving time.
 const MAX_REASON = 120;
-
-// Calendar dates from the filter, as the UTC instants stored in openedAt.
-function dayStart(date: string): string {
-  return new Date(`${date}T00:00:00${ARGENTINA_OFFSET}`).toISOString();
-}
-function dayEnd(date: string): string {
-  return new Date(`${date}T23:59:59.999${ARGENTINA_OFFSET}`).toISOString();
-}
 
 function parseSessionFilter(query: Record<string, unknown>): CashSessionFilter {
   const filter: CashSessionFilter = { limit: 20 };

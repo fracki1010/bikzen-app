@@ -4,6 +4,7 @@ import { isQuantity, roundQuantity } from "@bikzen/shared";
 import {
   cancelSale,
   chargeJob,
+  listSales,
   JOB_CHARGE_METHODS,
   recordSale,
   PAYMENT_METHODS,
@@ -12,12 +13,24 @@ import {
   type SaleInput,
 } from "../repositories/salesRepository.js";
 import type { PaymentPart } from "../repositories/paymentParts.js";
-import { invalid, isInt, parseText } from "./validation.js";
+import { dayEnd, dayStart, invalid, isCalendarDate, isInt, parseText } from "./validation.js";
 import { actorOf, requireAdmin } from "./guards.js";
 
 const MAX_LINES = 50;
 const MAX_DESCRIPTION_LENGTH = 200;
 const MAX_REASON = 120;
+// Every sale of the period is read to add it up, so the period has a limit.
+const MAX_PERIOD_DAYS = 366;
+const DAY_MS = 86_400_000;
+
+function parsePeriod(query: Record<string, unknown>): { fromIso: string; toIso: string } {
+  const { from, to } = query;
+  if (typeof from !== "string" || !isCalendarDate(from)) invalid("from must be a date as YYYY-MM-DD");
+  if (typeof to !== "string" || !isCalendarDate(to)) invalid("to must be a date as YYYY-MM-DD");
+  if (from > to) invalid("from cannot be after to");
+  if ((Date.parse(to) - Date.parse(from)) / DAY_MS >= MAX_PERIOD_DAYS) invalid(`the period has at most ${MAX_PERIOD_DAYS} days`);
+  return { fromIso: dayStart(from), toIso: dayEnd(to) };
+}
 
 function parseSale(body: Record<string, unknown>): SaleInput {
   const sale = parseSaleBase(body);
@@ -107,6 +120,12 @@ export function salesRoutes(db: Firestore): Router {
     if (reason.length > MAX_REASON) invalid(`reason must be at most ${MAX_REASON} characters`);
     await cancelSale(db, res.locals.user.tenantId, String(req.params.id), reason, actorOf(res));
     res.json({ id: String(req.params.id), status: "cancelled" });
+  });
+
+  // Sales of a period (from and to, calendar dates, both included), newest first, each with its lines.
+  router.get("/sales", requireAdmin, async (req, res) => {
+    const { fromIso, toIso } = parsePeriod(req.query as Record<string, unknown>);
+    res.json({ sales: await listSales(db, res.locals.user.tenantId, fromIso, toIso) });
   });
 
   router.post("/sales", requireAdmin, async (req, res) => {

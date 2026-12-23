@@ -58,7 +58,7 @@ describe("Caja", () => {
   it("lists sessions as links with status and difference, above the cash panel", async () => {
     stub([open, closed]);
     renderAt("/caja");
-    const links = await screen.findAllByRole("link");
+    const links = await within(screen.getByRole("region", { name: "Sesiones de caja" })).findAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/caja/s2", "/caja/s1"]);
     expect(links[0]?.textContent).toContain("Abierta");
     expect(links[1]?.textContent).toContain("Cerrada");
@@ -106,7 +106,7 @@ describe("Caja", () => {
 
     const rows = within(await screen.findByRole("list", { name: "Lista de movimientos" })).getAllByRole("listitem");
     expect(rows).toHaveLength(4);
-    const hour = new Date(row.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+    const hour = new Date(row.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
     for (const text of ["Venta", "Cámara 29", hour, "Efectivo", "Franco", "+ $ 30,00"]) expect(rows[0]?.textContent).toContain(text);
     expect(within(rows[1]!).getByRole("link").getAttribute("href")).toBe("/jobs/j1");
     expect(rows[2]?.textContent).toContain("Ana");
@@ -162,7 +162,7 @@ describe("Caja", () => {
     await screen.findAllByRole("link");
     fireEvent.click(screen.getByRole("button", { name: "Cerradas" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("status=closed"))).toBe(true));
-    expect((await screen.findAllByRole("link")).map((l) => l.getAttribute("href"))).toEqual(["/caja/s1"]);
+    expect((await within(screen.getByRole("region", { name: "Sesiones de caja" })).findAllByRole("link")).map((l) => l.getAttribute("href"))).toEqual(["/caja/s1"]);
   });
 
   it("registers an adjustment with its direction, amount and reason", async () => {

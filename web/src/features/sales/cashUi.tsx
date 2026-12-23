@@ -1,3 +1,5 @@
+import { ARG_TIME_ZONE, dayArg } from "../../lib/dateRanges";
+import { formatDate } from "../../lib/format";
 import { formatMoney } from "../catalog/money";
 
 // Open/closed state as a pill, shared by the panel, the list and the detail.
@@ -28,4 +30,28 @@ export function DifferenceChip({ cents }: { cents: number }) {
       Diferencia {formatMoney(cents)}
     </span>
   );
+}
+
+const METHODS: Record<string, string> = {
+  cash: "Efectivo",
+  transfer: "Transferencia",
+  mercadopago: "Mercado Pago",
+  account: "A cuenta",
+  card: "Tarjeta",
+  mixed: "Pago dividido",
+};
+export const methodLabel = (m: string) => METHODS[m] ?? m;
+
+// Argentine day of the instant: a sale at 22:00 is stored with the next day in UTC.
+export const date = (iso: string) => formatDate(dayArg(iso));
+export const time = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: ARG_TIME_ZONE });
+
+export const CARD = "flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-card";
+export const ERR = "text-body-sm text-error";
+export const LIST = "flex flex-col divide-y divide-outline-variant/30";
+export const ROW = "flex items-center justify-between gap-3 py-2.5 text-body-md text-on-surface";
+
+export const FILTER_CHIP = "min-h-11 rounded-full px-4 text-label-lg font-semibold transition-colors";
+export function CancelledTag() {
+  return <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-label-md font-medium text-error">Anulada</span>;
 }
