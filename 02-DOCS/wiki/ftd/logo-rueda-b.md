@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: main
-status: in-progress
+status: done
 ---
 
 # New Bikzen logo: the wheel shaped like a B
@@ -19,12 +19,13 @@ Asked by the owner on 2026-12-23, with a design file: use this logo everywhere.
 
 ## Checklist (ticked only with observed proof under Evidence)
 - [x] Logo in every place, light and dark
-- [ ] Published and checked in production
+- [x] Published and checked in production
 
 ## Evidence
 - Web 247/247, types, lint and build clean.
 - Local build with real data, every write blocked, none attempted: sign-in, public bike page (sample data), Bicicletas and the sidebar, light and dark, plus light forced on a dark system. The superadmin area was not captured.
 - Independent review: no defects. The light file got a new name (`bikzen-logo-light.svg`) so browsers do not keep the old drawing.
+- Published on 2026-12-23 with the owner's yes (`ab70e74`, web only). Production with the test user, every write blocked, none attempted: sign-in, sidebar and phone header show the right version in light and dark. The three files are served as SVG. No errors.
 
 ## Next step
-Publish the web with the owner's yes.
+Nothing pending.
