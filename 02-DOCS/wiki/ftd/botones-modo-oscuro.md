@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: main
-status: in-progress
+status: done
 ---
 
 # Readable main buttons in dark mode
@@ -19,12 +19,13 @@ The buttons mixed two color pairs: the `primary-container` background with the `
 
 ## Checklist (ticked only with observed proof under Evidence)
 - [x] White text on the main buttons
-- [ ] Published and checked in production
+- [x] Published and checked in production
 
 ## Evidence
 - Web 247/247, types, lint and build clean.
 - Independent review: no defects.
 - Local build, dark and light, every write blocked, none attempted: sign-in, Stock, Perfil, Clientes and Catálogo measured white on green. The hover color was calculated, not seen.
+- Published on 2026-12-23 with the owner's yes (`fa9808a`, web only). Production with the test user, dark and light, every write blocked, none attempted: sign-in, Stock, Catálogo, Perfil and the new supply form show white text. On hover in dark mode "Guardar insumo" shows dark text on light green. No errors.
 
 ## Next step
-Publish the web with the owner's yes.
+Nothing pending.
