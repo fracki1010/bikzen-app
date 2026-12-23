@@ -1,0 +1,17 @@
+---
+type: index
+title: Knowledge map
+description: Entry point to the project's wiki.
+---
+
+# Knowledge map
+
+## harness
+- [Decisions](harness/decisions.md)
+
+## sdd
+- Cash detail, quick service, debts and cancellations: [spec](sdd/specs/bikzen-caja-puesto-deudas.md) · [plan](sdd/plans/bikzen-caja-puesto-deudas.md) · [analysis](sdd/analysis/bikzen-caja-puesto-deudas.md) · [verification 2026-12-22](sdd/verifications/bikzen-caja-puesto-deudas-2026-12-22.md)
+
+## ftd
+- [Bikzen test cycle report](ftd/ciclo-pruebas-bikzen-informe.md)
+- [KAN-5 end-to-end tests](ftd/kan-5-e2e.md)
