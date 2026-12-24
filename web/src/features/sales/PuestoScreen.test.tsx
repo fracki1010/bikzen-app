@@ -294,12 +294,17 @@ describe("PuestoScreen cash gate", () => {
 });
 
 describe("PuestoScreen accounts", () => {
-  it("offers the four payment methods as choices", async () => {
+  it("offers every payment method as a choice, also when the payment is split", async () => {
     vi.stubGlobal("fetch", accountFetch());
     renderScreen();
     await screen.findByRole("searchbox", { name: "Buscar repuesto o servicio" });
     const options = screen.getAllByRole("radio").map((option) => option.getAttribute("aria-label"));
-    expect(options).toEqual(["Efectivo", "Transferencia", "Mercado Pago", "A cuenta"]);
+    const labels = ["Efectivo", "Transferencia", "Mercado Pago", "Cheque", "Otro", "A cuenta"];
+    expect(options).toEqual(labels);
+    addSupply("Puño");
+    fireEvent.click(screen.getByRole("button", { name: "Dividir pago" }));
+    const parts = within(screen.getByLabelText("Forma de pago de la parte 1")).getAllByRole("option");
+    expect(parts.map((option) => option.textContent)).toEqual(labels);
   });
 
   it("lists Consumidor final first when no name is typed", async () => {
@@ -658,6 +663,14 @@ describe("PuestoScreen debt charge", () => {
     expect(posts()).toEqual([["/api/customers/c-ana/payments", { payments: [{ method: "transfer", amountCents: 1000 }], origin: "counter" }]]);
     expect(screen.queryByText(/Deuda anterior/)).toBeNull();
     expect(chargeButton().disabled).toBe(true);
+  });
+
+  it("charges a debt alone with a check", async () => {
+    const posts = await addDebt(accountFetch(() => jsonResponse({ id: "p1", ids: ["p1"] }, 201)));
+    choosePayment("Cheque");
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar $ 10,00" }));
+    await screen.findByText("Deuda cobrada por $ 10,00.");
+    expect(posts()).toEqual([["/api/customers/c-ana/payments", { payments: [{ method: "check", amountCents: 1000 }], origin: "counter" }]]);
   });
 
   it("charges a debt alone split in two methods", async () => {

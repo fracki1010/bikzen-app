@@ -7,7 +7,7 @@ import { DEFAULT_CUSTOMER_ID, ensureDefaultCustomer } from "./customerRepository
 import { accountCentsOf, partsOf, type PaymentPart, paymentFields, resolvePaymentParts } from "./paymentParts.js";
 import { markDebtChargeInTx, owedCentsInTx } from "./customerAccountRepository.js";
 
-export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "account", "card"] as const;
+export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "check", "other", "account", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type SaleStatus = "confirmed" | "cancelled";

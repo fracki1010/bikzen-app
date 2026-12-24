@@ -23,7 +23,7 @@ export function differenceText(cents: number): string {
 }
 
 // Methods checked at closing besides the cash. countedCents null means nobody checked it.
-export const CHECKED_METHODS = ["transfer", "mercadopago"] as const;
+export const CHECKED_METHODS = ["transfer", "mercadopago", "check", "other"] as const;
 
 export interface MethodCount {
   method: string;
@@ -46,6 +46,8 @@ const METHODS: Record<string, string> = {
   cash: "Efectivo",
   transfer: "Transferencia",
   mercadopago: "Mercado Pago",
+  check: "Cheque",
+  other: "Otro",
   account: "A cuenta",
   card: "Tarjeta",
   mixed: "Pago dividido",

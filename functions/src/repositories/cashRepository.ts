@@ -20,8 +20,8 @@ export interface CashSession {
   methodCounts: MethodCount[] | null;
 }
 
-// Methods that never enter the drawer and can be checked at closing. "account" is money not collected yet.
-export const CHECKED_METHODS = ["transfer", "mercadopago"] as const;
+// Methods that never count as drawer cash and can be checked at closing. A check may sit in the drawer, but it is not cash. "account" is money not collected yet.
+export const CHECKED_METHODS = ["transfer", "mercadopago", "check", "other"] as const;
 export type CheckedMethod = (typeof CHECKED_METHODS)[number];
 
 // countedCents null means nobody checked it, which is not the same as a zero difference.
@@ -79,7 +79,7 @@ async function cashSalesFor(db: Firestore, tenantId: string, sessionId: string, 
 
 type FirebaseTx = Parameters<Parameters<Firestore["runTransaction"]>[0]>[0];
 
-// Cash received on customer accounts during a session. Transfers and Mercado Pago never enter the drawer.
+// Cash received on customer accounts during a session. The other methods never count as drawer cash.
 async function cashPaymentsFor(db: Firestore, tenantId: string, sessionId: string, tx?: FirebaseTx): Promise<number> {
   const query = db
     .collection(`tenants/${tenantId}/customerPayments`)
@@ -127,7 +127,7 @@ async function checkedMethodsFor(
     snap.docs.map((doc) => ({ id: doc.id, data: doc.data() })),
   );
   const totals = totalsByMethod(cashTimeline({ sales: sales!, customerPayments: customerPayments!, cashMovements: [] }));
-  return { transfer: totals.transfer ?? 0, mercadopago: totals.mercadopago ?? 0 };
+  return Object.fromEntries(CHECKED_METHODS.map((method) => [method, totals[method] ?? 0])) as Record<CheckedMethod, number>;
 }
 
 // The open session id, or null. Used inside purchase transactions, where a missing session is not an error.

@@ -21,7 +21,7 @@ interface Sale {
 }
 
 // What the counter offers today. Any other method stored in the period is added to the filter.
-const COUNTER_METHODS = ["cash", "transfer", "mercadopago", "account"];
+const COUNTER_METHODS = ["cash", "transfer", "mercadopago", "check", "other", "account"];
 const PAGE = 50;
 const MAX_PERIOD_DAYS = 366;
 

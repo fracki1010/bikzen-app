@@ -409,7 +409,7 @@ describe("closing by payment method", () => {
   it("keeps who opened and closed, the note, and the difference of each checked method", async () => {
     await dayWithTransfers();
     // One transfer sale (900) plus a debt payment (300); the cancelled one and the account sale do not count.
-    expect((await call("GET", "/api/cash/current", "admin-t")).body.expectedByMethod).toEqual({ transfer: 1200, mercadopago: 0 });
+    expect((await call("GET", "/api/cash/current", "admin-t")).body.expectedByMethod).toEqual({ transfer: 1200, mercadopago: 0, check: 0, other: 0 });
 
     const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 990, methodCounts: { transfer: 1000 }, note: "  Faltó cambio " });
     expect(closed.status).toBe(200);
@@ -422,6 +422,8 @@ describe("closing by payment method", () => {
       methodCounts: [
         { method: "transfer", expectedCents: 1200, countedCents: 1000, differenceCents: -200 },
         { method: "mercadopago", expectedCents: 0, countedCents: null, differenceCents: null },
+        { method: "check", expectedCents: 0, countedCents: null, differenceCents: null },
+        { method: "other", expectedCents: 0, countedCents: null, differenceCents: null },
       ],
     };
     expect(closed.body).toMatchObject(expected);
@@ -444,9 +446,34 @@ describe("closing by payment method", () => {
       const { expectedCents, expectedByMethod } = (await call("GET", "/api/cash/current", "admin-t")).body;
       return { expectedCents, ...expectedByMethod };
     };
-    expect(await now()).toEqual({ expectedCents: 1400, transfer: 1200, mercadopago: 500 });
+    expect(await now()).toEqual({ expectedCents: 1400, transfer: 1200, mercadopago: 500, check: 0, other: 0 });
     expect((await call("POST", `/api/sales/${split.body.id}/cancel`, "admin-t", { reason: "Error" })).status).toBe(200);
-    expect(await now()).toEqual({ expectedCents: 1000, transfer: 1200, mercadopago: 0 });
+    expect(await now()).toEqual({ expectedCents: 1000, transfer: 1200, mercadopago: 0, check: 0, other: 0 });
+  });
+
+  it("keeps check and other out of the drawer, each with its own total and count", async () => {
+    await dayWithTransfers();
+    const sell = (body: object) => call("POST", "/api/sales", "admin-t", { lines: [{ supplyId: cable, quantity: 1 }], ...body });
+    expect((await sell({ paymentMethod: "check" })).status).toBe(201);
+    expect((await sell({ payments: [{ method: "cash", amountCents: 100 }, { method: "other", amountCents: 800 }] })).status).toBe(201);
+    const cancelled = await sell({ paymentMethod: "check" });
+    expect((await call("POST", `/api/sales/${cancelled.body.id}/cancel`, "admin-t", { reason: "Error" })).status).toBe(200);
+    // A debt charged alone at the counter goes through the customer payment route.
+    const debt = await call("POST", "/api/customers/c1/payments", "admin-t", { payments: [{ method: "check", amountCents: 50 }], origin: "counter" });
+    expect(debt.status).toBe(201);
+    // Not offered when charging a job.
+    expect((await call("POST", "/api/jobs/any/charge", "admin-t", { paymentMethod: "check" })).status).toBe(400);
+
+    const { body } = await call("GET", "/api/cash/current", "admin-t");
+    expect(body.expectedCents).toBe(1100);
+    expect(body.expectedByMethod).toEqual({ transfer: 1200, mercadopago: 0, check: 950, other: 800 });
+
+    const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 1100, methodCounts: { check: 900, other: 800 } });
+    expect(closed.body.differenceCents).toBe(0);
+    expect(closed.body.methodCounts.slice(2)).toEqual([
+      { method: "check", expectedCents: 950, countedCents: 900, differenceCents: -50 },
+      { method: "other", expectedCents: 800, countedCents: 800, differenceCents: 0 },
+    ]);
   });
 
   it("marks a debt charged with a sale as made at the counter", async () => {
@@ -464,7 +491,7 @@ describe("closing by payment method", () => {
     await call("POST", "/api/cash/sessions", "admin-t", { openingCents: 0 });
     const closed = await call("POST", "/api/cash/close", "admin-t", { countedCents: 0 });
     expect(closed.body.closingNote).toBeNull();
-    expect(closed.body.methodCounts.map((m: any) => m.countedCents)).toEqual([null, null]);
+    expect(closed.body.methodCounts.map((m: any) => m.countedCents)).toEqual([null, null, null, null]);
 
     await db.doc(`tenants/${T}/cashSessions/old`).set({ status: "closed", openedAt: "2026-01-01T12:00:00.000Z", openingCents: 5, closedAt: "2026-01-01T20:00:00.000Z", countedCents: 5, expectedCents: 5, differenceCents: 0 });
     expect((await call("GET", "/api/cash/sessions/old", "admin-t")).body.session).toMatchObject({ openedBy: null, closedBy: null, closingNote: null, methodCounts: null });

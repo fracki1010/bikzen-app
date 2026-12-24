@@ -25,4 +25,5 @@ description: Entry point to the project's wiki.
 - [Caja by payment method and Hoy](ftd/caja-medios-y-hoy.md)
 - [New Bikzen logo](ftd/logo-rueda-b.md)
 - [Readable main buttons in dark mode](ftd/botones-modo-oscuro.md)
+- [Cheque and Otro in the Puesto](ftd/cheque-y-otro.md)
 - [Supplies used in a quick service](ftd/servicio-rapido-insumos.md)

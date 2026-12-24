@@ -39,12 +39,14 @@ interface ServiceDraft {
 const SERVICE_FIELD =
   "h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
-type PaymentMethod = "cash" | "transfer" | "mercadopago" | "account";
+type PaymentMethod = "cash" | "transfer" | "mercadopago" | "check" | "other" | "account";
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; icon: string }[] = [
   { value: "cash", label: "Efectivo", icon: "payments" },
   { value: "transfer", label: "Transferencia", icon: "account_balance" },
   { value: "mercadopago", label: "Mercado Pago", icon: "qr_code_2" },
+  { value: "check", label: "Cheque", icon: "request_quote" },
+  { value: "other", label: "Otro", icon: "more_horiz" },
   { value: "account", label: "A cuenta", icon: "receipt_long" },
 ];
 

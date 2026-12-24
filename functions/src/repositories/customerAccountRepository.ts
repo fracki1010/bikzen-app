@@ -29,7 +29,7 @@ export function markDebtChargeInTx(tx: Transaction, db: Firestore, tenantId: str
   tx.update(db.doc(`tenants/${tenantId}/customers/${customerId}`), { lastDebtChargeAt: at });
 }
 
-export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago"] as const;
+export const PAYMENT_METHODS = ["cash", "transfer", "mercadopago", "check", "other"] as const;
 export type CustomerPaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 const RECENT = 20;

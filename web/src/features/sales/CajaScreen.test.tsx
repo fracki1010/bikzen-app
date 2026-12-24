@@ -178,7 +178,7 @@ describe("Caja", () => {
   it("keeps Caja to the open cash and three entries, and asks for the count only in the closing drawer", async () => {
     const urls = stubOpenCash();
     renderAt("/caja");
-    const fields = ["Contar el efectivo", "Transferencia (opcional)", "Mercado Pago (opcional)", "Nota de cierre (opcional)"];
+    const fields = ["Contar el efectivo", "Transferencia (opcional)", "Mercado Pago (opcional)", "Cheque (opcional)", "Otro (opcional)", "Nota de cierre (opcional)"];
     await screen.findByRole("button", { name: "Cerrar caja" });
     for (const label of fields) expect(screen.queryByLabelText(label), label).toBeNull();
     const entries = within(screen.getByRole("list", { name: "Consultas de caja" })).getAllByRole("link");
@@ -253,10 +253,10 @@ describe("Caja", () => {
 
   it("shows what came in by each other payment method in Caja", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-      json(url.endsWith("/api/cash/current") ? { ...openCash, expectedByMethod: { transfer: 120000, mercadopago: 0 } } : [])));
+      json(url.endsWith("/api/cash/current") ? { ...openCash, expectedByMethod: { transfer: 120000, mercadopago: 0, check: 35000, other: 500 } } : [])));
     renderAt("/caja");
     const items = within(await screen.findByRole("list", { name: "Cobrado por otros medios" })).getAllByRole("listitem");
-    expect(items.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual(["Transferencia$ 1.200,00", "Mercado Pago$ 0,00"]);
+    expect(items.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual(["Transferencia$ 1.200,00", "Mercado Pago$ 0,00", "Cheque$ 350,00", "Otro$ 5,00"]);
   });
 
   it("shows a long history whole", async () => {
