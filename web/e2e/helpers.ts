@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { assertTestAccount } from './testAccount';
 
 // Test product created on production for KAN-5. Each sale consumes its stock.
 export const PRODUCT = 'PRUEBA E2E - no vender';
@@ -12,7 +13,12 @@ export async function login(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Contraseña').fill(password);
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('accounts:signInWithPassword') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Iniciar sesión' }).click(),
+  ]);
+  if (!response.ok()) throw new Error(`Sign-in failed with status ${response.status()}`);
+  assertTestAccount((await response.json()).idToken);
   await expect(page.getByRole('link', { name: 'Puesto' })).toBeVisible();
 }
 
