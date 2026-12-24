@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: main
-status: in-progress
+status: done
 ---
 
 # Cheque and "Otro" in the Puesto (BIKZEN-2)
@@ -22,13 +22,14 @@ Both work like transfer and Mercado Pago:
 
 ## Checklist (ticked only with observed proof under Evidence)
 - [x] Server and web
-- [ ] Published and checked in production
+- [x] Published and checked in production
 
 ## Evidence
 - New tests failed before the change. After it: functions 290/290 on the emulator, web 248/248, types, lint and build clean.
 - Old assertions that listed exactly two methods, or four options, now list the new ones too. Nothing else changed in them.
 - Independent review: no defects.
 - Local build with real data, sample amounts for the new methods, every write blocked, none attempted: Puesto, Caja, closing and Ventas on desktop and phone, no horizontal overflow. "Cobrar" stays in view at 1366 × 768 with a product in the cart.
+- Published on 2026-12-24 with the owner's yes (`641dbe6`), server first, then web. Production with the test user at 1440 and 375 px, every write blocked, none attempted: the server sends both totals; Puesto, Caja, closing and Ventas show both methods; no errors. No real payment was made with them.
 
 ## Next step
-Publish with the owner's yes: the server first, then the web. A new web on the old server would refuse these payments.
+Close BIKZEN-2 in Jira with the owner's yes.
