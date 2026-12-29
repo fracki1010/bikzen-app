@@ -9,6 +9,11 @@ import { applyTheme, getTheme } from "./lib/theme";
 
 applyTheme(getTheme());
 
+// Production only: a dev server must not serve cached modules.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }));
+}
+
 const queryClient = new QueryClient();
 
 // Session state lives here so App stays a plain function of its props.
